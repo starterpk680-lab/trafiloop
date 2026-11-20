@@ -10,11 +10,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
-    const user = db.getProfileByEmail(cleanEmail);
+    const cleanInput = email.trim().toLowerCase();
+    const user =
+      db.getProfileByEmail(cleanInput) ||
+      db.getProfileByUsername(cleanInput) ||
+      db.getProfileByCanonicalEmail(cleanInput);
 
     if (!user) {
-      return NextResponse.json({ error: 'No account found with this email address' }, { status: 404 });
+      return NextResponse.json({ error: 'No account found with this email or username' }, { status: 404 });
     }
 
     if (user.is_banned || user.is_suspended) {

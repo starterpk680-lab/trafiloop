@@ -17,6 +17,7 @@ import {
   Coins,
   LogOut,
   ExternalLink,
+  ShieldAlert,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -115,6 +116,29 @@ export function Sidebar({ className = '', onNavigate }: SidebarProps) {
             );
           })}
         </nav>
+
+        {/* Admin Link for Admin Role */}
+        {user?.role === 'admin' && (
+          <div className="pt-2">
+            <Link
+              href="/sys-admin"
+              onClick={onNavigate}
+              className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                pathname === '/sys-admin'
+                  ? 'bg-rose-600 text-white shadow-md shadow-rose-600/20'
+                  : 'text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <ShieldAlert className="w-4 h-4 text-rose-500" />
+                <span>Admin Console</span>
+              </div>
+              <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase bg-rose-600 text-white">
+                SYS
+              </span>
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* User profile card & Logout */}
