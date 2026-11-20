@@ -53,6 +53,7 @@ export function Footer() {
             <li><Link href="/terms" className="hover:text-slate-900 dark:hover:text-white transition-colors">Terms of Service</Link></li>
             <li><Link href="/privacy" className="hover:text-slate-900 dark:hover:text-white transition-colors">Privacy Policy</Link></li>
             <li><Link href="/dmca" className="hover:text-slate-900 dark:hover:text-white transition-colors">DMCA Takedown</Link></li>
+            <li><a href="mailto:info@trafiloop.org" className="text-brand font-bold hover:underline transition-colors">Support (info@trafiloop.org)</a></li>
           </ul>
         </div>
       </div>

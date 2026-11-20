@@ -634,7 +634,7 @@ async function runStressTests() {
   assert(finalWallet?.coin_balance === 80, 'Wallet balance remained 80 coins (no duplicate bonus)');
 
   // Confirm appearance in verified publishers showcase
-  const publishers = db.getVerifiedPublishers();
+  const publishers = db.getVerifiedPublishers(100);
   const found = publishers.some((p) => p.website_domain === 'publisher-site.com');
   assert(found, 'Newly verified publisher appears in verified publishers list for homepage');
 

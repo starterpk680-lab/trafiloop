@@ -35,6 +35,9 @@ export interface Profile {
   email: string;
   canonical_email?: string;
   email_verified: boolean;
+  email_verification_code?: string;
+  email_verification_token?: string;
+  email_verification_expires_at?: string;
   referral_code: string;
   referred_by: string | null;
   welcome_bonus_claimed: boolean;

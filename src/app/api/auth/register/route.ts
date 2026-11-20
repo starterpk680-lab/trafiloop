@@ -5,6 +5,7 @@ import { validateEmailSafety } from '@/lib/temp-email-defense';
 import { normalizeAndValidateWebsite } from '@/lib/domain-validator';
 import { setSessionUser } from '@/lib/session';
 import { Profile } from '@/lib/types';
+import { sendVerificationEmail } from '@/lib/email-service';
 
 export async function POST(req: NextRequest) {
   try {
@@ -148,6 +149,16 @@ export async function POST(req: NextRequest) {
 
     db.createProfile(newProfile, 0);
 
+    // Dispatch branded verification email with 6-digit code and 1-click token link
+    if (newProfile.email_verification_code && newProfile.email_verification_token) {
+      sendVerificationEmail({
+        to: newProfile.email,
+        username: newProfile.username,
+        code: newProfile.email_verification_code,
+        token: newProfile.email_verification_token,
+      }).catch((emailErr) => console.error('[EMAIL DISPATCH ERROR]', emailErr));
+    }
+
     // If referred, establish referral tracking record
     if (referrerProfile) {
       db.createReferral(referrerProfile.id, userId, cleanUsername);
@@ -160,6 +171,8 @@ export async function POST(req: NextRequest) {
       success: true,
       user: newProfile,
       wallet,
+      requiresVerification: true,
+      email: newProfile.email,
       message: 'Account created successfully. Please verify your email to unlock your 100 Free Starter Credits.',
     });
   } catch (err: unknown) {

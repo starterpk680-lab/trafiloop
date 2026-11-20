@@ -360,6 +360,14 @@ class DatabaseManager {
     if (!profile.canonical_email) {
       profile.canonical_email = normalizeEmail(profile.email).canonicalEmail;
     }
+
+    // Generate 6-digit code and secure cryptographic token
+    if (!profile.email_verified) {
+      profile.email_verification_code = Math.floor(100000 + Math.random() * 900000).toString();
+      profile.email_verification_token = crypto.randomBytes(32).toString('hex');
+      profile.email_verification_expires_at = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    }
+
     this.state.profiles.push(profile);
     this.state.wallets.push({
       user_id: profile.id,
@@ -369,6 +377,136 @@ class DatabaseManager {
     });
     this.persist();
     return profile;
+  }
+
+  generateVerificationDetails(userId: string): { code: string; token: string; expiresAt: string } | null {
+    const profile = this.getProfileById(userId);
+    if (!profile) return null;
+
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+    profile.email_verification_code = code;
+    profile.email_verification_token = token;
+    profile.email_verification_expires_at = expiresAt;
+    profile.updated_at = new Date().toISOString();
+    this.persist();
+
+    return { code, token, expiresAt };
+  }
+
+  verifyEmailWithToken(token: string): { success: boolean; error?: string; user?: Profile; creditsAdded?: number } {
+    if (!token || token.trim().length < 10) {
+      return { success: false, error: 'Invalid verification token.' };
+    }
+
+    const cleanToken = token.trim();
+    const profile = this.state.profiles.find((p) => p.email_verification_token === cleanToken);
+    if (!profile) {
+      return { success: false, error: 'Verification token not found or already used. Please request a new code.' };
+    }
+
+    if (profile.email_verification_expires_at && new Date() > new Date(profile.email_verification_expires_at)) {
+      return { success: false, error: 'Verification link has expired. Please request a new verification code.' };
+    }
+
+    profile.email_verified = true;
+    profile.email_verification_token = undefined;
+    profile.email_verification_code = undefined;
+    profile.email_verification_expires_at = undefined;
+    profile.updated_at = new Date().toISOString();
+
+    let creditsAdded = 0;
+    if (!profile.welcome_bonus_claimed) {
+      const wallet = this.getWallet(profile.id);
+      if (wallet) {
+        wallet.coin_balance += APP_CONFIG.welcomeBonusCredits;
+        wallet.updated_at = new Date().toISOString();
+        creditsAdded = APP_CONFIG.welcomeBonusCredits;
+        profile.welcome_bonus_claimed = true;
+
+        this.state.ledger.unshift({
+          id: 'led-' + crypto.randomUUID(),
+          user_id: profile.id,
+          transaction_type: 'welcome_bonus',
+          amount: APP_CONFIG.welcomeBonusCredits,
+          balance_after: wallet.coin_balance,
+          metadata: { note: 'Atomic New User Welcome Starter Bonus (1-Click Token Verified)' },
+          created_at: new Date().toISOString(),
+        });
+      }
+    }
+
+    this.persist();
+    return { success: true, user: profile, creditsAdded };
+  }
+
+  verifyEmailWithCode(
+    emailOrUserId: string,
+    code: string
+  ): { success: boolean; error?: string; user?: Profile; creditsAdded?: number } {
+    if (!code || code.trim().length !== 6) {
+      return { success: false, error: 'Please enter a valid 6-digit verification code.' };
+    }
+
+    const cleanInput = emailOrUserId.trim().toLowerCase();
+    const cleanCode = code.trim();
+
+    const profile =
+      this.getProfileById(emailOrUserId) ||
+      this.getProfileByEmail(cleanInput) ||
+      this.getProfileByCanonicalEmail(cleanInput);
+
+    if (!profile) {
+      return { success: false, error: 'User account not found.' };
+    }
+
+    if (profile.email_verified) {
+      return { success: true, user: profile, creditsAdded: 0 };
+    }
+
+    if (!profile.email_verification_code) {
+      return { success: false, error: 'No verification code active for this account. Please request a new code.' };
+    }
+
+    if (profile.email_verification_expires_at && new Date() > new Date(profile.email_verification_expires_at)) {
+      return { success: false, error: 'Verification code has expired. Please click "Resend Code" below.' };
+    }
+
+    if (profile.email_verification_code !== cleanCode) {
+      return { success: false, error: 'Incorrect 6-digit verification code. Please check your inbox and try again.' };
+    }
+
+    profile.email_verified = true;
+    profile.email_verification_code = undefined;
+    profile.email_verification_token = undefined;
+    profile.email_verification_expires_at = undefined;
+    profile.updated_at = new Date().toISOString();
+
+    let creditsAdded = 0;
+    if (!profile.welcome_bonus_claimed) {
+      const wallet = this.getWallet(profile.id);
+      if (wallet) {
+        wallet.coin_balance += APP_CONFIG.welcomeBonusCredits;
+        wallet.updated_at = new Date().toISOString();
+        creditsAdded = APP_CONFIG.welcomeBonusCredits;
+        profile.welcome_bonus_claimed = true;
+
+        this.state.ledger.unshift({
+          id: 'led-' + crypto.randomUUID(),
+          user_id: profile.id,
+          transaction_type: 'welcome_bonus',
+          amount: APP_CONFIG.welcomeBonusCredits,
+          balance_after: wallet.coin_balance,
+          metadata: { note: 'Atomic New User Welcome Starter Bonus (6-Digit Code Verified)' },
+          created_at: new Date().toISOString(),
+        });
+      }
+    }
+
+    this.persist();
+    return { success: true, user: profile, creditsAdded };
   }
 
   updateProfile(id: string, updates: Partial<Profile>): Profile | undefined {
@@ -2004,7 +2142,7 @@ class DatabaseManager {
     };
   }
 
-  getVerifiedPublishers(): Array<{
+  getVerifiedPublishers(limit = 10): Array<{
     id: string;
     rank: number;
     username: string;
@@ -2210,8 +2348,8 @@ class DatabaseManager {
     // 3. Automatically sort by engagement score descending
     combined.sort((a, b) => b.engagement_score - a.engagement_score);
 
-    // 4. Take the top 10 and dynamically assign Rank (1st, 2nd, 3rd...) and award ticks
-    const top10 = combined.slice(0, 10).map((pub, index) => {
+    // 4. Take the top list and dynamically assign Rank (1st, 2nd, 3rd...) and award ticks
+    const topList = combined.slice(0, limit).map((pub, index) => {
       const rank = index + 1;
       let tier: 'grandmaster' | 'master' | 'elite' | 'star' | 'creator';
       let award_title: string;
@@ -2255,7 +2393,7 @@ class DatabaseManager {
       };
     });
 
-    return top10;
+    return topList;
   }
 }
 

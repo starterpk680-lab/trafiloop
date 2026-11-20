@@ -6,10 +6,10 @@ import { Globe, Sparkles, LogIn, ArrowLeft } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 
 interface AuthHeaderProps {
-  mode: 'login' | 'register';
+  mode?: 'login' | 'register' | 'verify';
 }
 
-export function AuthHeader({ mode }: AuthHeaderProps) {
+export function AuthHeader({ mode = 'register' }: AuthHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const [scrollUp, setScrollUp] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);

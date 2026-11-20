@@ -208,9 +208,8 @@ function RegisterForm() {
     setLoading(false);
 
     if (res.success) {
-      success('Account Created!', 'Welcome to TrafiLoop. Your 100 Free Starter Credits are unlocked.');
-      const redirectTarget = searchParams.get('redirect') || '/app';
-      router.push(redirectTarget);
+      success('Account Created!', 'A 6-digit verification code has been dispatched to your email.');
+      router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
     } else {
       // Automatic detection: if user already exists, redirect to login with pre-filled email!
       const errorText = (res.error || '').toLowerCase();
