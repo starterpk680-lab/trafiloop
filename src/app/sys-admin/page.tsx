@@ -1,473 +1,1755 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
+import React, { useState, useEffect } from 'react';
 import { notFound } from 'next/navigation';
-import { 
-  ShieldAlert, 
-  Settings, 
-  Search, 
-  Ban, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Save, 
-  Code, 
-  Coins, 
-  ExternalLink, 
-  Users, 
-  Activity, 
-  ToggleLeft, 
-  ToggleRight, 
-  RefreshCw 
+import { useAuth } from '@/lib/auth-context';
+import { useToast } from '@/lib/toast-context';
+import { SiteIntegrations, FraudReport, Profile, AdminAuditLog, Campaign, AdminUserSummary } from '@/lib/types';
+import {
+  ShieldAlert,
+  Search,
+  CheckCircle2,
+  AlertTriangle,
+  Settings,
+  Users,
+  FileText,
+  RotateCw,
+  Save,
+  Trash2,
+  Lock,
+  ExternalLink,
+  Sparkles,
+  Globe,
+  Coins,
+  Clock,
+  Plus,
+  Play,
+  Pause,
+  TrendingUp,
+  ShieldCheck,
+  Check,
+  Mail,
+  Ban,
+  UserCheck,
+  UserX,
+  Calendar,
+  Filter,
+  Send,
+  Eye,
+  X,
+  MessageSquare,
+  AlertCircle,
 } from 'lucide-react';
-import { useApp } from '@/lib/store/app-context';
-import { formatCoins } from '@/lib/utils';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
-export default function HiddenAdminPage() {
-  const { 
-    currentUser, 
-    campaigns, 
-    fraudReports, 
-    adminModerateCampaign, 
-    siteIntegrations, 
-    updateSiteIntegrations, 
-    profiles, 
-    isLoaded 
-  } = useApp();
+interface LiquidityStats {
+  liquidity_enabled: boolean;
+  total_starter_campaigns: number;
+  active_starter_campaigns: number;
+  total_starter_escrow: number;
+  total_member_campaigns: number;
+  active_member_campaigns: number;
+  total_member_escrow: number;
+  total_views_delivered: number;
+}
 
-  // Active Tab: 'moderation' | 'integrations' | 'users'
-  const [activeTab, setActiveTab] = useState<'moderation' | 'integrations' | 'users'>('moderation');
+export default function HiddenAdminDashboard() {
+  const { user, loading: authLoading } = useAuth();
+  const { success, error: toastError } = useToast();
 
-  // Integrations form state
-  const [gscTag, setGscTag] = useState(siteIntegrations.google_site_verification_tag || '');
-  const [adsensePubId, setAdsensePubId] = useState(siteIntegrations.google_adsense_publisher_id || '');
-  const [adsenseHeadScript, setAdsenseHeadScript] = useState(siteIntegrations.google_adsense_head_script || '');
-  const [adsenseEnabled, setAdsenseEnabled] = useState(siteIntegrations.adsense_enabled ?? false);
-  const [adSlotBanner, setAdSlotBanner] = useState(siteIntegrations.ad_slot_dashboard_banner || '');
-  const [adSlotViewer, setAdSlotViewer] = useState(siteIntegrations.ad_slot_viewer_sidebar || '');
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'integrations' | 'liquidity' | 'fraud' | 'users' | 'audit'>('integrations');
 
-  // User search
-  const [userQuery, setUserQuery] = useState('');
+  // Integrations state
+  const [integrations, setIntegrations] = useState<SiteIntegrations | null>(null);
+  const [gscTag, setGscTag] = useState('');
+  const [adsensePubId, setAdsensePubId] = useState('');
+  const [adsenseScript, setAdsenseScript] = useState('');
+  const [adsenseEnabled, setAdsenseEnabled] = useState(false);
+  const [bannerSlot, setBannerSlot] = useState('');
+  const [sidebarSlot, setSidebarSlot] = useState('');
+  const [savingIntegrations, setSavingIntegrations] = useState(false);
 
-  if (!isLoaded) return null;
+  // Liquidity state
+  const [liquidityStats, setLiquidityStats] = useState<LiquidityStats | null>(null);
+  const [seedCampaigns, setSeedCampaigns] = useState<Campaign[]>([]);
+  const [loadingLiquidity, setLoadingLiquidity] = useState(false);
+  const [togglingLiquidity, setTogglingLiquidity] = useState(false);
 
-  // Strict Admin Isolation: Return 404 Not Found if unauthorized
-  if (!currentUser || currentUser.role !== 'admin') {
+  // New Seed Campaign Form State
+  const [newSeedTitle, setNewSeedTitle] = useState('');
+  const [newSeedUrl, setNewSeedUrl] = useState('');
+  const [newSeedDuration, setNewSeedDuration] = useState<number>(30);
+  const [newSeedCost, setNewSeedCost] = useState<number>(15);
+  const [newSeedQuantity, setNewSeedQuantity] = useState<number>(500);
+  const [newSeedMode, setNewSeedMode] = useState<'credit_paid' | 'reciprocal_1to1'>('credit_paid');
+  const [addingSeed, setAddingSeed] = useState(false);
+
+  // Fraud reports state
+  const [reports, setReports] = useState<FraudReport[]>([]);
+  const [loadingReports, setLoadingReports] = useState(false);
+
+  // Users Management & Real-Time Activity State
+  const [adminUsers, setAdminUsers] = useState<AdminUserSummary[]>([]);
+  const [userSearch, setUserSearch] = useState('');
+  const [timeFilter, setTimeFilter] = useState<
+    'all' | 'last_1_min' | 'last_5_min' | 'last_30_min' | 'last_1_hour' | 'today' | 'last_7_days' | 'custom'
+  >('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'banned' | 'suspended' | 'verified' | 'appeals'>('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [loadingUsers, setLoadingUsers] = useState(false);
+
+  // Modals for admin actions
+  const [messageModalUser, setMessageModalUser] = useState<AdminUserSummary | null>(null);
+  const [msgSubject, setMsgSubject] = useState('');
+  const [msgBody, setMsgBody] = useState('');
+  const [msgType, setMsgType] = useState<'info' | 'warning' | 'alert'>('info');
+  const [sendingMsg, setSendingMsg] = useState(false);
+
+  const [banModalUser, setBanModalUser] = useState<AdminUserSummary | null>(null);
+  const [banReason, setBanReason] = useState('Violating traffic exchange rules / automated bot behavior');
+  const [banningUser, setBanningUser] = useState(false);
+
+  const [deleteModalUser, setDeleteModalUser] = useState<AdminUserSummary | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
+
+  // Audit logs state
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
+
+  // 1. Fetch initial admin data
+  useEffect(() => {
+    if (user?.role === 'admin') {
+      fetchIntegrations();
+      fetchLiquidity();
+      fetchReports();
+      fetchAuditLogs();
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (user?.role === 'admin') {
+      fetchUsers();
+    }
+  }, [user, timeFilter, statusFilter, startDate, endDate]);
+
+  useEffect(() => {
+    if (user?.role === 'admin') {
+      const timer = setTimeout(() => {
+        fetchUsers();
+      }, 250);
+      return () => clearTimeout(timer);
+    }
+  }, [userSearch]);
+
+  const fetchIntegrations = async () => {
+    try {
+      const res = await fetch('/api/admin/integrations');
+      if (res.ok) {
+        const data = await res.json();
+        setIntegrations(data.integrations);
+        setGscTag(data.integrations.google_site_verification_tag || '');
+        setAdsensePubId(data.integrations.google_adsense_publisher_id || '');
+        setAdsenseScript(data.integrations.google_adsense_head_script || '');
+        setAdsenseEnabled(data.integrations.adsense_enabled ?? false);
+        setBannerSlot(data.integrations.ad_slot_dashboard_banner || '');
+        setSidebarSlot(data.integrations.ad_slot_viewer_sidebar || '');
+      }
+    } catch (err) {
+      console.warn('Failed to fetch integrations:', err);
+    }
+  };
+
+  const fetchLiquidity = async () => {
+    try {
+      setLoadingLiquidity(true);
+      const res = await fetch('/api/admin/liquidity');
+      if (res.ok) {
+        const data = await res.json();
+        setLiquidityStats(data.stats);
+        setSeedCampaigns(data.seedCampaigns || []);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch liquidity:', err);
+    } finally {
+      setLoadingLiquidity(false);
+    }
+  };
+
+  const fetchReports = async () => {
+    try {
+      setLoadingReports(true);
+      const res = await fetch('/api/admin/reports');
+      if (res.ok) {
+        const data = await res.json();
+        setReports(data.reports || []);
+      }
+    } catch {
+      // silent
+    } finally {
+      setLoadingReports(false);
+    }
+  };
+
+  const fetchUsers = async () => {
+    try {
+      setLoadingUsers(true);
+      const params = new URLSearchParams();
+      if (timeFilter !== 'all') params.set('timeFilter', timeFilter);
+      if (statusFilter !== 'all') params.set('statusFilter', statusFilter);
+      if (userSearch.trim()) params.set('search', userSearch.trim());
+      if (startDate) params.set('startDate', startDate);
+      if (endDate) params.set('endDate', endDate);
+
+      const res = await fetch(`/api/admin/users?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setAdminUsers(data.users || []);
+      }
+    } catch {
+      // silent
+    } finally {
+      setLoadingUsers(false);
+    }
+  };
+
+  const fetchAuditLogs = async () => {
+    try {
+      const res = await fetch('/api/admin/audit');
+      if (res.ok) {
+        const data = await res.json();
+        setAuditLogs(data.logs || []);
+      }
+    } catch {
+      // silent
+    }
+  };
+
+  const handleSaveIntegrations = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingIntegrations(true);
+
+    try {
+      const res = await fetch('/api/admin/integrations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          google_site_verification_tag: gscTag.trim(),
+          google_adsense_publisher_id: adsensePubId.trim(),
+          google_adsense_head_script: adsenseScript.trim(),
+          adsense_enabled: adsenseEnabled,
+          ad_slot_dashboard_banner: bannerSlot.trim(),
+          ad_slot_viewer_sidebar: sidebarSlot.trim(),
+        }),
+      });
+
+      if (res.ok) {
+        success('Integrations Saved', 'Settings updated and deployed to public meta/headers.');
+        await fetchIntegrations();
+        await fetchAuditLogs();
+      } else {
+        toastError('Failed to save settings');
+      }
+    } catch {
+      toastError('Network error');
+    } finally {
+      setSavingIntegrations(false);
+    }
+  };
+
+  const handleToggleLiquidityMaster = async () => {
+    if (!liquidityStats) return;
+    setTogglingLiquidity(true);
+    const nextState = !liquidityStats.liquidity_enabled;
+
+    try {
+      const res = await fetch('/api/admin/liquidity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'toggle_liquidity',
+          enabled: nextState,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setLiquidityStats(data.stats);
+        success(
+          nextState ? 'Liquidity Engine Activated' : 'Liquidity Engine Paused',
+          nextState
+            ? 'Official platform starter campaigns are now active in the exchange queue.'
+            : 'Only member-created campaigns will appear in the active queue.'
+        );
+        await fetchAuditLogs();
+      } else {
+        toastError('Failed to toggle liquidity engine');
+      }
+    } catch {
+      toastError('Network error while toggling liquidity');
+    } finally {
+      setTogglingLiquidity(false);
+    }
+  };
+
+  const handleToggleSeedCampaign = async (campaignId: string) => {
+    try {
+      const res = await fetch('/api/admin/liquidity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'toggle_campaign',
+          campaignId,
+        }),
+      });
+
+      if (res.ok) {
+        success('Campaign Status Updated');
+        await fetchLiquidity();
+        await fetchAuditLogs();
+      } else {
+        toastError('Failed to update campaign status');
+      }
+    } catch {
+      toastError('Network error');
+    }
+  };
+
+  const handleAddSeedCampaign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSeedTitle.trim() || !newSeedUrl.trim()) {
+      toastError('Validation Error', 'Title and Destination URL are required.');
+      return;
+    }
+
+    setAddingSeed(true);
+    try {
+      const res = await fetch('/api/admin/liquidity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'add_seed_campaign',
+          title: newSeedTitle.trim(),
+          target_url: newSeedUrl.trim(),
+          required_duration_sec: newSeedDuration,
+          cost_per_action: newSeedCost,
+          target_quantity: newSeedQuantity,
+          mode: newSeedMode,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        success('Seed Campaign Injected', 'New official starter campaign added to liquidity pool.');
+        setNewSeedTitle('');
+        setNewSeedUrl('');
+        await fetchLiquidity();
+        await fetchAuditLogs();
+      } else {
+        toastError(data.error || 'Failed to add seed campaign');
+      }
+    } catch {
+      toastError('Network error');
+    } finally {
+      setAddingSeed(false);
+    }
+  };
+
+  const handleResolveReport = async (reportId: string, action: 'verified_scam' | 'dismissed') => {
+    try {
+      const res = await fetch('/api/admin/reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reportId, action }),
+      });
+      if (res.ok) {
+        success('Report Resolved', `Marked as ${action}.`);
+        await fetchReports();
+        await fetchAuditLogs();
+      } else {
+        toastError('Failed to resolve report');
+      }
+    } catch {
+      toastError('Error resolving report');
+    }
+  };
+
+  const handleToggleSuspension = async (targetUserId: string, currentSuspended: boolean) => {
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUserId, isSuspended: !currentSuspended }),
+      });
+      if (res.ok) {
+        success('User Updated', currentSuspended ? 'User un-suspended' : 'User suspended');
+        await fetchUsers();
+        await fetchAuditLogs();
+      } else {
+        toastError('Error toggling user suspension');
+      }
+    } catch {
+      toastError('Error toggling user suspension');
+    }
+  };
+
+  const handleBanUserSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!banModalUser) return;
+    setBanningUser(true);
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'ban',
+          targetUserId: banModalUser.id,
+          reason: banReason,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        success('User Banned', `@${banModalUser.username} has been permanently blocked from TrafiLoop.`);
+        setBanModalUser(null);
+        await fetchUsers();
+        await fetchAuditLogs();
+      } else {
+        toastError(data.error || 'Failed to ban user');
+      }
+    } catch {
+      toastError('Network error banning user');
+    } finally {
+      setBanningUser(false);
+    }
+  };
+
+  const handleUnbanUser = async (targetUserId: string, username: string) => {
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'unban',
+          targetUserId,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        success('Ban Lifted', `@${username} has been restored and unbanned.`);
+        await fetchUsers();
+        await fetchAuditLogs();
+      } else {
+        toastError(data.error || 'Failed to unban user');
+      }
+    } catch {
+      toastError('Network error unbanning user');
+    }
+  };
+
+  const handleDeleteUserSubmit = async () => {
+    if (!deleteModalUser) return;
+    setDeletingUser(true);
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete',
+          targetUserId: deleteModalUser.id,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        success('User Deleted', `User @${deleteModalUser.username} deleted. They may register again if desired.`);
+        setDeleteModalUser(null);
+        await fetchUsers();
+        await fetchAuditLogs();
+      } else {
+        toastError(data.error || 'Failed to delete user');
+      }
+    } catch {
+      toastError('Network error deleting user');
+    } finally {
+      setDeletingUser(false);
+    }
+  };
+
+  const handleSendMessageSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!messageModalUser) return;
+    if (!msgSubject.trim() || !msgBody.trim()) {
+      toastError('Subject and message body are required.');
+      return;
+    }
+
+    setSendingMsg(true);
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'message',
+          targetUserId: messageModalUser.id,
+          subject: msgSubject,
+          message: msgBody,
+          msgType,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        success('Message Dispatched', `Direct message delivered to @${messageModalUser.username}.`);
+        setMessageModalUser(null);
+        setMsgSubject('');
+        setMsgBody('');
+        await fetchAuditLogs();
+      } else {
+        toastError(data.error || 'Failed to send message');
+      }
+    } catch {
+      toastError('Network error sending message');
+    } finally {
+      setSendingMsg(false);
+    }
+  };
+
+  // Stealth 404 Guard:
+  if (authLoading) {
     return (
-      <div className="min-h-screen bg-neutral-950 flex flex-col items-center justify-center text-center p-6 text-neutral-100">
-        <h1 className="text-6xl font-black text-neutral-800 font-mono mb-2">404</h1>
-        <h2 className="text-xl font-bold mb-2">Page Not Found</h2>
-        <p className="text-xs text-neutral-500 max-w-sm mb-6">
-          The requested route does not exist or has been permanently moved.
-        </p>
-        <Link
-          href="/"
-          className="px-4 py-2 rounded-lg bg-neutral-100 text-neutral-900 font-bold text-xs"
-        >
-          Return Home
-        </Link>
+      <div className="min-h-screen bg-slate-50 dark:bg-obsidian-canvas flex items-center justify-center text-slate-800 dark:text-white text-xs">
+        <RotateCw className="w-6 h-6 text-brand animate-spin" />
       </div>
     );
   }
 
-  const handleSaveIntegrations = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateSiteIntegrations({
-      google_site_verification_tag: gscTag.trim(),
-      google_adsense_publisher_id: adsensePubId.trim(),
-      google_adsense_head_script: adsenseHeadScript.trim(),
-      adsense_enabled: adsenseEnabled,
-      ad_slot_dashboard_banner: adSlotBanner.trim(),
-      ad_slot_viewer_sidebar: adSlotViewer.trim(),
-    });
-
-    setSaveMessage('Google Search Console & AdSense settings saved and synchronized live!');
-    setTimeout(() => setSaveMessage(null), 4000);
-  };
-
-  const handleBan = (campaignId: string) => {
-    const reason = prompt('Enter admin reason for banning this campaign (escrow will be automatically refunded):', 'Policy violation / Fraudulent redirect');
-    if (!reason) return;
-
-    adminModerateCampaign(campaignId, 'ban_and_refund', reason);
-  };
-
-  const handleDismiss = (campaignId: string) => {
-    adminModerateCampaign(campaignId, 'dismiss_reports', 'Reports verified false / Target verified clean');
-  };
-
-  const pendingReports = fraudReports.filter((r) => r.status === 'pending');
-  const flaggedCampaigns = campaigns.filter((c) => c.status === 'flagged_under_review');
-
-  const filteredUsers = profiles.filter(
-    (p) =>
-      p.username.toLowerCase().includes(userQuery.toLowerCase()) ||
-      p.email.toLowerCase().includes(userQuery.toLowerCase())
-  );
+  // If not admin, return standard 404 stealth response
+  if (!user || user.role !== 'admin') {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-obsidian-canvas flex flex-col items-center justify-center text-slate-900 dark:text-white p-6 text-center space-y-3">
+        <h1 className="text-4xl font-black font-mono text-slate-400">404</h1>
+        <h2 className="text-lg font-black">This page could not be found.</h2>
+        <p className="text-xs text-slate-500 font-medium">The requested URL does not exist on this server.</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100 p-4 sm:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-        {/* Admin Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-800 pb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-neutral-900 border border-neutral-700 flex items-center justify-center">
-              <ShieldAlert className="w-6 h-6 text-neutral-300" />
+    <div className="min-h-screen bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white p-6 sm:p-10 space-y-8 transition-colors">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-rose-50 dark:bg-semantic-crimson/15 text-rose-600 dark:text-semantic-crimson border border-rose-200 dark:border-semantic-crimson/30">
+              <ShieldAlert className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-neutral-100">
-                  TrafiLoop Root Security & SEO Console
-                </h1>
-                <span className="font-mono text-[10px] bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded uppercase font-bold border border-neutral-700">
-                  Hidden /sys-admin
-                </span>
-              </div>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                Role-gated administration console for scam moderation, escrow resolution, Search Console verification & AdSense monetization.
+              <span className="text-[10px] font-black text-rose-600 dark:text-semantic-crimson uppercase tracking-wider font-mono">
+                RESTRICTED ISOLATED ENVIRONMENT
+              </span>
+              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                TrafiLoop System Administration Console
+              </h1>
+            </div>
+          </div>
+        </div>
+
+        {/* Tab Switcher & Theme Toggle */}
+        <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-1 bg-white dark:bg-obsidian-card p-1 rounded-2xl border border-slate-200 dark:border-obsidian-border shadow-sm">
+            <button
+              onClick={() => setActiveTab('integrations')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'integrations'
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>GSC & AdSense</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('liquidity')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'liquidity'
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>Liquidity Engine</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('fraud')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'fraud'
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>Fraud Reports ({reports.filter((r) => r.status === 'pending').length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('users')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'users'
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>User Moderation</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('audit')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'audit'
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Audit Logs</span>
+            </button>
+          </div>
+
+          <ThemeToggle />
+        </div>
+      </div>
+
+      {/* ==================================================================== */}
+      {/* TAB 1: GOOGLE SEARCH CONSOLE & ADSENSE INTEGRATION PANEL */}
+      {/* ==================================================================== */}
+      {activeTab === 'integrations' && (
+        <div className="max-w-4xl space-y-6">
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 space-y-6 shadow-sm">
+            <div className="space-y-1">
+              <h3 className="font-black text-base text-slate-900 dark:text-white">Google Search Console Integration</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+                Save your Google Search Console verification meta tag. It is automatically injected into the root <code className="bg-slate-100 dark:bg-white/10 px-1 py-0.5 rounded font-mono text-[11px]">&lt;head&gt;</code> of TrafiLoop.org so Google can verify ownership instantly.
               </p>
             </div>
-          </div>
 
-          <Link
-            href="/app"
-            className="px-4 py-2 rounded-xl border border-neutral-700 bg-neutral-900 text-xs font-bold text-neutral-300 hover:text-neutral-100 transition-colors self-start md:self-auto"
-          >
-            ← Return to Workspace
-          </Link>
-        </div>
-
-        {/* Tab Switcher */}
-        <div className="flex items-center gap-2 border-b border-neutral-800 pb-2">
-          <button
-            onClick={() => setActiveTab('moderation')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'moderation'
-                ? 'bg-neutral-100 text-neutral-900 shadow-sm'
-                : 'bg-neutral-900 text-neutral-400 hover:text-neutral-100'
-            }`}
-          >
-            <ShieldAlert className="w-4 h-4" />
-            <span>Scam Moderation Queue ({flaggedCampaigns.length} Flagged)</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('integrations')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'integrations'
-                ? 'bg-neutral-100 text-neutral-900 shadow-sm'
-                : 'bg-neutral-900 text-neutral-400 hover:text-neutral-100'
-            }`}
-          >
-            <Settings className="w-4 h-4" />
-            <span>Google Search Console & AdSense Manager</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('users')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === 'users'
-                ? 'bg-neutral-100 text-neutral-900 shadow-sm'
-                : 'bg-neutral-900 text-neutral-400 hover:text-neutral-100'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>User Accounts & Trust Directory</span>
-          </button>
-        </div>
-
-        {/* TAB 1: MODERATION QUEUE */}
-        {activeTab === 'moderation' && (
-          <div className="space-y-6">
-            <div className="p-4 rounded-xl border border-neutral-800 bg-neutral-900/60 flex items-start gap-3 text-xs text-neutral-400">
-              <AlertTriangle className="w-5 h-5 text-neutral-300 shrink-0 mt-0.5" />
-              <div>
-                <strong>Auto-Flag Circuit Breaker Status:</strong> Campaigns with 3+ unique verified user reports are immediately suspended from all platform rotation feeds. Banning an abusive campaign automatically refunds remaining escrow to the creator's wallet and lowers their trust score.
+            <form onSubmit={handleSaveIntegrations} className="space-y-5 text-xs">
+              <div className="space-y-1.5">
+                <label className="font-bold text-slate-800 dark:text-slate-300">Google Site Verification Tag Content</label>
+                <input
+                  type="text"
+                  value={gscTag}
+                  onChange={(e) => setGscTag(e.target.value)}
+                  placeholder="google-site-verification=trafiloop-official-gsc-auth-key-2026"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:border-brand"
+                />
               </div>
-            </div>
 
-            <div className="space-y-4">
-              <h3 className="font-extrabold text-base text-neutral-100">
-                Flagged Campaigns Requiring Resolution
-              </h3>
-
-              {flaggedCampaigns.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl border border-neutral-800 bg-neutral-900/40 text-xs text-neutral-500">
-                  No campaigns currently flagged under review. All active rotation queues are clear!
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {flaggedCampaigns.map((camp) => {
-                    const campReports = fraudReports.filter((r) => r.reported_campaign_id === camp.id);
-
-                    return (
-                      <div
-                        key={camp.id}
-                        className="p-5 rounded-2xl border border-neutral-700 bg-neutral-900 space-y-4 shadow-lg"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-800 pb-3">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-sm text-neutral-100">{camp.title}</span>
-                              <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-neutral-800 text-neutral-300">
-                                {camp.platform}
-                              </span>
-                            </div>
-                            <a
-                              href={camp.target_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs text-neutral-400 hover:text-neutral-200 flex items-center gap-1 font-mono mt-0.5"
-                            >
-                              <span>{camp.target_url}</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          </div>
-
-                          <div className="text-xs text-neutral-400 flex items-center gap-3">
-                            <span>Creator: <strong>@{camp.creator_username}</strong></span>
-                            <span>•</span>
-                            <span>Escrow Locked: <strong>{camp.escrow_remaining} c</strong></span>
-                          </div>
-                        </div>
-
-                        {/* Reported Incident Logs */}
-                        <div className="space-y-2">
-                          <h5 className="text-xs font-semibold text-neutral-300">
-                            Incident Reports ({campReports.length} Submitted):
-                          </h5>
-                          <div className="space-y-1.5">
-                            {campReports.map((rep) => (
-                              <div
-                                key={rep.id}
-                                className="p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                              >
-                                <div className="space-y-0.5">
-                                  <span className="font-bold text-neutral-200">
-                                    [{rep.reason_category.replace('_', ' ').toUpperCase()}]:
-                                  </span>{' '}
-                                  <span className="text-neutral-400">{rep.description}</span>
-                                </div>
-                                <span className="font-mono text-[10px] text-neutral-500 shrink-0">
-                                  Reporter: @{rep.reporter_username} • {new Date(rep.created_at).toLocaleDateString()}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Action Buttons */}
-                        <div className="flex items-center justify-end gap-3 pt-2">
-                          <button
-                            onClick={() => handleDismiss(camp.id)}
-                            className="px-4 py-2 rounded-xl border border-neutral-700 bg-neutral-800 text-xs font-bold text-neutral-200 hover:text-neutral-100 hover:bg-neutral-700 transition-colors flex items-center gap-1.5"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                            <span>Dismiss Reports & Reactivate</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleBan(camp.id)}
-                            className="px-4 py-2 rounded-xl bg-neutral-100 text-neutral-900 font-extrabold text-xs hover:bg-neutral-200 transition-colors shadow-sm flex items-center gap-1.5"
-                          >
-                            <Ban className="w-4 h-4" />
-                            <span>Ban Campaign & Auto-Refund Escrow</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: GOOGLE SEARCH CONSOLE & ADSENSE MANAGER */}
-        {activeTab === 'integrations' && (
-          <div className="space-y-6">
-            <form onSubmit={handleSaveIntegrations} className="space-y-6">
-              {/* Google Search Console HTML Verification Tag Panel */}
-              <div className="p-6 rounded-2xl border border-neutral-800 bg-neutral-900 space-y-4">
+              <div className="pt-4 border-t border-slate-100 dark:border-white/5 space-y-4">
                 <div className="flex items-center justify-between">
-                  <div className="space-y-1">
-                    <h3 className="font-extrabold text-base text-neutral-100 flex items-center gap-2">
-                      <Code className="w-5 h-5 text-neutral-400" />
-                      <span>Google Search Console Verification Tag</span>
-                    </h3>
-                    <p className="text-xs text-neutral-400 leading-relaxed">
-                      Paste the HTML verification meta tag provided by Google Search Console. TrafiLoop automatically parses the content token and injects it into the public root SSR <code>&lt;head&gt;</code> without requiring code redeployment.
+                  <div>
+                    <h3 className="font-black text-base text-slate-900 dark:text-white">Google AdSense Integration</h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+                      Inject official AdSense ads and publisher tags across monetized dashboard views.
                     </p>
                   </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-neutral-800 text-neutral-300">
-                    SSR Injected
-                  </span>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-neutral-300">
-                    Verification Meta Tag / Token
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={adsenseEnabled}
+                      onChange={(e) => setAdsenseEnabled(e.target.checked)}
+                      className="w-4 h-4 rounded text-brand focus:ring-brand"
+                    />
+                    <span className="font-bold text-slate-800 dark:text-slate-200">AdSense Enabled</span>
                   </label>
-                  <input
-                    type="text"
-                    value={gscTag}
-                    onChange={(e) => setGscTag(e.target.value)}
-                    placeholder='<meta name="google-site-verification" content="your_verification_token" />'
-                    className="w-full px-4 py-2.5 rounded-xl border border-neutral-700 bg-neutral-950 text-neutral-100 text-xs font-mono focus:ring-1 focus:ring-neutral-400"
-                  />
-                  <p className="text-[10px] text-neutral-500 font-mono">
-                    Current active verification value: {gscTag ? 'CONFIGURED' : 'EMPTY'}
-                  </p>
                 </div>
-              </div>
 
-              {/* Google AdSense Script & Slot Controls */}
-              <div className="p-6 rounded-2xl border border-neutral-800 bg-neutral-900 space-y-5">
-                <div className="flex items-center justify-between">
+                <div className="space-y-3">
                   <div className="space-y-1">
-                    <h3 className="font-extrabold text-base text-neutral-100 flex items-center gap-2">
-                      <Coins className="w-5 h-5 text-neutral-400" />
-                      <span>Google AdSense Monetization Manager</span>
-                    </h3>
-                    <p className="text-xs text-neutral-400 leading-relaxed">
-                      Configure your AdSense Publisher ID (ca-pub-...) and ad unit slots. Toggle monetization on/off instantly.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setAdsenseEnabled(!adsenseEnabled)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
-                      adsenseEnabled
-                        ? 'border-neutral-600 bg-neutral-800 text-neutral-100'
-                        : 'border-neutral-800 bg-neutral-950 text-neutral-500'
-                    }`}
-                  >
-                    {adsenseEnabled ? <ToggleRight className="w-4 h-4 text-neutral-200" /> : <ToggleLeft className="w-4 h-4" />}
-                    <span>{adsenseEnabled ? 'AdSense ENABLED' : 'AdSense DISABLED'}</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-neutral-300">
-                      AdSense Publisher ID
-                    </label>
+                    <label className="font-bold text-slate-700 dark:text-slate-300">Publisher Client ID</label>
                     <input
                       type="text"
                       value={adsensePubId}
                       onChange={(e) => setAdsensePubId(e.target.value)}
-                      placeholder="ca-pub-XXXXXXXXXXXXXXXX"
-                      className="w-full px-3.5 py-2 rounded-xl border border-neutral-700 bg-neutral-950 text-neutral-100 text-xs font-mono"
+                      placeholder="ca-pub-9876543210987654"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:border-brand"
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-neutral-300">
-                      Public Landing Banner Ad Slot ID
-                    </label>
-                    <input
-                      type="text"
-                      value={adSlotBanner}
-                      onChange={(e) => setAdSlotBanner(e.target.value)}
-                      placeholder="e.g. 1234567890"
-                      className="w-full px-3.5 py-2 rounded-xl border border-neutral-700 bg-neutral-950 text-neutral-100 text-xs font-mono"
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300">Custom Head Script Tag</label>
+                    <textarea
+                      rows={2}
+                      value={adsenseScript}
+                      onChange={(e) => setAdsenseScript(e.target.value)}
+                      placeholder='<script async src="https://pagead2.googlesyndication.com/..."></script>'
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:border-brand"
                     />
                   </div>
-                </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-neutral-300">
-                    Viewer HUD Non-Intrusive Sidebar Ad Slot ID
-                  </label>
-                  <input
-                    type="text"
-                    value={adSlotViewer}
-                    onChange={(e) => setAdSlotViewer(e.target.value)}
-                    placeholder="e.g. 9876543210"
-                    className="w-full px-3.5 py-2 rounded-xl border border-neutral-700 bg-neutral-950 text-neutral-100 text-xs font-mono"
-                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="font-bold text-slate-700 dark:text-slate-300">Dashboard Banner Slot ID</label>
+                      <input
+                        type="text"
+                        value={bannerSlot}
+                        onChange={(e) => setBannerSlot(e.target.value)}
+                        placeholder="1234567890"
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:border-brand"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-bold text-slate-700 dark:text-slate-300">Viewer Sidebar Slot ID</label>
+                      <input
+                        type="text"
+                        value={sidebarSlot}
+                        onChange={(e) => setSidebarSlot(e.target.value)}
+                        placeholder="0987654321"
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:border-brand"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {saveMessage && (
-                <div className="p-3.5 rounded-xl border border-neutral-700 bg-neutral-900 text-xs text-neutral-100 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-neutral-300" />
-                  <span>{saveMessage}</span>
-                </div>
-              )}
-
-              <div className="flex justify-end">
+              <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-neutral-100 text-neutral-900 font-extrabold text-xs hover:bg-neutral-200 transition-colors shadow-md flex items-center gap-2"
+                  disabled={savingIntegrations}
+                  className="px-6 py-2.5 rounded-xl font-bold bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all flex items-center gap-2"
                 >
                   <Save className="w-4 h-4" />
-                  <span>Save Integration Settings</span>
+                  <span>{savingIntegrations ? 'Saving...' : 'Save Configuration'}</span>
                 </button>
               </div>
             </form>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* TAB 3: USER ACCOUNTS DIRECTORY */}
-        {activeTab === 'users' && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 max-w-sm">
-              <Search className="w-4 h-4 text-neutral-500" />
-              <input
-                type="text"
-                value={userQuery}
-                onChange={(e) => setUserQuery(e.target.value)}
-                placeholder="Search user by username or email..."
-                className="w-full px-3 py-1.5 rounded-lg border border-neutral-800 bg-neutral-900 text-xs text-neutral-100"
-              />
+      {/* ==================================================================== */}
+      {/* TAB 2: PLATFORM LIQUIDITY & STARTER CAMPAIGN ENGINE */}
+      {/* ==================================================================== */}
+      {activeTab === 'liquidity' && (
+        <div className="space-y-6">
+          {/* Master Liquidity Engine Control Switch */}
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 space-y-6 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-amber-500" />
+                  <h3 className="font-black text-lg text-slate-900 dark:text-white">
+                    Platform Seed Liquidity Engine
+                  </h3>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                      liquidityStats?.liquidity_enabled
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25'
+                        : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25'
+                    }`}
+                  >
+                    {liquidityStats?.liquidity_enabled ? 'Active In Exchange Pool' : 'Paused / Member Only'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 max-w-2xl font-medium">
+                  Bootstraps early platform exchange queues by injecting verified, high-payout starter campaigns (such as <code className="text-sky-600 dark:text-sky-400 font-bold">oklaablog.blogspot.com</code>). When active, incoming visitors always have websites to visit, earn starter credits from, and keep community liquidity flowing.
+                </p>
+              </div>
+
+              <button
+                onClick={handleToggleLiquidityMaster}
+                disabled={togglingLiquidity}
+                className={`px-5 py-2.5 rounded-2xl text-xs font-black shadow-md transition-all flex items-center gap-2 shrink-0 ${
+                  liquidityStats?.liquidity_enabled
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                }`}
+              >
+                {liquidityStats?.liquidity_enabled ? (
+                  <>
+                    <Pause className="w-4 h-4" />
+                    <span>Pause Starter Liquidity</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Activate Starter Liquidity</span>
+                  </>
+                )}
+              </button>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-neutral-800 bg-neutral-900">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-neutral-800 text-neutral-500 font-mono">
-                    <th className="py-2.5 px-3">Username</th>
-                    <th className="py-2.5 px-3">Email</th>
-                    <th className="py-2.5 px-3">Trust Score</th>
-                    <th className="py-2.5 px-3">Streak</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Role</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-800">
-                  {filteredUsers.map((u) => (
-                    <tr key={u.id} className="hover:bg-neutral-800/40">
-                      <td className="py-3 px-3 font-semibold text-neutral-100">
-                        @{u.username}
-                      </td>
-                      <td className="py-3 px-3 font-mono text-neutral-400">
-                        {u.email}
-                      </td>
-                      <td className="py-3 px-3 font-mono font-bold">
-                        {u.trust_score}/100
-                      </td>
-                      <td className="py-3 px-3 font-mono">
-                        {u.streak_count}d
-                      </td>
-                      <td className="py-3 px-3">
-                        <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-neutral-800 text-neutral-300">
-                          {u.welcome_bonus_claimed ? 'Verified' : 'Pending Email'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 font-mono text-[11px] text-neutral-400">
-                        {u.role}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            {/* 4 Liquidity Health Metric Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-1">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Active Starter Pools</span>
+                <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                  {liquidityStats?.active_starter_campaigns ?? 0}
+                  <span className="text-xs font-medium text-slate-500 ml-1">
+                    / {liquidityStats?.total_starter_campaigns ?? 0}
+                  </span>
+                </div>
+                <span className="text-[10px] text-sky-600 dark:text-sky-400 font-bold block">
+                  Platform Funded Listings
+                </span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-1">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Starter Escrow Reserves</span>
+                <div className="text-2xl font-black text-amber-600 dark:text-amber-400 tabular-nums">
+                  {(liquidityStats?.total_starter_escrow ?? 0).toLocaleString()}
+                  <span className="text-xs font-bold text-slate-500 ml-1">Coins</span>
+                </div>
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold block">
+                  100% Guaranteed Viewer Payouts
+                </span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-1">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Active Member Campaigns</span>
+                <div className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                  {liquidityStats?.active_member_campaigns ?? 0}
+                  <span className="text-xs font-medium text-slate-500 ml-1">
+                    / {liquidityStats?.total_member_campaigns ?? 0}
+                  </span>
+                </div>
+                <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold block">
+                  User Escrow: {(liquidityStats?.total_member_escrow ?? 0).toLocaleString()} Coins
+                </span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-1">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Verified Views</span>
+                <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  {(liquidityStats?.total_views_delivered ?? 0).toLocaleString()}
+                </div>
+                <span className="text-[10px] text-slate-500 font-medium block">
+                  Dwell-Time Enforced (15s–180s)
+                </span>
+              </div>
             </div>
           </div>
-        )}
-      </div>
+
+          {/* Add New Starter Campaign Form */}
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 space-y-5 shadow-sm">
+            <div className="flex items-center gap-2">
+              <Plus className="w-5 h-5 text-brand" />
+              <h3 className="font-black text-base text-slate-900 dark:text-white">
+                Inject New Platform Starter Campaign
+              </h3>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+              Create an official starter campaign that pays viewers high rewards to visit and keep the community active.
+            </p>
+
+            <form onSubmit={handleAddSeedCampaign} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-800 dark:text-slate-300">Campaign Title</label>
+                  <input
+                    type="text"
+                    value={newSeedTitle}
+                    onChange={(e) => setNewSeedTitle(e.target.value)}
+                    placeholder="e.g. Oklaa Blog - Web Architecture Insights"
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-medium focus:outline-none focus:border-brand"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-800 dark:text-slate-300">Target Website Destination URL</label>
+                  <input
+                    type="url"
+                    value={newSeedUrl}
+                    onChange={(e) => setNewSeedUrl(e.target.value)}
+                    placeholder="https://oklaablog.blogspot.com/"
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-mono focus:outline-none focus:border-brand"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-800 dark:text-slate-300">Dwell Stay Requirement</label>
+                  <select
+                    value={newSeedDuration}
+                    onChange={(e) => setNewSeedDuration(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-medium focus:outline-none focus:border-brand"
+                  >
+                    <option value={15}>15 Seconds</option>
+                    <option value={30}>30 Seconds (Standard)</option>
+                    <option value={45}>45 Seconds</option>
+                    <option value={60}>60 Seconds</option>
+                    <option value={120}>120 Seconds</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-800 dark:text-slate-300">Reward per View (Coins)</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={100}
+                    value={newSeedCost}
+                    onChange={(e) => setNewSeedCost(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-mono font-bold focus:outline-none focus:border-brand"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-800 dark:text-slate-300">Target Views Quantity</label>
+                  <input
+                    type="number"
+                    min={50}
+                    max={10000}
+                    step={50}
+                    value={newSeedQuantity}
+                    onChange={(e) => setNewSeedQuantity(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-mono font-bold focus:outline-none focus:border-brand"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-800 dark:text-slate-300">Economy Mode</label>
+                  <select
+                    value={newSeedMode}
+                    onChange={(e) => setNewSeedMode(e.target.value as 'credit_paid' | 'reciprocal_1to1')}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-medium focus:outline-none focus:border-brand"
+                  >
+                    <option value="credit_paid">Credit-Paid (Coins)</option>
+                    <option value="reciprocal_1to1">1:1 Reciprocal Loop</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={addingSeed}
+                  className="px-6 py-2.5 rounded-xl font-bold bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{addingSeed ? 'Adding...' : 'Inject Starter Campaign'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Seed Campaigns List */}
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 space-y-4 shadow-sm">
+            <h3 className="font-black text-base text-slate-900 dark:text-white">
+              Configured Starter Liquidity Campaigns ({seedCampaigns.length})
+            </h3>
+
+            <div className="space-y-3">
+              {seedCampaigns.map((sc) => (
+                <div
+                  key={sc.id}
+                  className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
+                >
+                  <div className="space-y-1 max-w-xl">
+                    <div className="flex items-center gap-2">
+                      <span className="font-extrabold text-sm text-slate-900 dark:text-white">
+                        {sc.title}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                          sc.status === 'active'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                        }`}
+                      >
+                        {sc.status}
+                      </span>
+                    </div>
+
+                    <a
+                      href={sc.target_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1 font-bold truncate max-w-md"
+                    >
+                      <span>{sc.target_url}</span>
+                      <ExternalLink className="w-3 h-3 shrink-0" />
+                    </a>
+
+                    <div className="flex items-center gap-4 text-slate-500 pt-1">
+                      <span className="flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
+                        <Clock className="w-3.5 h-3.5 text-amber-500" />
+                        {sc.required_duration_sec}s Dwell
+                      </span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        +{sc.cost_per_action} Coins Reward
+                      </span>
+                      <span>
+                        Delivered: {sc.completed_quantity} / {sc.target_quantity}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => handleToggleSeedCampaign(sc.id)}
+                      className={`px-4 py-2 rounded-xl font-bold transition-all flex items-center gap-1.5 ${
+                        sc.status === 'active'
+                          ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25 border border-amber-500/30'
+                          : 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/25 border border-emerald-500/30'
+                      }`}
+                    >
+                      {sc.status === 'active' ? (
+                        <>
+                          <Pause className="w-3.5 h-3.5" />
+                          <span>Pause</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5" />
+                          <span>Resume</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB 3: FRAUD & SCAM REPORTS QUEUE */}
+      {/* ==================================================================== */}
+      {activeTab === 'fraud' && (
+        <div className="space-y-4">
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 shadow-sm">
+            <h3 className="font-black text-base text-slate-900 dark:text-white">Active Fraud Reports</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-medium">
+              User submissions flagging broken targets, malicious scripts, frame-busting exploits, or abusive campaigns.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {reports.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-white dark:bg-obsidian-card p-12 text-center text-xs text-slate-500 font-bold">
+                No active fraud reports in queue.
+              </div>
+            ) : (
+              reports.map((report) => (
+                <div
+                  key={report.id}
+                  className="rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs shadow-sm"
+                >
+                  <div className="space-y-1 max-w-xl">
+                    <div className="flex items-center gap-2">
+                      <span className="font-extrabold text-slate-900 dark:text-white">
+                        Reason: {report.reason_category}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                          report.status === 'pending'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                            : report.status === 'verified_scam'
+                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                        }`}
+                      >
+                        {report.status}
+                      </span>
+                    </div>
+
+                    <p className="text-slate-600 dark:text-slate-300 font-medium">
+                      Description: {report.description}
+                    </p>
+                    <span className="text-[10px] text-slate-400 font-mono block">
+                      Target Campaign ID: {report.reported_campaign_id}
+                    </span>
+                  </div>
+
+                  {report.status === 'pending' && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => handleResolveReport(report.id, 'verified_scam')}
+                        className="px-3 py-1.5 rounded-xl font-bold bg-rose-600 hover:bg-rose-700 text-white"
+                      >
+                        Confirm Scam (Suspend Campaign)
+                      </button>
+                      <button
+                        onClick={() => handleResolveReport(report.id, 'dismissed')}
+                        className="px-3 py-1.5 rounded-xl font-bold bg-slate-200 dark:bg-white/10 hover:bg-slate-300 text-slate-800 dark:text-white"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB 4: USER MODERATION & LIVE ACTIVITY INTELLIGENCE */}
+      {/* ==================================================================== */}
+      {activeTab === 'users' && (
+        <div className="space-y-6">
+          {/* Main User Registry Container */}
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 space-y-6 shadow-sm">
+            {/* Header & Telemetry Pills */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-3">
+                  <h3 className="font-black text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                    <Users className="w-5 h-5 text-brand" />
+                    Registered Users &amp; Live Activity Intelligence
+                  </h3>
+                  <button
+                    onClick={() => fetchUsers()}
+                    disabled={loadingUsers}
+                    title="Refresh user list"
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 transition-colors"
+                  >
+                    <RotateCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin text-brand' : ''}`} />
+                  </button>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 font-medium mt-1">
+                  Monitor active traffic members, inspect verified website backlinks, audit delivered views, and manage moderation sanctions.
+                </p>
+              </div>
+
+              {/* Quick Telemetry Counters */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs">
+                  <span className="text-slate-500 mr-1.5 font-medium">Total:</span>
+                  <span className="font-black text-slate-900 dark:text-white font-mono">{adminUsers.length}</span>
+                </div>
+                <div className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 dark:text-emerald-400">
+                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse mr-1.5" />
+                  <span className="font-bold">Active Now:</span>{' '}
+                  <span className="font-black font-mono ml-1">
+                    {adminUsers.filter((u) => u.is_online).length}
+                  </span>
+                </div>
+                {adminUsers.filter((u) => u.is_banned).length > 0 && (
+                  <div className="px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-600 dark:text-rose-400">
+                    <span className="font-bold">Banned:</span>{' '}
+                    <span className="font-black font-mono ml-1">
+                      {adminUsers.filter((u) => u.is_banned).length}
+                    </span>
+                  </div>
+                )}
+                {adminUsers.filter((u) => u.appeal_status === 'pending').length > 0 && (
+                  <div className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs text-amber-600 dark:text-amber-400 animate-pulse">
+                    <span className="font-bold">Appeals Pending:</span>{' '}
+                    <span className="font-black font-mono ml-1">
+                      {adminUsers.filter((u) => u.appeal_status === 'pending').length}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Filter Toolbar: Time Presets, Date Picker & Status */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-4">
+              {/* Row 1: Time Range Filter Buttons */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <Clock className="w-3.5 h-3.5 text-brand" />
+                  <span>Activity Time Range:</span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'All Time' },
+                      { id: 'last_1_min', label: '1 Min' },
+                      { id: 'last_5_min', label: '5 Min' },
+                      { id: 'last_30_min', label: '30 Min' },
+                      { id: 'last_1_hour', label: '1 Hour' },
+                      { id: 'today', label: 'Today (24h)' },
+                      { id: 'last_7_days', label: '7 Days' },
+                      { id: 'custom', label: 'Custom Date' },
+                    ] as const
+                  ).map((preset) => (
+                    <button
+                      key={preset.id}
+                      onClick={() => setTimeFilter(preset.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                        timeFilter === preset.id
+                          ? 'bg-brand text-white shadow-xs scale-102'
+                          : 'bg-white dark:bg-obsidian-card hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Custom Date Inputs (Conditional) */}
+              {timeFilter === 'custom' && (
+                <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200 dark:border-white/5 animate-fadeIn">
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs font-medium text-slate-500">From:</label>
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-obsidian-card text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs font-medium text-slate-500">To:</label>
+                    <input
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-obsidian-card text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  {(startDate || endDate) && (
+                    <button
+                      onClick={() => {
+                        setStartDate('');
+                        setEndDate('');
+                      }}
+                      className="text-xs text-rose-500 hover:underline font-bold"
+                    >
+                      Clear Dates
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Row 2: Search Input & Status Filter Dropdown */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2 border-t border-slate-200 dark:border-white/5">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Search by username, email, website domain, or canonical address..."
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-obsidian-card text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-brand"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as any)}
+                    className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-obsidian-card text-slate-900 dark:text-white focus:outline-none focus:border-brand"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="active">Active Only</option>
+                    <option value="banned">Permanently Banned</option>
+                    <option value="suspended">Suspended</option>
+                    <option value="verified">Email Verified</option>
+                    <option value="appeals">Appeals Pending</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* User Cards / List */}
+            <div className="space-y-4">
+              {loadingUsers ? (
+                <div className="py-12 text-center space-y-2">
+                  <RotateCw className="w-6 h-6 animate-spin text-brand mx-auto" />
+                  <p className="text-xs text-slate-500 font-bold">Querying user registry &amp; live activity...</p>
+                </div>
+              ) : adminUsers.length === 0 ? (
+                <div className="py-12 text-center space-y-2 border border-dashed border-slate-200 dark:border-white/10 rounded-2xl">
+                  <Users className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+                  <p className="text-xs text-slate-500 font-bold">No users match your active time &amp; status filters.</p>
+                  <button
+                    onClick={() => {
+                      setTimeFilter('all');
+                      setStatusFilter('all');
+                      setUserSearch('');
+                      setStartDate('');
+                      setEndDate('');
+                    }}
+                    className="text-xs text-brand hover:underline font-bold"
+                  >
+                    Reset all filters
+                  </button>
+                </div>
+              ) : (
+                adminUsers.map((u) => (
+                  <div
+                    key={u.id}
+                    className={`p-5 rounded-2xl border transition-all ${
+                      u.is_banned
+                        ? 'bg-rose-50/40 dark:bg-rose-950/15 border-rose-200 dark:border-rose-900/40'
+                        : u.appeal_status === 'pending'
+                        ? 'bg-amber-50/40 dark:bg-amber-950/15 border-amber-300 dark:border-amber-900/40'
+                        : 'bg-slate-50 dark:bg-obsidian-canvas border-slate-200 dark:border-white/5 hover:border-slate-300 dark:hover:border-white/10'
+                    }`}
+                  >
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      {/* Left: User Identity & Verified Website Backlink */}
+                      <div className="space-y-2 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {/* Online status indicator dot */}
+                          <span
+                            className={`w-2.5 h-2.5 rounded-full ${
+                              u.is_online
+                                ? 'bg-emerald-500 ring-4 ring-emerald-500/20 animate-pulse'
+                                : 'bg-slate-300 dark:bg-slate-600'
+                            }`}
+                            title={u.is_online ? 'Active right now' : `Last active ${u.last_active_relative}`}
+                          />
+                          <span className="font-black text-sm text-slate-900 dark:text-white font-mono">
+                            @{u.username}
+                          </span>
+                          {u.display_name && u.display_name !== u.username && (
+                            <span className="text-xs text-slate-500 font-medium">({u.display_name})</span>
+                          )}
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                              u.role === 'admin'
+                                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20'
+                            }`}
+                          >
+                            {u.role.toUpperCase()}
+                          </span>
+                          {u.is_banned && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-600 text-white flex items-center gap-1">
+                              <Ban className="w-3 h-3" /> BANNED
+                            </span>
+                          )}
+                          {u.is_suspended && !u.is_banned && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500 text-white">
+                              SUSPENDED
+                            </span>
+                          )}
+                          {u.email_verified && (
+                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center gap-1 border border-emerald-500/20">
+                              <CheckCircle2 className="w-3 h-3" /> Verified
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Email & Canonical Address */}
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+                          <span className="flex items-center gap-1.5 font-mono">
+                            <Mail className="w-3.5 h-3.5 text-slate-400" />
+                            {u.email}
+                          </span>
+                          {u.canonical_email && u.canonical_email !== u.email && (
+                            <span className="text-[11px] text-slate-500 font-mono">
+                              (Canonical: {u.canonical_email})
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Primary Website: Guaranteed Do-Follow Link */}
+                        {u.website && (
+                          <div className="flex items-center gap-2 pt-1">
+                            <Globe className="w-3.5 h-3.5 text-brand shrink-0" />
+                            <a
+                              href={u.website.startsWith('http') ? u.website : `https://${u.website}`}
+                              target="_blank"
+                              rel="dofollow noopener"
+                              className="text-xs font-bold text-brand hover:underline flex items-center gap-1 font-mono group"
+                              title="Verified publisher backlink with rel=dofollow"
+                            >
+                              <span>{u.website.replace(/^https?:\/\//, '')}</span>
+                              <ExternalLink className="w-3 h-3 opacity-60 group-hover:opacity-100 transition-opacity" />
+                            </a>
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                              Do-Follow Link
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Ban Details & Appeal Notice (if banned) */}
+                        {u.is_banned && (
+                          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-700 dark:text-rose-300 space-y-1 mt-2">
+                            <div className="flex items-center gap-1.5 font-bold">
+                              <AlertCircle className="w-3.5 h-3.5" />
+                              <span>Ban Reason: {u.ban_reason || 'Rules violation'}</span>
+                            </div>
+                            {u.appeal_status === 'pending' && (
+                              <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 mt-2 space-y-1.5">
+                                <span className="font-bold block text-[11px]">Submitted Ban Appeal:</span>
+                                <p className="italic text-xs font-sans">&ldquo;{u.appeal_message}&rdquo;</p>
+                                <div className="pt-1">
+                                  <button
+                                    onClick={() => handleUnbanUser(u.id, u.username)}
+                                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-xs"
+                                  >
+                                    Approve Appeal &amp; Lift Ban
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Center: Live Performance & Activity Metrics */}
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {/* Views Gained (Delivered to Campaigns) */}
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 text-center min-w-20">
+                          <span className="text-[10px] text-slate-500 block font-medium">Views Gained</span>
+                          <span className="text-xs font-black text-slate-900 dark:text-white font-mono flex items-center justify-center gap-1">
+                            <TrendingUp className="w-3 h-3 text-emerald-500" />
+                            {u.views_gained.toLocaleString()}
+                          </span>
+                        </div>
+
+                        {/* Views Completed (Watched as Viewer) */}
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 text-center min-w-20">
+                          <span className="text-[10px] text-slate-500 block font-medium">Views Watched</span>
+                          <span className="text-xs font-black text-slate-900 dark:text-white font-mono flex items-center justify-center gap-1">
+                            <Eye className="w-3 h-3 text-brand" />
+                            {u.views_completed.toLocaleString()}
+                          </span>
+                        </div>
+
+                        {/* Coin Wallet Balance */}
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 text-center min-w-20">
+                          <span className="text-[10px] text-slate-500 block font-medium">Coins</span>
+                          <span className="text-xs font-black text-amber-500 font-mono flex items-center justify-center gap-1">
+                            <Coins className="w-3 h-3" />
+                            {u.coins_balance.toLocaleString()}
+                          </span>
+                        </div>
+
+                        {/* Trust Score */}
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 text-center min-w-20">
+                          <span className="text-[10px] text-slate-500 block font-medium">Trust Score</span>
+                          <span
+                            className={`text-xs font-black font-mono flex items-center justify-center gap-1 ${
+                              u.trust_score >= 80
+                                ? 'text-emerald-500'
+                                : u.trust_score >= 50
+                                ? 'text-amber-500'
+                                : 'text-rose-500'
+                            }`}
+                          >
+                            <ShieldCheck className="w-3 h-3" />
+                            {u.trust_score}/100
+                          </span>
+                        </div>
+
+                        {/* Last Active relative badge */}
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 text-center min-w-24">
+                          <span className="text-[10px] text-slate-500 block font-medium">Last Active</span>
+                          <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-1">
+                            <Clock className="w-3 h-3 text-slate-400" />
+                            {u.last_active_relative}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Right: Moderation Actions Toolbar */}
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {/* Action 1: Send Message / Email */}
+                        <button
+                          onClick={() => {
+                            setMessageModalUser(u);
+                            setMsgSubject(`Important message from TrafiLoop Administration`);
+                            setMsgBody('');
+                            setMsgType('info');
+                          }}
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-obsidian-card hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10 transition-all flex items-center gap-1.5 shadow-2xs"
+                          title="Send direct email / in-app alert"
+                        >
+                          <Mail className="w-3.5 h-3.5 text-brand" />
+                          <span>Message</span>
+                        </button>
+
+                        {/* Action 2: Ban / Unban Toggle */}
+                        {u.is_banned ? (
+                          <button
+                            onClick={() => handleUnbanUser(u.id, u.username)}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all flex items-center gap-1.5 shadow-xs"
+                          >
+                            <UserCheck className="w-3.5 h-3.5" />
+                            <span>Unban User</span>
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setBanModalUser(u);
+                              setBanReason('Violating traffic exchange rules / automated bot behavior');
+                            }}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-all flex items-center gap-1.5 shadow-xs"
+                            title="Permanently block user & blacklist email from re-registering"
+                          >
+                            <Ban className="w-3.5 h-3.5" />
+                            <span>Ban User</span>
+                          </button>
+                        )}
+
+                        {/* Action 3: Delete User (Allows re-registration) */}
+                        <button
+                          onClick={() => setDeleteModalUser(u)}
+                          className="p-1.5 rounded-xl text-xs font-bold hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 transition-colors"
+                          title="Delete user account (Can register again fresh)"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* ==================================================================== */}
+          {/* MODAL 1: SEND MESSAGE / DIRECT IN-APP & EMAIL NOTIFICATION */}
+          {/* ==================================================================== */}
+          {messageModalUser && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
+              <div className="w-full max-w-lg rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 shadow-2xl space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-5 h-5 text-brand" />
+                    <div>
+                      <h4 className="font-black text-sm text-slate-900 dark:text-white">
+                        Dispatch Message to @{messageModalUser.username}
+                      </h4>
+                      <p className="text-[11px] text-slate-500 font-mono">{messageModalUser.email}</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setMessageModalUser(null)}
+                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleSendMessageSubmit} className="space-y-3.5">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Message Type</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          { id: 'info', label: 'General Notice' },
+                          { id: 'warning', label: 'Warning' },
+                          { id: 'alert', label: 'Urgent Alert' },
+                        ] as const
+                      ).map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setMsgType(t.id)}
+                          className={`py-1.5 px-2 rounded-xl text-xs font-bold transition-all ${
+                            msgType === t.id
+                              ? t.id === 'info'
+                                ? 'bg-brand text-white shadow-xs'
+                                : t.id === 'warning'
+                                ? 'bg-amber-500 text-white shadow-xs'
+                                : 'bg-rose-600 text-white shadow-xs'
+                              : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Subject</label>
+                    <input
+                      type="text"
+                      value={msgSubject}
+                      onChange={(e) => setMsgSubject(e.target.value)}
+                      required
+                      placeholder="e.g. Account Notice / Campaign Adjustment"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white focus:outline-none focus:border-brand"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Message Body</label>
+                    <textarea
+                      value={msgBody}
+                      onChange={(e) => setMsgBody(e.target.value)}
+                      required
+                      rows={4}
+                      placeholder="Write your direct communication here. This will be recorded in their in-app notifications and dispatched via email."
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white focus:outline-none focus:border-brand"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setMessageModalUser(null)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={sendingMsg}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-brand hover:bg-brand-dark text-white flex items-center gap-1.5 shadow-md"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{sendingMsg ? 'Sending...' : 'Send Message'}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* ==================================================================== */}
+          {/* MODAL 2: PERMANENT BAN USER (BLACKLIST EMAIL & PREVENT RE-REGISTRATION) */}
+          {/* ==================================================================== */}
+          {banModalUser && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
+              <div className="w-full max-w-md rounded-3xl border border-rose-300 dark:border-rose-900/60 bg-white dark:bg-obsidian-card p-6 shadow-2xl space-y-4">
+                <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+                  <div className="p-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/20">
+                    <Ban className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="font-black text-sm text-slate-900 dark:text-white">
+                      Permanently Ban @{banModalUser.username}
+                    </h4>
+                    <p className="text-[11px] text-slate-500 font-mono">{banModalUser.email}</p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-700 dark:text-rose-300 space-y-2">
+                  <p className="font-bold">Important Ban Consequences:</p>
+                  <ul className="list-disc list-inside space-y-1 text-[11px]">
+                    <li>Their email and canonical address will be added to the permanent blacklist.</li>
+                    <li>
+                      <strong>They CANNOT register again</strong> using this email or IP.
+                    </li>
+                    <li>All running campaigns are automatically paused and removed from the active queue.</li>
+                    <li>The user will see a ban screen with a form to submit an appeal.</li>
+                  </ul>
+                </div>
+
+                <form onSubmit={handleBanUserSubmit} className="space-y-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Reason for Ban (Visible to User &amp; Logged)
+                    </label>
+                    <textarea
+                      value={banReason}
+                      onChange={(e) => setBanReason(e.target.value)}
+                      required
+                      rows={3}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setBanModalUser(null)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={banningUser}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 shadow-md"
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                      <span>{banningUser ? 'Banning...' : 'Confirm Permanent Ban'}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* ==================================================================== */}
+          {/* MODAL 3: DELETE USER (ALLOWED TO RE-REGISTER FRESH) */}
+          {/* ==================================================================== */}
+          {deleteModalUser && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
+              <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 shadow-2xl space-y-4">
+                <div className="flex items-center gap-3 text-slate-900 dark:text-white">
+                  <div className="p-2.5 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-rose-500">
+                    <Trash2 className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="font-black text-sm">Delete @{deleteModalUser.username}</h4>
+                    <p className="text-[11px] text-slate-500 font-mono">{deleteModalUser.email}</p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 space-y-2">
+                  <p className="font-bold">Delete Policy (User Can Register Again):</p>
+                  <p className="text-[11px]">
+                    Deleting removes the user profile, campaigns, and sessions, but <strong>does NOT blacklist their email</strong>. This allows the user to re-register fresh if they choose.
+                  </p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    If this user is a spammer or malicious actor that you want to permanently block from registering again, use <strong>Ban User</strong> instead.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setDeleteModalUser(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeleteUserSubmit}
+                    disabled={deletingUser}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 shadow-md"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{deletingUser ? 'Deleting...' : 'Confirm Delete User'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB 5: AUDIT LOGS */}
+      {/* ==================================================================== */}
+      {activeTab === 'audit' && (
+        <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 space-y-4 shadow-sm">
+          <h3 className="font-black text-base text-slate-900 dark:text-white">System Security & Administrative Audit Trail</h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+            Cryptographically sealed logs of administrative actions, moderation overrides, and integration changes.
+          </p>
+
+          <div className="rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-obsidian-canvas overflow-hidden">
+            <div className="p-4 space-y-2">
+              {auditLogs.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-500 font-bold">No administrative actions logged yet.</div>
+              ) : (
+                auditLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="p-3 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/5 text-xs flex items-center justify-between shadow-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-slate-900 dark:text-white font-mono">{log.action}</span>
+                      <span className="text-[10px] text-slate-500 ml-2 font-medium">by {log.admin_id.slice(0, 8)}...</span>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      {new Date(log.created_at).toLocaleTimeString()}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

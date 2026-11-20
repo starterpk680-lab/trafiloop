@@ -1,169 +1,178 @@
 'use client';
 
 import React, { useState } from 'react';
-import { 
-  Share2, 
-  Youtube, 
-  Instagram, 
-  Layers, 
-  CheckCircle2, 
-  Plus, 
-  Trash2, 
-  ShieldCheck, 
-  AlertCircle, 
-  Sparkles 
+import { useAuth } from '@/lib/auth-context';
+import { useToast } from '@/lib/toast-context';
+import { PLATFORM_INFO } from '@/lib/constants';
+import {
+  Share2,
+  Youtube,
+  Instagram,
+  Video,
+  CheckCircle2,
+  ShieldCheck,
+  Plus,
+  Trash2,
+  Lock,
+  ExternalLink,
 } from 'lucide-react';
-import { useApp } from '@/lib/store/app-context';
 
 export default function ConnectedPlatformsPage() {
-  const { 
-    currentUser, 
-    socialAccounts, 
-    connectSocialAccount, 
-    disconnectSocialAccount 
-  } = useApp();
+  const { user, socialAccounts, refreshUser } = useAuth();
+  const { success, error: toastError } = useToast();
 
-  const [connectModalPlatform, setConnectModalPlatform] = useState<'youtube' | 'instagram' | 'tiktok' | null>(null);
+  const [connectingPlatform, setConnectingPlatform] = useState<'youtube' | 'instagram' | 'tiktok' | null>(null);
   const [handleInput, setHandleInput] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  if (!currentUser) return null;
+  const getAccount = (platform: string) =>
+    socialAccounts.find((s) => s.platform === platform && s.is_connected);
 
-  const platforms: Array<{
-    id: 'youtube' | 'instagram' | 'tiktok';
-    name: string;
-    icon: React.ElementType;
-    description: string;
-    samplePlaceholder: string;
-  }> = [
+  const handleConnect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!connectingPlatform || !handleInput.trim()) return;
+
+    setLoading(true);
+    try {
+      const res = await fetch('/api/platforms/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platform: connectingPlatform,
+          handle: handleInput.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toastError('Connection Failed', data.error || 'Could not bind platform account');
+      } else {
+        success('Platform Connected', data.message);
+        setConnectingPlatform(null);
+        setHandleInput('');
+        await refreshUser();
+      }
+    } catch {
+      toastError('Network Error', 'Failed to connect account');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDisconnect = async (platform: 'youtube' | 'instagram' | 'tiktok') => {
+    try {
+      const res = await fetch('/api/platforms/disconnect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform }),
+      });
+      if (res.ok) {
+        success('Platform Disconnected', `Unlinked your ${platform.toUpperCase()} profile.`);
+        await refreshUser();
+      }
+    } catch {
+      toastError('Error', 'Failed to disconnect');
+    }
+  };
+
+  const platforms = [
     {
-      id: 'youtube',
-      name: 'YouTube Channel',
+      id: 'youtube' as const,
+      name: 'YouTube',
       icon: Youtube,
-      description: 'Enables YouTube watch-time exchange, verified likes, and subscriber loops.',
-      samplePlaceholder: '@YourChannelName or Channel ID',
+      color: 'text-rose-600 dark:text-rose-500',
+      bgColor: 'bg-rose-50 dark:bg-rose-500/10',
+      borderColor: 'border-rose-200 dark:border-rose-500/30',
+      description: 'Required to earn from YouTube watch queues and launch watch-time campaigns.',
+      exampleHandle: '@YourChannelName',
     },
     {
-      id: 'instagram',
-      name: 'Instagram Profile',
+      id: 'instagram' as const,
+      name: 'Instagram',
       icon: Instagram,
-      description: 'Enables Instagram post dwell, carousel views, and verified profile follows.',
-      samplePlaceholder: '@your_instagram_handle',
+      color: 'text-pink-600 dark:text-pink-500',
+      bgColor: 'bg-pink-50 dark:bg-pink-500/10',
+      borderColor: 'border-pink-200 dark:border-pink-500/30',
+      description: 'Required to participate in Instagram post and Reel engagement loops.',
+      exampleHandle: '@your_instagram_handle',
     },
     {
-      id: 'tiktok',
-      name: 'TikTok Creator Account',
-      icon: Layers,
-      description: 'Enables TikTok short-form video watch-time loops and follower exchanges.',
-      samplePlaceholder: '@your_tiktok_creator',
+      id: 'tiktok' as const,
+      name: 'TikTok',
+      icon: Video,
+      color: 'text-teal-600 dark:text-teal-400',
+      bgColor: 'bg-teal-50 dark:bg-teal-500/10',
+      borderColor: 'border-teal-200 dark:border-teal-500/30',
+      description: 'Required to earn from TikTok video completion queues and follower loops.',
+      exampleHandle: '@your_tiktok_creator',
     },
   ];
 
-  const handleConnectSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!connectModalPlatform || !handleInput.trim()) return;
-
-    setErrorMsg(null);
-    const res = connectSocialAccount(connectModalPlatform, handleInput.trim());
-    if (res.success) {
-      setSuccessMsg(`Successfully connected and verified your ${connectModalPlatform.toUpperCase()} account!`);
-      setConnectModalPlatform(null);
-      setHandleInput('');
-      setTimeout(() => setSuccessMsg(null), 4000);
-    } else {
-      setErrorMsg(res.error || 'Failed to connect account.');
-    }
-  };
-
-  const handleDisconnect = (p: 'youtube' | 'instagram' | 'tiktok') => {
-    if (confirm(`Are you sure you want to disconnect your ${p.toUpperCase()} account? You will not be able to participate in ${p} queues until reconnected.`)) {
-      disconnectSocialAccount(p);
-    }
-  };
-
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-200 dark:border-neutral-800 pb-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-            <Share2 className="w-7 h-7 text-neutral-900 dark:text-neutral-100" />
-            <span>Connected Platform Accounts</span>
+    <div className="space-y-8 max-w-5xl mx-auto">
+      <div>
+        <div className="flex items-center gap-2">
+          <Share2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+            Connected Platforms
           </h1>
-          <p className="text-sm text-neutral-500 mt-1">
-            Authenticate your social channels. Creators receive authentic engagement only from verified, signed-in user profiles.
-          </p>
         </div>
-
-        <div className="font-mono text-xs font-bold px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-200 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 self-start md:self-auto">
-          Strict Zero-Cross Contamination Silos
-        </div>
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-medium">
+          Bind your verified YouTube, Instagram, and TikTok accounts. In-site handle verification guarantees authentic human engagement.
+        </p>
       </div>
 
-      {successMsg && (
-        <div className="p-4 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-200/50 dark:bg-neutral-800/50 text-xs text-neutral-900 dark:text-neutral-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
-            <span>{successMsg}</span>
-          </div>
-          <button onClick={() => setSuccessMsg(null)} className="font-mono text-xs">✕</button>
-        </div>
-      )}
-
-      {/* Platform Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {platforms.map((p) => {
           const Icon = p.icon;
-          const connected = socialAccounts.find((s) => s.platform === p.id && s.is_connected);
+          const account = getAccount(p.id);
 
           return (
             <div
               key={p.id}
-              className="p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100/50 dark:bg-neutral-900/50 flex flex-col justify-between space-y-6 shadow-xs"
+              className={`rounded-3xl border bg-white dark:bg-obsidian-card p-6 flex flex-col justify-between space-y-6 shadow-sm transition-all ${
+                account ? 'border-emerald-500/40 shadow-emerald-500/10' : 'border-slate-200 dark:border-obsidian-border'
+              }`}
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center">
-                    <Icon className="w-5 h-5 text-neutral-800 dark:text-neutral-200" />
+                  <div className={`p-3 rounded-2xl ${p.bgColor} ${p.color} border ${p.borderColor}`}>
+                    <Icon className="w-6 h-6" />
                   </div>
-                  <span className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full ${
-                    connected
-                      ? 'bg-neutral-200 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700'
-                      : 'bg-neutral-200/70 dark:bg-neutral-800 text-neutral-500'
-                  }`}>
-                    {connected ? 'CONNECTED & VERIFIED' : 'NOT CONNECTED'}
-                  </span>
+
+                  {account ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Connected</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/5">
+                      <span>Not Linked</span>
+                    </span>
+                  )}
                 </div>
 
-                <div className="space-y-1">
-                  <h3 className="font-bold text-base text-neutral-900 dark:text-neutral-100">
-                    {p.name}
-                  </h3>
-                  <p className="text-xs text-neutral-500 leading-relaxed">
-                    {p.description}
-                  </p>
+                <div>
+                  <h3 className="font-black text-base text-slate-900 dark:text-white">{p.name}</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed font-medium">{p.description}</p>
                 </div>
 
-                {connected && (
-                  <div className="p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100/70 dark:bg-neutral-900/70 space-y-1">
-                    <div className="text-[11px] text-neutral-500">Verified Platform Handle:</div>
-                    <div className="font-mono font-bold text-sm text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
-                      <span>{connected.handle}</span>
-                    </div>
-                    <div className="text-[10px] text-neutral-400 font-mono pt-1">
-                      Verified: {new Date(connected.verified_at).toLocaleDateString()}
-                    </div>
+                {account && (
+                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 text-xs space-y-1">
+                    <span className="text-[10px] text-slate-500 font-semibold block">Verified Handle:</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-slate-200 block truncate">{account.handle}</span>
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold block pt-0.5">
+                      ✓ Active session bound
+                    </span>
                   </div>
                 )}
               </div>
 
               <div>
-                {connected ? (
+                {account ? (
                   <button
                     onClick={() => handleDisconnect(p.id)}
-                    className="w-full py-2 px-3 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700 text-xs font-bold text-neutral-800 dark:text-neutral-200 transition-colors flex items-center justify-center gap-1.5"
+                    className="w-full py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 transition-all flex items-center justify-center gap-2"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Disconnect Account</span>
@@ -171,14 +180,13 @@ export default function ConnectedPlatformsPage() {
                 ) : (
                   <button
                     onClick={() => {
-                      setConnectModalPlatform(p.id);
+                      setConnectingPlatform(p.id);
                       setHandleInput('');
-                      setErrorMsg(null);
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-neutral-100 dark:text-neutral-900 font-bold text-xs hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors shadow-sm flex items-center justify-center gap-2"
+                    className="w-full py-2.5 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all flex items-center justify-center gap-2"
                   >
-                    <Plus className="w-4 h-4" />
-                    <span>Connect {p.name.split(' ')[0]}</span>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Connect {p.name}</span>
                   </button>
                 )}
               </div>
@@ -187,60 +195,44 @@ export default function ConnectedPlatformsPage() {
         })}
       </div>
 
-      {/* Connection Modal Drawer */}
-      {connectModalPlatform && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-neutral-700 bg-neutral-900 p-6 text-neutral-100 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-              <div className="flex items-center gap-2 font-bold text-base capitalize">
-                <span>Connect {connectModalPlatform} Account</span>
-              </div>
-              <button
-                onClick={() => setConnectModalPlatform(null)}
-                className="p-1 rounded-md text-neutral-400 hover:text-neutral-100"
-              >
-                ✕
-              </button>
-            </div>
+      {/* Connect Modal */}
+      {connectingPlatform && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm">
+          <div className="relative w-full max-w-md rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95">
+            <h3 className="font-black text-base text-slate-900 dark:text-white">
+              Connect {connectingPlatform.toUpperCase()} Profile
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
+              Enter your public creator handle to authenticate. Campaign creators will verify this handle during engagement confirmation.
+            </p>
 
-            <form onSubmit={handleConnectSubmit} className="space-y-4">
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Enter your public handle or username for {connectModalPlatform.toUpperCase()}. Your account will be cryptographically bound to your TrafiLoop viewer sessions.
-              </p>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-neutral-300">
-                  {connectModalPlatform.toUpperCase()} Handle / Username
-                </label>
+            <form onSubmit={handleConnect} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Creator Handle</label>
                 <input
                   type="text"
-                  required
                   value={handleInput}
                   onChange={(e) => setHandleInput(e.target.value)}
-                  placeholder="@yourhandle"
-                  className="w-full px-3 py-2 rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-100 text-xs focus:ring-1 focus:ring-neutral-400 font-mono"
+                  placeholder="@your_handle"
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-xs text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:border-brand"
                 />
               </div>
 
-              {errorMsg && (
-                <div className="p-2.5 rounded bg-neutral-950 border border-neutral-800 text-xs text-neutral-300">
-                  {errorMsg}
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setConnectModalPlatform(null)}
-                  className="px-3 py-2 rounded-lg border border-neutral-700 bg-neutral-800 text-xs text-neutral-300 hover:text-neutral-100"
+                  onClick={() => setConnectingPlatform(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-neutral-100 text-neutral-900 font-bold text-xs hover:bg-neutral-200 shadow-sm"
+                  disabled={loading}
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all"
                 >
-                  Verify & Connect
+                  {loading ? 'Verifying...' : 'Bind & Authenticate'}
                 </button>
               </div>
             </form>

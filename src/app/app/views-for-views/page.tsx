@@ -1,0 +1,179 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Campaign } from '@/lib/types';
+import { CampaignCard } from '@/components/dashboard/CampaignCard';
+import { CampaignCardSkeleton } from '@/components/ui/ShimmerSkeleton';
+import { ReportModal } from '@/components/viewer/ReportModal';
+import { useAuth } from '@/lib/auth-context';
+import { useToast } from '@/lib/toast-context';
+import {
+  Repeat,
+  Globe,
+  Clock,
+  Filter,
+  CheckCircle2,
+  Sparkles,
+  ArrowRight,
+} from 'lucide-react';
+
+export default function ViewsForViewsPage() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const { warning } = useToast();
+
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [durationFilter, setDurationFilter] = useState<'all' | '15' | '30' | '60' | '120'>('all');
+  const [reportingCampaign, setReportingCampaign] = useState<Campaign | null>(null);
+
+  const fetchCampaigns = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch('/api/campaigns?mode=reciprocal_1to1&platform=website');
+      if (res.ok) {
+        const data = await res.json();
+        setCampaigns(data.campaigns || []);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch reciprocal campaigns:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCampaigns();
+  }, []);
+
+  const handleStartSession = (campaign: Campaign) => {
+    if (!user?.email_verified) {
+      warning('Email Verification Required', 'Please verify your email address before participating in the reciprocal loop.');
+      return;
+    }
+    router.push(`/app/viewer?campaignId=${campaign.id}`);
+  };
+
+  const filteredCampaigns = campaigns.filter((c) => {
+    if (durationFilter === 'all') return true;
+    if (durationFilter === '15') return c.required_duration_sec <= 15;
+    if (durationFilter === '30') return c.required_duration_sec > 15 && c.required_duration_sec <= 30;
+    if (durationFilter === '60') return c.required_duration_sec > 30 && c.required_duration_sec <= 60;
+    if (durationFilter === '120') return c.required_duration_sec > 60;
+    return true;
+  });
+
+  const durationFilters = [
+    { id: 'all', label: 'All Dwell Times', icon: Filter },
+    { id: '15', label: '15s Rapid', icon: Clock },
+    { id: '30', label: '30s Standard', icon: Clock },
+    { id: '60', label: '60s High Retention', icon: Clock },
+    { id: '120', label: '120s+ Deep Read', icon: Clock },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Repeat className="w-5 h-5 text-indigo-500" />
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Views-for-Views (1:1 Reciprocal Website Loop)
+            </h1>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-medium">
+            Zero coin cost. For every website you view for its required dwell time, you earn a 1:1 delivery credit for another creator to view your website.
+          </p>
+        </div>
+
+        {/* Dwell Duration Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-1.5 bg-white dark:bg-obsidian-card p-1 rounded-2xl border border-slate-200 dark:border-obsidian-border self-start shadow-sm dark:shadow-none">
+          {durationFilters.map((df) => {
+            const Icon = df.icon;
+            const active = durationFilter === df.id;
+            return (
+              <button
+                key={df.id}
+                onClick={() => setDurationFilter(df.id as 'all' | '15' | '30' | '60' | '120')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                  active
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{df.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Reciprocal Loop Explainer Banner */}
+      <div className="rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-r from-indigo-50/60 to-white dark:from-indigo-950/20 dark:to-obsidian-card p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm dark:shadow-none transition-colors">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 shrink-0">
+            <Globe className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="text-[10px] font-extrabold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+              1:1 Community Reciprocity
+            </span>
+            <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+              Strict 1:1 Website View Exchange Matching
+            </h4>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400">
+              No deposit or coin balance required. Delivered automatically as you complete verified website visits.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
+            Zero Coin Cost
+          </span>
+        </div>
+      </div>
+
+      {/* Campaign Cards Grid */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <CampaignCardSkeleton />
+          <CampaignCardSkeleton />
+          <CampaignCardSkeleton />
+        </div>
+      ) : filteredCampaigns.length === 0 ? (
+        <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-12 text-center space-y-3 shadow-sm dark:shadow-none">
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 flex items-center justify-center mx-auto">
+            <Repeat className="w-6 h-6" />
+          </div>
+          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">No 1:1 Reciprocal Campaigns in this Range</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto font-medium">
+            Launch a 1:1 website campaign to start receiving free reciprocal views from other webmasters!
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredCampaigns.map((campaign) => (
+            <CampaignCard
+              key={campaign.id}
+              campaign={campaign}
+              onReportClick={(c) => setReportingCampaign(c)}
+              onStartSession={(c) => handleStartSession(c)}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Report Modal */}
+      <ReportModal
+        campaign={reportingCampaign}
+        isOpen={!!reportingCampaign}
+        onClose={() => setReportingCampaign(null)}
+        onReportSubmitted={fetchCampaigns}
+      />
+    </div>
+  );
+}

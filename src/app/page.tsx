@@ -1,329 +1,457 @@
 import React from 'react';
 import Link from 'next/link';
-import { 
-  Globe, 
-  Youtube, 
-  Instagram, 
-  Layers, 
-  Repeat, 
-  Coins, 
-  ShieldCheck, 
-  Clock, 
-  Sparkles, 
-  ArrowRight, 
-  CheckCircle2, 
-  Flame, 
-  Lock 
+import { Navbar } from '@/components/ui/Navbar';
+import { Footer } from '@/components/ui/Footer';
+import { ViewerSimulator } from '@/components/ui/ViewerSimulator';
+import { VerifiedPublishersShowcase } from '@/components/home/VerifiedPublishersShowcase';
+import {
+  Globe,
+  ShieldCheck,
+  Zap,
+  Repeat,
+  Coins,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Sparkles,
+  ExternalLink,
+  Lock,
+  TrendingUp,
+  BarChart3,
+  HelpCircle,
+  Eye,
+  Check,
+  X,
 } from 'lucide-react';
-import { Navbar } from '@/components/navbar';
-import { Footer } from '@/components/footer';
-
-export const metadata = {
-  title: 'TrafiLoop — Real Traffic & Social Engagement Exchange Platform',
-  description:
-    'Decentralized traffic and creator engagement exchange platform. Dwell-time verified website visitors, YouTube watch-time, Instagram and TikTok creator loops with 1:1 zero-coin reciprocal pools and escrow-backed credit campaigns.',
-  alternates: {
-    canonical: 'https://trafiloop.org',
-  },
-};
 
 export default function HomePage() {
-  const platformSilos = [
-    {
-      title: 'Website Traffic Exchange',
-      slug: '/website-traffic-exchange',
-      icon: Globe,
-      description: 'Exchange verified organic visitors with mandatory stay durations (15s to 180s) and active window focus detection.',
-      features: ['Active Tab Focus Enforcement', 'Zero Bounce Guarantee', 'Site ↔ Site Silo Isolation'],
-    },
-    {
-      title: 'YouTube Watch Exchange',
-      slug: '/youtube-watch-exchange',
-      icon: Youtube,
-      description: 'Boost authentic watch-time hours, likes, and subscribers with sequential watch-before-engage state machine gating.',
-      features: ['Sequential Action Lock', 'Verified Channel Handles', 'Clawback Undo Protection'],
-    },
-    {
-      title: 'Instagram Post Dwell',
-      slug: '/instagram-engagement',
-      icon: Instagram,
-      description: 'Drive real impressions, reel watch durations, and follower growth through authenticated account exchange loops.',
-      features: ['Reels & Carousel Dwell', 'Follower Reciprocity', 'Real Verified Profiles'],
-    },
-    {
-      title: 'TikTok Creator Loops',
-      slug: '/tiktok-engagement',
-      icon: Layers,
-      description: 'Supercharge algorithmic video completion signals with verified short-form dwell times and creator follow loops.',
-      features: ['Algorithm Completion Signal', '1:1 Zero-Coin Queues', 'Single-Tab Anti-Farming'],
-    },
-  ];
-
   return (
-    <div className="min-h-screen flex flex-col bg-neutral-950 text-neutral-100">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white transition-colors">
       <Navbar />
 
-      <main className="flex-1">
-        {/* Hero Section */}
-        <section className="relative pt-20 pb-16 md:pt-28 md:pb-24 px-4 sm:px-6 lg:px-8 border-b border-neutral-800">
-          <div className="max-w-5xl mx-auto text-center space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-neutral-700 bg-neutral-900 text-xs font-semibold text-neutral-300">
-              <Sparkles className="w-3.5 h-3.5 text-neutral-400" />
-              <span>Anti-Bounce Dwell Protection & 4 Isolated Platform Silos</span>
-            </div>
+      {/* Hero Section */}
+      <section className="relative pt-16 sm:pt-20 pb-20 sm:pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
+        {/* Glow backdrop */}
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-brand/10 dark:bg-brand/20 blur-[130px] rounded-full pointer-events-none" />
 
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-neutral-100 max-w-4xl mx-auto leading-tight">
-              The Real Traffic & Social Engagement Exchange
-            </h1>
-
-            <p className="text-base sm:text-lg text-neutral-400 max-w-2xl mx-auto leading-relaxed">
-              Exchange authentic visitors, watch-time, and creator engagement. Powered by active tab focus enforcement, 1:1 zero-coin reciprocal pools, and escrow-backed credit campaigns.
-            </p>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
-              <Link
-                href="/login?mode=signup"
-                className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-neutral-100 text-neutral-900 font-extrabold text-sm hover:bg-neutral-200 transition-all shadow-lg flex items-center justify-center gap-2"
-              >
-                <span>Claim 100 Starter Credits</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/app/reciprocal"
-                className="w-full sm:w-auto px-6 py-3.5 rounded-xl border border-neutral-700 bg-neutral-900 text-neutral-200 font-bold text-sm hover:bg-neutral-800 transition-all flex items-center justify-center gap-2"
-              >
-                <Repeat className="w-4 h-4 text-neutral-400" />
-                <span>Explore 1:1 Reciprocal Loop</span>
-              </Link>
-            </div>
-
-            {/* Live Trust Metrics Ticker */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-12 max-w-4xl mx-auto border-t border-neutral-850">
-              <div className="space-y-0.5">
-                <div className="font-mono text-2xl font-black text-neutral-100">1,480,000+</div>
-                <div className="text-xs text-neutral-500">Verified Dwell Visits</div>
-              </div>
-              <div className="space-y-0.5">
-                <div className="font-mono text-2xl font-black text-neutral-100">100% Focused</div>
-                <div className="text-xs text-neutral-500">Active Tab Guaranteed</div>
-              </div>
-              <div className="space-y-0.5">
-                <div className="font-mono text-2xl font-black text-neutral-100">4 Isolated Silos</div>
-                <div className="text-xs text-neutral-500">Zero Cross-Contamination</div>
-              </div>
-              <div className="space-y-0.5">
-                <div className="font-mono text-2xl font-black text-neutral-100">1:1 Zero-Coin</div>
-                <div className="text-xs text-neutral-500">Pure Reciprocal Queues</div>
-              </div>
-            </div>
+        <div className="max-w-5xl mx-auto text-center relative z-10 space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 dark:bg-brand/10 border border-indigo-200 dark:border-brand/30 text-indigo-700 dark:text-brand-light text-xs font-bold shadow-sm">
+            <Sparkles className="w-3.5 h-3.5 text-brand" />
+            <span>Anti-Bounce Certified • High-Retention Website Traffic Exchange</span>
           </div>
-        </section>
 
-        {/* Dual Operating Economy Modes */}
-        <section className="py-16 md:py-24 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 bg-neutral-900/30">
-          <div className="max-w-6xl mx-auto space-y-12">
-            <div className="text-center space-y-2 max-w-2xl mx-auto">
-              <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-neutral-100">
-                Dual-Economy Exchange Architecture
-              </h2>
-              <p className="text-sm text-neutral-400">
-                Choose between zero-cost mutual reciprocity or high-velocity on-demand credit campaigns.
-              </p>
-            </div>
+          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.1]">
+            Real Human Website Traffic.{' '}
+            <span className="bg-gradient-to-r from-brand via-indigo-600 to-emerald-600 dark:from-brand-light dark:via-indigo-400 dark:to-emerald-400 bg-clip-text text-transparent">
+              Zero Bots. Pure Dwell Time.
+            </span>
+          </h1>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              {/* Mode 1: 1:1 Reciprocal */}
-              <div className="p-8 rounded-3xl border border-neutral-800 bg-neutral-900/60 space-y-5">
-                <div className="w-12 h-12 rounded-2xl bg-neutral-800 border border-neutral-700 flex items-center justify-center">
-                  <Repeat className="w-6 h-6 text-neutral-300" />
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-400">
-                    Mode 1 • Zero Net Coin Cost
-                  </span>
-                  <h3 className="text-xl font-black text-neutral-100">
-                    1:1 Reciprocal Loop ("Views-for-Views")
-                  </h3>
-                </div>
-                <p className="text-xs text-neutral-400 leading-relaxed">
-                  Perfect for creators starting with zero budget. View another creator's site or video for 30s to 60s, and instantly receive 1 reciprocal delivery credit so an active member views your active listing in return.
-                </p>
-                <ul className="space-y-2 text-xs text-neutral-300">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-neutral-400" />
-                    <span>Net coin wallet balance change is strictly 0</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-neutral-400" />
-                    <span>Strictly isolated per platform channel</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-neutral-400" />
-                    <span>Equal dwell requirements for both sides</span>
-                  </li>
-                </ul>
-              </div>
+          <p className="max-w-2xl mx-auto text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+            Eliminate high bounce rates and fake automated clicks. TrafiLoop enforces active-tab visibility monitoring and server-backed dwell verification (15s to 180s) so real visitors actually read your site. Fully compatible with Google AdSense, Blogger, WordPress, and custom domains.
+          </p>
 
-              {/* Mode 2: Credit Paid Campaign */}
-              <div className="p-8 rounded-3xl border border-neutral-800 bg-neutral-900/60 space-y-5">
-                <div className="w-12 h-12 rounded-2xl bg-neutral-800 border border-neutral-700 flex items-center justify-center">
-                  <Coins className="w-6 h-6 text-neutral-300" />
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-400">
-                    Mode 2 • Escrow-Backed Speed
-                  </span>
-                  <h3 className="text-xl font-black text-neutral-100">
-                    Credit-Based Campaign Economy
-                  </h3>
-                </div>
-                <p className="text-xs text-neutral-400 leading-relaxed">
-                  When you want volume on demand without waiting to reciprocate, fund a credit campaign. Total campaign costs are locked in safe escrow and released incrementally upon verified viewer completion.
-                </p>
-                <ul className="space-y-2 text-xs text-neutral-300">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-neutral-400" />
-                    <span>Escrow funds locked atomically via PostgreSQL RPC</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-neutral-400" />
-                    <span>Viewers browse Watch to Earn feed to earn coins</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-neutral-400" />
-                    <span>Instant automatic escrow refund if paused or banned</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
+          <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href="/register"
+              prefetch={true}
+              className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm font-bold bg-brand hover:bg-brand-hover text-white shadow-xl shadow-brand/25 transition-all flex items-center justify-center gap-2 hover:scale-[1.02]"
+            >
+              <span>Get 100 Free Starter Credits</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/register?redirect=/app/watch"
+              prefetch={true}
+              className="w-full sm:w-auto px-6 py-3.5 rounded-xl text-sm font-bold bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white border border-slate-300 dark:border-white/10 transition-all flex items-center justify-center gap-2 shadow-sm"
+            >
+              <span>Explore Live Website Feed</span>
+            </Link>
           </div>
-        </section>
 
-        {/* 4 Strictly Isolated Channels */}
-        <section className="py-16 md:py-24 px-4 sm:px-6 lg:px-8 border-b border-neutral-800">
-          <div className="max-w-6xl mx-auto space-y-12">
-            <div className="text-center space-y-2 max-w-2xl mx-auto">
-              <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-neutral-100">
-                4 Dedicated Platform Channels
-              </h2>
-              <p className="text-sm text-neutral-400">
-                Zero cross-contamination. Every channel operates independently to preserve authentic algorithmic signals.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {platformSilos.map((silo) => {
-                const Icon = silo.icon;
-                return (
-                  <Link
-                    key={silo.slug}
-                    href={silo.slug}
-                    className="p-6 rounded-2xl border border-neutral-800 bg-neutral-900/40 hover:bg-neutral-900/80 hover:border-neutral-700 transition-all space-y-4 group flex flex-col justify-between"
-                  >
-                    <div className="space-y-3">
-                      <div className="w-10 h-10 rounded-xl bg-neutral-800 border border-neutral-700 flex items-center justify-center transition-transform group-hover:scale-105">
-                        <Icon className="w-5 h-5 text-neutral-200" />
-                      </div>
-                      <h3 className="font-extrabold text-base text-neutral-100 group-hover:text-neutral-200">
-                        {silo.title}
-                      </h3>
-                      <p className="text-xs text-neutral-400 leading-relaxed">
-                        {silo.description}
-                      </p>
-                    </div>
-
-                    <div className="pt-4 border-t border-neutral-800 flex items-center justify-between text-xs font-semibold text-neutral-400 group-hover:text-neutral-200">
-                      <span>Explore Channel</span>
-                      <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+          {/* Social Proof Badges */}
+          <div className="pt-8 flex flex-wrap items-center justify-center gap-6 text-xs text-slate-600 dark:text-slate-400 font-semibold">
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-semantic-emerald" /> 100% Anti-Bounce Certified
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Clock className="w-4 h-4 text-amber-500" /> Dwell-Time Enforced (15s–180s)
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Zap className="w-4 h-4 text-sky-500" /> Google AdSense & Blogger Ready
+            </span>
+            <Link
+              href="/register?redirect=/app/views-for-views"
+              className="flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+            >
+              <Repeat className="w-4 h-4 text-indigo-500" /> 1:1 Zero-Coin Reciprocal Loop
+            </Link>
           </div>
-        </section>
+        </div>
 
-        {/* Anti-Bounce & Active Dwell Spotlight */}
-        <section className="py-16 md:py-24 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 bg-neutral-900/20">
-          <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
-            <div className="space-y-5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-neutral-700 bg-neutral-900 text-xs font-semibold text-neutral-300">
-                <ShieldCheck className="w-3.5 h-3.5 text-neutral-400" />
-                <span>Anti-Bounce Heartbeat Guard</span>
-              </div>
-              <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-neutral-100">
-                Zero Tab Farming. Strictly Active Window Focus.
-              </h2>
-              <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed">
-                Traditional traffic exchanges suffer from 99% bounce rates because bots run in invisible background tabs. TrafiLoop binds directly to the HTML5 Page Visibility API and transmits signed 5-second server heartbeats with cryptographic session nonces.
-              </p>
-              <div className="space-y-2 text-xs text-neutral-300">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-neutral-400" />
-                  <span>Timer immediately freezes when user switches browser tabs</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-neutral-400" />
-                  <span>Single active viewing session lock prevents parallel multi-tab abuse</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-neutral-400" />
-                  <span>Sequential 3-stage lock: Watch countdown must finish before engagement unlocks</span>
-                </div>
-              </div>
-            </div>
+        {/* Interactive Live Dwell & Exchange Viewer Showcase */}
+        <div className="max-w-4xl mx-auto mt-14">
+          <ViewerSimulator />
+        </div>
+      </section>
 
-            {/* Visual HUD Mock Card */}
-            <div className="p-6 rounded-3xl border border-neutral-800 bg-neutral-900/80 shadow-2xl space-y-4">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-                <div className="flex items-center gap-2 text-xs font-mono">
-                  <div className="w-2.5 h-2.5 rounded-full bg-neutral-400 animate-ping" />
-                  <span>SESSION NONCE ACTIVE</span>
-                </div>
-                <span className="font-mono text-xs font-bold text-neutral-200">30s / 30s Required</span>
-              </div>
-              <div className="p-4 rounded-xl border border-neutral-800 bg-neutral-950 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-neutral-400">Target URL:</span>
-                  <span className="font-mono text-neutral-200">https://creator-site.com</span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-neutral-400">Visibility Status:</span>
-                  <span className="font-mono text-neutral-200 font-bold">FOCUS_VISIBLE (100%)</span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-neutral-400">Heartbeat Cadence:</span>
-                  <span className="font-mono text-neutral-200">Signed HMAC (5.0s)</span>
-                </div>
-              </div>
-              <div className="p-3 rounded-lg border border-neutral-700 bg-neutral-800/60 text-center text-xs font-bold text-neutral-200">
-                Engagement Triggers Unlocked upon Dwell Completion
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Free Credits & Onboarding CTA */}
-        <section className="py-20 px-4 sm:px-6 lg:px-8 text-center border-b border-neutral-800">
-          <div className="max-w-3xl mx-auto space-y-6">
-            <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-neutral-100">
-              Start With 100 Free Starter Credits
+      {/* 4 Pillars of Organic Website Traffic Exchange */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-canvas/60">
+        <div className="max-w-7xl mx-auto space-y-12">
+          <div className="text-center space-y-3">
+            <span className="text-xs font-bold text-brand uppercase tracking-wider">Engineered for Webmasters</span>
+            <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">
+              Why Real Webmasters Choose TrafiLoop Over Traditional Traffic Exchanges
             </h2>
-            <p className="text-sm text-neutral-400 max-w-xl mx-auto leading-relaxed">
-              Join thousands of creators driving real website visitors and social engagement today. No credit card required.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium">
+              Most traffic exchanges send automated bot pings that instantly bounce and trigger search engine penalties. TrafiLoop is architected specifically to maximize dwell time, engagement metrics, and organic search authority.
             </p>
-            <div className="pt-2">
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {/* 1. Anti-Bounce Dwell Guard */}
+            <div className="rounded-2xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-card p-6 space-y-4 hover:border-sky-500/50 transition-all shadow-sm dark:shadow-none">
+              <div className="w-12 h-12 rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center border border-sky-500/30">
+                <Clock className="w-6 h-6" />
+              </div>
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Enforced Dwell Time (15s–180s)</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
+                Choose mandatory viewing durations from 15 to 180 seconds. Visitors must keep the window actively focused. Tab-switching immediately pauses the countdown.
+              </p>
+              <div className="pt-2 text-xs font-bold text-sky-600 dark:text-sky-400 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Cuts Bounce Rate Below 25%</span>
+              </div>
+            </div>
+
+            {/* 2. Google AdSense & Monetized Mode */}
+            <div className="rounded-2xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-card p-6 space-y-4 hover:border-emerald-500/50 transition-all shadow-sm dark:shadow-none">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/30">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Google AdSense Safe</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
+                Our dual-rendering engine pairs an in-page viewer stage with a synchronized companion window so top-level Google Ads render 100% genuine impressions safely.
+              </p>
+              <div className="pt-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Zero Clickjacking Penalties</span>
+              </div>
+            </div>
+
+            {/* 3. Real Browser Behavior */}
+            <div className="rounded-2xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-card p-6 space-y-4 hover:border-amber-500/50 transition-all shadow-sm dark:shadow-none">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/30">
+                <Eye className="w-6 h-6" />
+              </div>
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">100% Real Human Browsers</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
+                Strict disposable-email blocks, cryptographic session nonces, and browser fingerprint verification prevent automated headless scripts and proxy bots entirely.
+              </p>
+              <div className="pt-2 text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Real User-Agent Signatures</span>
+              </div>
+            </div>
+
+            {/* 4. Organic SEO Boost */}
+            <div className="rounded-2xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-card p-6 space-y-4 hover:border-indigo-500/50 transition-all shadow-sm dark:shadow-none">
+              <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/30">
+                <TrendingUp className="w-6 h-6" />
+              </div>
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white">Average Session Duration</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
+                Google&apos;s ranking algorithms heavily favor pages with high dwell time. Consistent 30s–180s visits signal high content quality to Google Search Console and Analytics.
+              </p>
+              <div className="pt-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Signals Quality Content</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Dual Economy Section */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-obsidian-border">
+        <div className="max-w-5xl mx-auto space-y-12">
+          <div className="text-center space-y-3">
+            <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Dual Economic Architecture</span>
+            <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">
+              Two Ways to Grow Your Website Traffic
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-xl mx-auto font-medium">
+              Choose zero-coin community reciprocity, or launch high-velocity credit campaigns funded directly from your balance.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
+            {/* Mode 1: 1:1 Reciprocal Loop */}
+            <div className="rounded-3xl border border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/60 to-white dark:from-indigo-950/20 dark:to-obsidian-card p-8 flex flex-col justify-between space-y-6 shadow-sm dark:shadow-none">
+              <div className="space-y-4">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-xs font-bold">
+                  <Repeat className="w-3.5 h-3.5" />
+                  <span>Zero Coin Cost</span>
+                </div>
+                <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                  1:1 Reciprocal Loop (&quot;Views-for-Views&quot;)
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                  Designed for pure webmaster community reciprocity. For every website you visit and explore for its required dwell time, you earn an automatic 1:1 return delivery credit. Another participating webmaster will view your website in return. Net coin balance change is strictly 0.
+                </p>
+                <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300 font-semibold pt-2">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <span>No deposit or wallet spend needed</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <span>Automated reciprocal delivery matching</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <span>Equal stay duration exchange parity</span>
+                  </li>
+                </ul>
+              </div>
+
               <Link
-                href="/login?mode=signup"
-                className="px-8 py-4 rounded-xl bg-neutral-100 text-neutral-900 font-extrabold text-sm hover:bg-neutral-200 transition-all shadow-xl inline-flex items-center gap-2"
+                href="/register?redirect=/app/views-for-views"
+                prefetch={true}
+                className="w-full py-3 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white text-center transition-all shadow-md shadow-indigo-950/20 hover:scale-[1.01]"
               >
-                <span>Create Free Creator Account</span>
-                <ArrowRight className="w-4 h-4" />
+                Start 1:1 Reciprocal Loop
+              </Link>
+            </div>
+
+            {/* Mode 2: Credit-Paid Mode */}
+            <div className="rounded-3xl border border-amber-200 dark:border-amber-500/30 bg-gradient-to-br from-amber-50/60 to-white dark:from-amber-950/20 dark:to-obsidian-card p-8 flex flex-col justify-between space-y-6 shadow-sm dark:shadow-none">
+              <div className="space-y-4">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-xs font-bold">
+                  <Coins className="w-3.5 h-3.5" />
+                  <span>Asymmetric Coin Economy</span>
+                </div>
+                <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                  Credit-Paid Website Campaigns
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                  Guaranteed immediate volume on demand. Fund your campaign with credits earned from viewing other sites, daily login rewards, or referral bonuses. Total campaign cost is locked in escrow and released per verified visitor.
+                </p>
+                <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300 font-semibold pt-2">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <span>Immediate on-demand delivery velocity</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <span>Escrow protected payout safety</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <span>Custom rewards (10 to 50 coins per visit)</span>
+                  </li>
+                </ul>
+              </div>
+
+              <Link
+                href="/register?redirect=/app/watch"
+                prefetch={true}
+                className="w-full py-3 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white text-center transition-all shadow-md shadow-brand/20 hover:scale-[1.01]"
+              >
+                Enter Visit to Earn Queue
               </Link>
             </div>
           </div>
-        </section>
-      </main>
+        </div>
+      </section>
+
+      {/* Verified Publishers & Top Authentic Webmasters Showcase */}
+      <VerifiedPublishersShowcase />
+
+      {/* Comparison Matrix Section */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-canvas/60">
+        <div className="max-w-5xl mx-auto space-y-10">
+          <div className="text-center space-y-3">
+            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Direct Comparison</span>
+            <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">
+              TrafiLoop vs Traditional Bot Traffic Exchanges
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-xl mx-auto font-medium">
+              See why real webmasters trust TrafiLoop&apos;s anti-bounce architecture.
+            </p>
+          </div>
+
+          <div className="overflow-x-auto rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card shadow-sm">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas">
+                  <th className="py-4 px-6 font-extrabold text-slate-900 dark:text-white">Feature & Signal</th>
+                  <th className="py-4 px-6 font-extrabold text-brand">TrafiLoop.org</th>
+                  <th className="py-4 px-6 font-extrabold text-slate-500">Generic Auto-Surfs & Bots</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                <tr>
+                  <td className="py-3.5 px-6 font-bold text-slate-900 dark:text-white">Dwell Time Guarantee</td>
+                  <td className="py-3.5 px-6 font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                    <Check className="w-4 h-4" /> 15s to 180s Enforced
+                  </td>
+                  <td className="py-3.5 px-6 text-slate-500 flex items-center gap-1.5">
+                    <X className="w-4 h-4 text-rose-500" /> 1-3 seconds (Instant Bounce)
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-3.5 px-6 font-bold text-slate-900 dark:text-white">Active Tab Focus Monitoring</td>
+                  <td className="py-3.5 px-6 font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                    <Check className="w-4 h-4" /> Pauses on Tab Switch
+                  </td>
+                  <td className="py-3.5 px-6 text-slate-500 flex items-center gap-1.5">
+                    <X className="w-4 h-4 text-rose-500" /> None (Runs Hidden in Background)
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-3.5 px-6 font-bold text-slate-900 dark:text-white">Google AdSense Safety</td>
+                  <td className="py-3.5 px-6 font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                    <Check className="w-4 h-4" /> Top-Level Window Sync (100% Safe)
+                  </td>
+                  <td className="py-3.5 px-6 text-slate-500 flex items-center gap-1.5">
+                    <X className="w-4 h-4 text-rose-500" /> Hidden Iframes (Ad Disablement Risk)
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-3.5 px-6 font-bold text-slate-900 dark:text-white">Server Heartbeat Verification</td>
+                  <td className="py-3.5 px-6 font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                    <Check className="w-4 h-4" /> 5-Second Cryptographic Checks
+                  </td>
+                  <td className="py-3.5 px-6 text-slate-500 flex items-center gap-1.5">
+                    <X className="w-4 h-4 text-rose-500" /> Fake Client Timers
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-3.5 px-6 font-bold text-slate-900 dark:text-white">1:1 Zero-Coin Reciprocal Loop</td>
+                  <td className="py-3.5 px-6 font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                    <Check className="w-4 h-4" /> Fully Supported (Zero Coin Cost)
+                  </td>
+                  <td className="py-3.5 px-6 text-slate-500 flex items-center gap-1.5">
+                    <X className="w-4 h-4 text-rose-500" /> Forced Paywalls / Expensive Credits
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* Authoritative FAQ Section (Matches FAQPage Schema) */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-obsidian-border">
+        <div className="max-w-4xl mx-auto space-y-10">
+          <div className="text-center space-y-3">
+            <span className="text-xs font-bold text-brand uppercase tracking-wider">Frequently Asked Questions</span>
+            <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">
+              Everything You Need to Know About Website Traffic Exchange
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium">
+              Transparent answers regarding Google AdSense safety, dwell times, and organic SEO performance.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card space-y-2">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-brand shrink-0" />
+                <span>Is TrafiLoop website traffic exchange safe for Google AdSense?</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-6 font-normal">
+                Yes. Traditional traffic exchanges frame websites inside restrictive iframes where Google AdSense intentionally disables ads or flags suspicious framing. TrafiLoop includes a dedicated top-level companion window mode where your site renders normally in the user&apos;s active browser with full JavaScript execution, viewability metrics, and valid ad impressions.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card space-y-2">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-brand shrink-0" />
+                <span>How does anti-bounce dwell time help my search engine rankings?</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-6 font-normal">
+                Search engines such as Google track Average Session Duration and Bounce Rate through Chrome browser telemetry and Google Analytics. When visitors immediately leave a site within 1 to 2 seconds, Google detects poor content quality. TrafiLoop enforces 15s to 180s of active focus, signaling high visitor engagement to search algorithms.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card space-y-2">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-brand shrink-0" />
+                <span>What is the difference between 1:1 Reciprocal and Credit-Paid campaigns?</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-6 font-normal">
+                In 1:1 Reciprocal mode (&quot;Views-for-Views&quot;), every website you view earns you a direct return visit from another webmaster at zero coin cost. In Credit-Paid mode, you spend earned credits (from viewing sites or referrals) to receive immediate on-demand visitors without waiting for a direct 1:1 match.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card space-y-2">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-brand shrink-0" />
+                <span>Can I promote Blogger, WordPress, and custom domain sites?</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-6 font-normal">
+                Yes! TrafiLoop seamlessly supports Blogspot/Blogger publications, custom WordPress installations, Shopify stores, Substack publications, Webflow landing pages, and custom domain portfolio sites.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card space-y-2">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-brand shrink-0" />
+                <span>How does active-tab focus monitoring prevent cheating?</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-6 font-normal">
+                The TrafiLoop viewer binds directly to the HTML5 Page Visibility API and browser window focus events. If a user switches to another tab, minimizes the window, or leaves, the countdown pauses instantly. Credits are only released when the full duration is verified by server-side heartbeats.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card space-y-2">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-brand shrink-0" />
+                <span>How do I get free starter credits to test TrafiLoop?</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-6 font-normal">
+                Every newly registered user with a verified email automatically receives 100 Free Starter Credits instantly added to their balance. You can also claim daily login streak rewards and earn 50 bonus credits per referred creator.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Bottom CTA Banner */}
+      <section className="py-16 px-4 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-obsidian-border bg-gradient-to-b from-transparent to-indigo-50/50 dark:to-indigo-950/20">
+        <div className="max-w-4xl mx-auto rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-8 sm:p-12 text-center space-y-6 shadow-xl">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 text-xs font-bold">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Ready in under 60 seconds</span>
+          </div>
+
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Start Driving Dwell-Time Verified Website Visitors Today
+          </h2>
+
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-xl mx-auto font-medium">
+            Join thousands of real webmasters exchanging authentic dwell-time traffic. Claim your 100 welcome credits and launch your first website campaign now.
+          </p>
+
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href="/register"
+              className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-brand hover:bg-brand-hover text-white shadow-xl shadow-brand/25 transition-all flex items-center justify-center gap-2"
+            >
+              <span>Create Free Account</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/website-traffic-exchange"
+              className="w-full sm:w-auto px-6 py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-800 dark:text-white border border-slate-200 dark:border-white/10 transition-all shadow-sm"
+            >
+              <span>Learn About Dwell Time SEO</span>
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <Footer />
     </div>

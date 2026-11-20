@@ -1,120 +1,87 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { 
-  Youtube, 
-  Play, 
-  Heart, 
-  UserPlus, 
-  ShieldCheck, 
-  CheckCircle2, 
-  ArrowRight, 
-  Lock, 
-  Repeat 
-} from 'lucide-react';
-import { Navbar } from '@/components/navbar';
-import { Footer } from '@/components/footer';
+import { Navbar } from '@/components/ui/Navbar';
+import { Footer } from '@/components/ui/Footer';
+import { Youtube, Clock, ShieldCheck, ArrowRight, Heart, UserPlus, Lock } from 'lucide-react';
 
-export const metadata = {
-  title: 'YouTube Watch-Time, Likes & Subscriber Exchange',
+export const metadata: Metadata = {
+  title: 'YouTube Watch-Time & Engagement Exchange — High Retention Loops',
   description:
-    'Grow your YouTube channel with authentic watch-time hours, verified video likes, and organic subscribers. Sequential watch-before-engage state machine gating prevents instant bot clicks.',
-  alternates: {
-    canonical: 'https://trafiloop.org/youtube-watch-exchange',
-  },
+    'Grow organic YouTube watch-time, verified likes, and channel subscribers through 3-stage sequential action gating and anti-undo clawback protection.',
+  keywords: [
+    'youtube watch exchange',
+    'youtube watch time loop',
+    'free youtube views',
+    'youtube subscriber exchange',
+    'retention views youtube',
+  ],
 };
 
-export default function YouTubeWatchExchangePage() {
+export default function YouTubeExchangePillarPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-neutral-950 text-neutral-100">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white transition-colors">
       <Navbar />
 
-      <main className="flex-1">
-        {/* Hero */}
-        <section className="pt-20 pb-16 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 text-center">
-          <div className="max-w-4xl mx-auto space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-neutral-700 bg-neutral-900 text-xs font-semibold text-neutral-300">
-              <Youtube className="w-3.5 h-3.5 text-neutral-400" />
-              <span>Isolated Platform Silo: YouTube ↔ YouTube Only</span>
-            </div>
-
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-neutral-100">
-              YouTube Watch-Time & Engagement Exchange
-            </h1>
-
-            <p className="text-base sm:text-lg text-neutral-400 max-w-2xl mx-auto leading-relaxed">
-              Achieve the 4,000 watch-hours threshold and trigger YouTube algorithm recommendations with genuine, verified view durations and sequential engagement locks.
-            </p>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
-              <Link
-                href="/login?mode=signup"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-neutral-100 text-neutral-900 font-extrabold text-xs hover:bg-neutral-200 transition-all shadow-md flex items-center justify-center gap-2"
-              >
-                <span>Start YouTube Loop (+100 Free Credits)</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/app/watch"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl border border-neutral-700 bg-neutral-900 text-neutral-200 font-bold text-xs hover:bg-neutral-800 transition-all flex items-center justify-center gap-2"
-              >
-                <Play className="w-4 h-4 text-neutral-400" />
-                <span>Browse YouTube Queue</span>
-              </Link>
-            </div>
+      <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-16">
+        <div className="text-center space-y-4 max-w-3xl mx-auto">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-500 border border-rose-200 dark:border-rose-500/30 text-xs font-bold">
+            <Youtube className="w-4 h-4" />
+            <span>Dedicated YouTube Channel (YouTube ↔ YouTube)</span>
           </div>
-        </section>
+          <h1 className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+            High-Retention YouTube Watch-Time & Engagement Loops
+          </h1>
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+            Boost your YouTube algorithm reach with authentic human watch sessions. Enforced with sequential watch-before-engage locks so viewers cannot hit Like or Subscribe until mandatory seconds have elapsed.
+          </p>
+        </div>
 
-        {/* 3-Stage State Machine */}
-        <section className="py-16 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 bg-neutral-900/30">
-          <div className="max-w-5xl mx-auto space-y-8">
-            <div className="text-center space-y-2">
-              <h2 className="text-2xl sm:text-3xl font-black text-neutral-100">
-                The 3-Stage Sequential Watch-Before-Engage Engine
-              </h2>
-              <p className="text-xs text-neutral-400">
-                YouTube flags instantaneous likes and instant subscriptions as spam. TrafiLoop enforces natural watch retention.
+        {/* 3-Stage State Machine Breakdown */}
+        <div className="rounded-3xl border border-rose-500/30 bg-gradient-to-br from-rose-500/10 via-white to-white dark:via-obsidian-card dark:to-obsidian-card p-6 sm:p-8 space-y-6 shadow-xl">
+          <h3 className="font-black text-lg text-slate-900 dark:text-white">The 3-Stage Sequential State Machine</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-2">
+              <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold">
+                <Lock className="w-4 h-4" />
+                <span>Stage 1: Watching</span>
+              </div>
+              <p className="text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
+                Viewer must maintain playback and active window focus for the creator&apos;s required watch duration (e.g. 45s). Like and Subscribe triggers remain strictly locked.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="p-6 rounded-2xl border border-neutral-800 bg-neutral-900/60 space-y-3">
-                <div className="w-10 h-10 rounded-xl bg-neutral-800 border border-neutral-700 flex items-center justify-center font-mono font-bold text-neutral-100">
-                  1
-                </div>
-                <h3 className="font-extrabold text-base text-neutral-100">
-                  STAGE 1: Dwell Watch
-                </h3>
-                <p className="text-xs text-neutral-400 leading-relaxed">
-                  The viewer watches the video with continuous window focus. During this countdown, the Like and Subscribe buttons are completely locked and disabled.
-                </p>
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-2">
+              <div className="flex items-center gap-2 text-brand-dark dark:text-brand-light font-bold">
+                <Heart className="w-4 h-4 text-rose-500" />
+                <span>Stage 2: Engage Unlocked</span>
               </div>
+              <p className="text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
+                Once the server confirms the required seconds have ticked down, the Like or Subscribe action smoothly unlocks for authentic user interaction.
+              </p>
+            </div>
 
-              <div className="p-6 rounded-2xl border border-neutral-800 bg-neutral-900/60 space-y-3">
-                <div className="w-10 h-10 rounded-xl bg-neutral-800 border border-neutral-700 flex items-center justify-center font-mono font-bold text-neutral-100">
-                  2
-                </div>
-                <h3 className="font-extrabold text-base text-neutral-100">
-                  STAGE 2: Action Unlocked
-                </h3>
-                <p className="text-xs text-neutral-400 leading-relaxed">
-                  Only after the required watch duration elapses and passes server heartbeat verification, the UI unlocks the Like or Subscribe trigger.
-                </p>
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-2">
+              <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold">
+                <ShieldCheck className="w-4 h-4" />
+                <span>Stage 3: Verified Payout</span>
               </div>
-
-              <div className="p-6 rounded-2xl border border-neutral-800 bg-neutral-900/60 space-y-3">
-                <div className="w-10 h-10 rounded-xl bg-neutral-800 border border-neutral-700 flex items-center justify-center font-mono font-bold text-neutral-100">
-                  3
-                </div>
-                <h3 className="font-extrabold text-base text-neutral-100">
-                  STAGE 3: Verified Payout
-                </h3>
-                <p className="text-xs text-neutral-400 leading-relaxed">
-                  The action is verified against the connected YouTube handle. Credits are disbursed and automated clawback background jobs monitor retention.
-                </p>
-              </div>
+              <p className="text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
+                Cryptographic session nonce is submitted to release escrowed credits or credit the reciprocal slot. Anti-undo clawbacks safeguard creators against later un-subscribing.
+              </p>
             </div>
           </div>
-        </section>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+            <Link
+              href="/app/watch?platform=youtube"
+              className="w-full sm:w-auto px-6 py-3 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white flex items-center justify-center gap-2 shadow-md shadow-brand/20 transition-all"
+            >
+              <span>Browse YouTube Watch Queue</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
       </main>
 
       <Footer />

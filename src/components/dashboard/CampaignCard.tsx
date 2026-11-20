@@ -1,0 +1,244 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { Campaign } from '@/lib/types';
+import { PLATFORM_INFO } from '@/lib/constants';
+import {
+  Globe,
+  Youtube,
+  Instagram,
+  Video,
+  Clock,
+  Coins,
+  Repeat,
+  AlertTriangle,
+  Play,
+  Pause,
+  ExternalLink,
+  ShieldCheck,
+} from 'lucide-react';
+
+interface CampaignCardProps {
+  campaign: Campaign;
+  isOwner?: boolean;
+  onToggleStatus?: (campaignId: string) => void;
+  onReportClick?: (campaign: Campaign) => void;
+  onStartSession?: (campaign: Campaign) => void;
+}
+
+export function CampaignCard({
+  campaign,
+  isOwner = false,
+  onToggleStatus,
+  onReportClick,
+  onStartSession,
+}: CampaignCardProps) {
+  const platform = PLATFORM_INFO[campaign.platform] || PLATFORM_INFO.website;
+
+  const getPlatformIcon = () => {
+    switch (campaign.platform) {
+      case 'youtube':
+        return <Youtube className="w-3.5 h-3.5 text-rose-500" />;
+      case 'instagram':
+        return <Instagram className="w-3.5 h-3.5 text-pink-500" />;
+      case 'tiktok':
+        return <Video className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />;
+      default:
+        return <Globe className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />;
+    }
+  };
+
+  const getActionLabel = () => {
+    switch (campaign.action_type) {
+      case 'watch_like':
+        return 'Watch + Like';
+      case 'watch_subscribe':
+        return 'Watch + Subscribe';
+      default:
+        return 'Verified View';
+    }
+  };
+
+  const percentComplete = Math.min(
+    100,
+    Math.round((campaign.completed_quantity / campaign.target_quantity) * 100)
+  );
+
+  return (
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-5 transition-all hover:border-slate-400 dark:hover:border-slate-600 shadow-sm dark:shadow-none flex flex-col justify-between">
+      <div>
+        {/* Top Badges Header */}
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Channel Badge */}
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border"
+              style={{
+                backgroundColor: platform.badgeBg,
+                color: platform.badgeColor,
+                borderColor: platform.badgeBorder,
+              }}
+            >
+              {getPlatformIcon()}
+              <span>{platform.name}</span>
+            </span>
+
+            {/* Official Platform Sponsored Badge */}
+            {campaign.is_platform_sponsored && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/25">
+                <ShieldCheck className="w-3 h-3 text-sky-500" />
+                <span>Verified Starter</span>
+              </span>
+            )}
+
+            {/* Mode Badge */}
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                campaign.mode === 'credit_paid'
+                  ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25'
+                  : 'bg-indigo-500/10 text-indigo-800 dark:text-indigo-300 border border-indigo-500/25'
+              }`}
+            >
+              {campaign.mode === 'credit_paid' ? (
+                <>
+                  <Coins className="w-3 h-3 text-amber-500" />
+                  <span>Paid Queue</span>
+                </>
+              ) : (
+                <>
+                  <Repeat className="w-3 h-3 text-indigo-500" />
+                  <span>1:1 Loop</span>
+                </>
+              )}
+            </span>
+
+            {/* Action Type */}
+            <span className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/5">
+              {getActionLabel()}
+            </span>
+          </div>
+
+          {/* Report Button */}
+          {!isOwner && onReportClick && (
+            <button
+              onClick={() => onReportClick(campaign)}
+              title="Report scam, auto-redirect or prohibited URL"
+              className="text-slate-400 hover:text-semantic-crimson transition-colors p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Title & URL preview */}
+        <div className="mb-4">
+          <h4 className="font-extrabold text-sm text-slate-900 dark:text-white line-clamp-1 group-hover:text-brand transition-colors">
+            {campaign.title}
+          </h4>
+          <a
+            href={campaign.target_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 mt-1 inline-flex items-center gap-1 truncate max-w-full font-mono"
+          >
+            <span className="truncate">{campaign.target_url}</span>
+            <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-60" />
+          </a>
+        </div>
+      </div>
+
+      {/* Footer Metrics & Action Button */}
+      <div className="pt-3 border-t border-slate-100 dark:border-white/5 space-y-3">
+        {/* Dwell time and progress */}
+        <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-bold">
+            <Clock className="w-3.5 h-3.5 text-amber-500" />
+            <span className="tabular-nums">{campaign.required_duration_sec}s Stay</span>
+          </div>
+
+          <div className="text-right">
+            {campaign.mode === 'credit_paid' ? (
+              <span className="tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400 text-xs bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                +{campaign.cost_per_action} Credits
+              </span>
+            ) : (
+              <span className="text-indigo-700 dark:text-indigo-300 font-bold text-[11px] bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20">
+                +1 1:1 Delivery Credit
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Progress bar */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+            <span>Delivered Views</span>
+            <span className="tabular-nums font-bold text-slate-700 dark:text-slate-300">
+              {campaign.completed_quantity} / {campaign.target_quantity} ({percentComplete}%)
+            </span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-obsidian-canvas overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                campaign.mode === 'credit_paid' ? 'bg-brand' : 'bg-indigo-500'
+              }`}
+              style={{ width: `${percentComplete}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Escrow Transparency Indicator for Owner */}
+        {isOwner && campaign.mode === 'credit_paid' && (
+          <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-medium pt-0.5">
+            <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400">
+              <ShieldCheck className="w-3 h-3 text-emerald-600" />
+              <span>Escrow Balance:</span>
+            </span>
+            <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+              {campaign.escrow_remaining} Coins Reserved
+            </span>
+          </div>
+        )}
+
+        {/* Bottom CTA Button */}
+        {isOwner ? (
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              onClick={() => onToggleStatus?.(campaign.id)}
+              className={`flex-1 py-1.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                campaign.status === 'active'
+                  ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/30'
+                  : 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20 border border-emerald-500/30'
+              }`}
+            >
+              {campaign.status === 'active' ? (
+                <>
+                  <Pause className="w-3.5 h-3.5" />
+                  <span>Pause Delivery</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-3.5 h-3.5" />
+                  <span>Resume Delivery</span>
+                </>
+              )}
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => {
+              if (onStartSession) {
+                onStartSession(campaign);
+              }
+            }}
+            className="w-full py-2.5 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white flex items-center justify-center gap-2 shadow-md shadow-brand/20 transition-all hover:scale-[1.01]"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>Enter Viewer Stage</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

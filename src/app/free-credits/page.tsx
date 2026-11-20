@@ -1,136 +1,90 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { 
-  Sparkles, 
-  Flame, 
-  Users, 
-  Coins, 
-  Gift, 
-  ShieldCheck, 
-  CheckCircle2, 
-  ArrowRight 
-} from 'lucide-react';
-import { Navbar } from '@/components/navbar';
-import { Footer } from '@/components/footer';
+import { Navbar } from '@/components/ui/Navbar';
+import { Footer } from '@/components/ui/Footer';
+import { STREAK_REWARDS } from '@/lib/constants';
+import { Gift, Flame, Users2, ShieldCheck, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
 
-export const metadata = {
-  title: 'Free Traffic Credits, Daily Streaks & Referral Rewards',
+export const metadata: Metadata = {
+  title: 'Free Traffic Credits, Daily Streaks & Referral Rewards — TrafiLoop',
   description:
-    'Unlock 100 free starter credits upon real-email confirmation, maintain consecutive 7-day daily streaks, and earn +50 credits per verified creator referral on TrafiLoop.org.',
-  alternates: {
-    canonical: 'https://trafiloop.org/free-credits',
-  },
+    'Claim 100 free starter credits upon real-email verification, escalating daily login streaks up to +75 coins, and two-stage verified referral bonuses.',
+  keywords: [
+    'free traffic credits',
+    'free website visitors coins',
+    'daily streak rewards traffic exchange',
+    'referral traffic exchange',
+    'trafiloop free credits',
+  ],
 };
 
-export default function FreeCreditsPage() {
+export default function FreeCreditsPillarPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-neutral-950 text-neutral-100">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white transition-colors">
       <Navbar />
 
-      <main className="flex-1">
-        {/* Hero */}
-        <section className="pt-20 pb-16 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 text-center">
-          <div className="max-w-4xl mx-auto space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-neutral-700 bg-neutral-900 text-xs font-semibold text-neutral-300">
-              <Sparkles className="w-3.5 h-3.5 text-neutral-400" />
-              <span>Free Starter Pack & Daily Multipliers</span>
+      <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-16">
+        <div className="text-center space-y-4 max-w-3xl mx-auto">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30 text-xs font-bold">
+            <Gift className="w-4 h-4" />
+            <span>TrafiLoop Rewards Economy</span>
+          </div>
+          <h1 className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+            Free Traffic Credits, Daily Streaks & Referral Rewards
+          </h1>
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+            We believe creators should never be forced to pay to get their first hundred verified visitors. Explore all the ways to earn platform coins at zero financial cost.
+          </p>
+        </div>
+
+        {/* 1. Welcome Bonus Spotlight */}
+        <div className="rounded-3xl border border-brand/40 bg-gradient-to-br from-brand/10 via-white to-white dark:via-obsidian-card dark:to-obsidian-canvas p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl">
+          <div className="space-y-3 max-w-xl">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-brand/20 text-brand-dark dark:text-brand-light text-xs font-black border border-brand/30">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Instant Welcome Unlock</span>
             </div>
-
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-neutral-100">
-              Earn Free Traffic & Social Credits Every Day
-            </h1>
-
-            <p className="text-base sm:text-lg text-neutral-400 max-w-2xl mx-auto leading-relaxed">
-              TrafiLoop provides multiple ways to earn free platform credits without spending real money. Get 100 credits upfront, claim daily streak chests, and earn referral commissions.
+            <h3 className="text-2xl font-black text-slate-900 dark:text-white">100 Free Starter Credits</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+              Deposited atomically into your coin wallet the moment you verify a legitimate, non-disposable email address. Launch your first website, YouTube, Instagram, or TikTok campaign immediately.
             </p>
+          </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
-              <Link
-                href="/login?mode=signup"
-                className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-neutral-100 text-neutral-900 font-extrabold text-sm hover:bg-neutral-200 transition-all shadow-md flex items-center justify-center gap-2"
+          <Link
+            href="/register"
+            className="w-full sm:w-auto px-6 py-3 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-lg shadow-brand/25 transition-all flex items-center justify-center gap-2 hover:scale-[1.02] shrink-0"
+          >
+            <span>Claim 100 Free Credits</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        {/* 2. Escalating Daily Streak Matrix */}
+        <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 space-y-6 shadow-sm">
+          <div className="flex items-center gap-2">
+            <Flame className="w-5 h-5 text-amber-500" />
+            <h3 className="font-black text-lg text-slate-900 dark:text-white">7-Day Escalating Login Multiplier</h3>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+            Check into your workspace daily to build your claim multiplier. Missing a day resets the counter to Day 1.
+          </p>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+            {STREAK_REWARDS.map((reward) => (
+              <div
+                key={reward.day}
+                className="p-4 rounded-2xl border border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-obsidian-canvas text-center space-y-1 shadow-xs"
               >
-                <span>Claim 100 Free Starter Credits</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
+                <span className="text-[11px] font-bold text-slate-500">Day {reward.day}</span>
+                <div className="text-lg font-black text-amber-600 dark:text-amber-400 tabular-nums">
+                  +{reward.credits}
+                </div>
+                <span className="text-[10px] text-slate-500 font-medium">{reward.label}</span>
+              </div>
+            ))}
           </div>
-        </section>
-
-        {/* 3 Core Ways to Earn */}
-        <section className="py-16 md:py-24 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 bg-neutral-900/30">
-          <div className="max-w-5xl mx-auto space-y-12">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {/* 1. Welcome Bonus */}
-              <div className="p-8 rounded-3xl border border-neutral-800 bg-neutral-900/60 space-y-4 flex flex-col justify-between">
-                <div className="space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-neutral-800 border border-neutral-700 flex items-center justify-center">
-                    <Gift className="w-6 h-6 text-neutral-300" />
-                  </div>
-                  <div className="space-y-1">
-                    <span className="font-mono text-xs font-bold uppercase text-neutral-400">
-                      Step 1
-                    </span>
-                    <h3 className="text-lg font-black text-neutral-100">
-                      100 Starter Credits
-                    </h3>
-                  </div>
-                  <p className="text-xs text-neutral-400 leading-relaxed">
-                    Instantly unlocked upon confirming your real, non-disposable email address. Seed your first website campaign or YouTube watch queue immediately.
-                  </p>
-                </div>
-                <div className="font-mono text-xs font-bold text-neutral-200 pt-2 border-t border-neutral-800">
-                  Value: +100 Credits (1-Time)
-                </div>
-              </div>
-
-              {/* 2. Daily Login Streak */}
-              <div className="p-8 rounded-3xl border border-neutral-800 bg-neutral-900/60 space-y-4 flex flex-col justify-between">
-                <div className="space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-neutral-800 border border-neutral-700 flex items-center justify-center">
-                    <Flame className="w-6 h-6 text-neutral-300" />
-                  </div>
-                  <div className="space-y-1">
-                    <span className="font-mono text-xs font-bold uppercase text-neutral-400">
-                      Step 2
-                    </span>
-                    <h3 className="text-lg font-black text-neutral-100">
-                      7-Day Daily Streaks
-                    </h3>
-                  </div>
-                  <p className="text-xs text-neutral-400 leading-relaxed">
-                    Check in every day to claim escalating coin rewards (Day 1: +10, escalating up to the Day 7 Chest Bonus of +100 Credits).
-                  </p>
-                </div>
-                <div className="font-mono text-xs font-bold text-neutral-200 pt-2 border-t border-neutral-800">
-                  Total: Up to 240 Credits / Week
-                </div>
-              </div>
-
-              {/* 3. Refer & Earn */}
-              <div className="p-8 rounded-3xl border border-neutral-800 bg-neutral-900/60 space-y-4 flex flex-col justify-between">
-                <div className="space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-neutral-800 border border-neutral-700 flex items-center justify-center">
-                    <Users className="w-6 h-6 text-neutral-300" />
-                  </div>
-                  <div className="space-y-1">
-                    <span className="font-mono text-xs font-bold uppercase text-neutral-400">
-                      Step 3
-                    </span>
-                    <h3 className="text-lg font-black text-neutral-100">
-                      Refer & Earn Program
-                    </h3>
-                  </div>
-                  <p className="text-xs text-neutral-400 leading-relaxed">
-                    Invite creators using your unique referral code. Once they verify their email and complete 5 exchange views, both you and your invitee receive +50 Credits.
-                  </p>
-                </div>
-                <div className="font-mono text-xs font-bold text-neutral-200 pt-2 border-t border-neutral-800">
-                  Reward: +50 Credits Per Friend
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        </div>
       </main>
 
       <Footer />

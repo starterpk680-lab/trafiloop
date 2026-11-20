@@ -1,457 +1,444 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { 
-  Megaphone, 
-  Plus, 
-  Coins, 
-  Clock, 
-  Play, 
-  Pause, 
-  CheckCircle2, 
-  AlertCircle, 
-  Globe, 
-  Youtube, 
-  Instagram, 
-  Layers, 
-  X, 
-  Sparkles,
-  ExternalLink 
-} from 'lucide-react';
-import { useApp } from '@/lib/store/app-context';
-import { PlatformType, CampaignMode, ActionType } from '@/types';
+import React, { useState, useEffect } from 'react';
+import { Campaign, CampaignMode } from '@/lib/types';
+import { CampaignCard } from '@/components/dashboard/CampaignCard';
+import { CampaignCardSkeleton } from '@/components/ui/ShimmerSkeleton';
+import { InlineError } from '@/components/ui/InlineError';
+import { useAuth } from '@/lib/auth-context';
+import { useToast } from '@/lib/toast-context';
 import { formatCoins } from '@/lib/utils';
+import {
+  Layers,
+  Plus,
+  Coins,
+  Repeat,
+  Globe,
+  Clock,
+  ArrowRight,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 
 export default function MyCampaignsPage() {
-  const { 
-    currentUser, 
-    wallet, 
-    campaigns, 
-    createCampaign, 
-    toggleCampaignStatus, 
-    socialAccounts 
-  } = useApp();
+  const { user, wallet, refreshUser } = useAuth();
+  const { success, error: toastError } = useToast();
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [platform, setPlatform] = useState<PlatformType>('website');
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  // Form State (Locked strictly to Website)
   const [mode, setMode] = useState<CampaignMode>('credit_paid');
-  const [actionType, setActionType] = useState<ActionType>('view');
   const [title, setTitle] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
-  const [requiredDurationSec, setRequiredDurationSec] = useState<15 | 30 | 45 | 60 | 120 | 180>(30);
-  const [targetQuantity, setTargetQuantity] = useState<number>(50);
+  const [durationSec, setDurationSec] = useState<number>(30);
+  const [targetQuantity, setTargetQuantity] = useState<number>(100);
   const [costPerAction, setCostPerAction] = useState<number>(15);
+  const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  if (!currentUser) return null;
+  const totalCost = mode === 'credit_paid' ? costPerAction * targetQuantity : 0;
+  const userBalance = wallet?.coin_balance || 0;
 
-  const myCampaigns = campaigns.filter((c) => c.creator_id === currentUser.id);
+  const fetchUserCampaigns = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch('/api/campaigns?userOnly=true');
+      if (res.ok) {
+        const data = await res.json();
+        setCampaigns(data.campaigns || []);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch user campaigns:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  // Escrow total calculation
-  const totalCost = mode === 'credit_paid' ? targetQuantity * costPerAction : 0;
-  const hasEnoughCoins = (wallet?.coin_balance || 0) >= totalCost;
+  useEffect(() => {
+    fetchUserCampaigns();
+  }, []);
 
-  const handleCreate = (e: React.FormEvent) => {
+  // Update cost per action based on duration
+  useEffect(() => {
+    if (durationSec <= 15) setCostPerAction(10);
+    else if (durationSec <= 30) setCostPerAction(15);
+    else if (durationSec <= 45) setCostPerAction(20);
+    else if (durationSec <= 60) setCostPerAction(25);
+    else if (durationSec <= 120) setCostPerAction(40);
+    else setCostPerAction(50);
+  }, [durationSec]);
+
+  // Handle optimistic pause/resume toggle
+  const handleToggleStatus = async (campaignId: string) => {
+    setCampaigns((prev) =>
+      prev.map((c) =>
+        c.id === campaignId
+          ? { ...c, status: c.status === 'active' ? 'paused' : 'active' }
+          : c
+      )
+    );
+
+    try {
+      const res = await fetch(`/api/campaigns/${campaignId}`, {
+        method: 'PATCH',
+      });
+      if (!res.ok) {
+        fetchUserCampaigns();
+        toastError('Failed to update status', 'Please check your connection and retry.');
+      } else {
+        success('Campaign Status Updated');
+      }
+    } catch {
+      fetchUserCampaigns();
+    }
+  };
+
+  const handleLaunchCampaign = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
-    if (!title.trim()) {
-      setFormError('Please enter a descriptive campaign title.');
+    if (!title.trim() || !targetUrl.trim()) {
+      setFormError('Title and Target Web URL are required');
       return;
     }
 
-    if (!targetUrl.trim() || !targetUrl.startsWith('http')) {
-      setFormError('Please enter a valid target URL starting with http:// or https://');
-      return;
-    }
-
-    if (platform !== 'website') {
-      const isConnected = socialAccounts.some(
-        (s) => s.user_id === currentUser.id && s.platform === platform && s.is_connected
-      );
-      if (!isConnected) {
-        setFormError(`You must connect your verified ${platform.toUpperCase()} account before creating this campaign.`);
+    try {
+      const parsed = new URL(targetUrl.trim());
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
+        setFormError('Please enter a valid HTTP or HTTPS website URL');
         return;
       }
+    } catch {
+      setFormError('Please enter a valid, well-formed URL (e.g. https://oklaablog.blogspot.com/)');
+      return;
     }
 
-    const res = createCampaign({
-      platform,
-      mode,
-      actionType,
-      title: title.trim(),
-      targetUrl: targetUrl.trim(),
-      requiredDurationSec,
-      targetQuantity: Number(targetQuantity),
-      costPerAction: mode === 'credit_paid' ? Number(costPerAction) : 0,
-    });
+    if (mode === 'credit_paid' && userBalance < totalCost) {
+      setFormError(
+        `Insufficient coin balance. Required: ${formatCoins(totalCost)}, Available: ${formatCoins(userBalance)}. Earn more coins in Visit to Earn or switch to 1:1 Reciprocal mode.`
+      );
+      return;
+    }
 
-    if (res.success) {
-      setIsModalOpen(false);
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platform: 'website',
+          mode,
+          action_type: 'view',
+          title: title.trim(),
+          target_url: targetUrl.trim(),
+          required_duration_sec: durationSec,
+          target_quantity: targetQuantity,
+          cost_per_action: costPerAction,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setFormError(data.error || 'Failed to create campaign');
+        setSubmitting(false);
+        return;
+      }
+
+      success('Website Campaign Launched!', 'Your site is now live in the active exchange pool.');
+      setModalOpen(false);
       setTitle('');
       setTargetUrl('');
-    } else {
-      setFormError(res.error || 'Failed to create campaign.');
+      await refreshUser();
+      await fetchUserCampaigns();
+    } catch {
+      setFormError('Network error while launching campaign');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-200 dark:border-neutral-800 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-            <Megaphone className="w-7 h-7 text-neutral-900 dark:text-neutral-100" />
-            <span>My Campaigns</span>
-          </h1>
-          <p className="text-sm text-neutral-500 mt-1">
-            Manage your active delivery queues, inspect live completion progress, and launch credit-paid or 1:1 reciprocal listings.
+          <div className="flex items-center gap-2">
+            <Layers className="w-5 h-5 text-brand" />
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              My Website Campaigns
+            </h1>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-medium">
+            Manage your live website traffic listings, pause/resume delivery, and monitor verified visit metrics.
           </p>
         </div>
 
         <button
-          onClick={() => {
-            setFormError(null);
-            setIsModalOpen(true);
-          }}
-          className="px-4 py-2.5 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-neutral-100 dark:text-neutral-900 font-extrabold text-xs hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors shadow-sm flex items-center gap-2 self-start md:self-auto cursor-pointer"
+          onClick={() => setModalOpen(true)}
+          className="px-5 py-2.5 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all flex items-center justify-center gap-2 hover:scale-[1.02] self-start"
         >
           <Plus className="w-4 h-4" />
-          <span>Launch New Campaign</span>
+          <span>Launch New Website Campaign</span>
         </button>
       </div>
 
-      {/* Campaigns List */}
-      {myCampaigns.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100/40 dark:bg-neutral-900/40 space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center">
-            <Megaphone className="w-6 h-6 text-neutral-400" />
+      {/* Escrow & Queue Delivery Guarantee Banner */}
+      <div className="rounded-2xl border border-emerald-300 dark:border-emerald-500/30 bg-gradient-to-r from-emerald-50/70 to-white dark:from-emerald-950/20 dark:to-obsidian-card p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm dark:shadow-none transition-colors">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shrink-0">
+            <ShieldCheck className="w-5 h-5" />
           </div>
-          <h3 className="font-bold text-base text-neutral-900 dark:text-neutral-100">
-            You haven't launched any campaigns yet
-          </h3>
-          <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-            Get verified visitors to your blog, watch-time on YouTube, or engagement on Instagram and TikTok.
+          <div>
+            <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+              100% Escrow Delivery Guarantee
+            </span>
+            <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+              Zero Spend on Bounces or Incomplete Visits
+            </h4>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium">
+              Credits remain safely locked in escrow and are only released when a verified human completes your entire required dwell duration with active-tab focus.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+            Protected Escrow
+          </span>
+        </div>
+      </div>
+
+      {/* Campaigns Grid */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <CampaignCardSkeleton />
+          <CampaignCardSkeleton />
+        </div>
+      ) : campaigns.length === 0 ? (
+        <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-12 text-center space-y-4 shadow-sm dark:shadow-none">
+          <div className="w-12 h-12 rounded-2xl bg-brand/10 text-brand flex items-center justify-center mx-auto">
+            <Globe className="w-6 h-6" />
+          </div>
+          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">No Website Campaigns Launched Yet</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto font-medium">
+            Get your blog, portfolio, or landing page in front of real verified humans right now.
           </p>
           <button
-            onClick={() => setIsModalOpen(true)}
-            className="mt-2 px-4 py-2 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-neutral-100 dark:text-neutral-900 font-bold text-xs hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+            onClick={() => setModalOpen(true)}
+            className="px-6 py-2.5 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white transition-all shadow-md shadow-brand/20"
           >
             Create Your First Campaign
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {myCampaigns.map((item) => {
-            const percent = Math.min(100, Math.round((item.completed_quantity / item.target_quantity) * 100));
-
-            return (
-              <div
-                key={item.id}
-                className="p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100/50 dark:bg-neutral-900/50 space-y-4 shadow-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono uppercase font-bold bg-neutral-200 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200">
-                      {item.platform === 'website' && <Globe className="w-3.5 h-3.5" />}
-                      {item.platform === 'youtube' && <Youtube className="w-3.5 h-3.5" />}
-                      {item.platform === 'instagram' && <Instagram className="w-3.5 h-3.5" />}
-                      {item.platform === 'tiktok' && <Layers className="w-3.5 h-3.5" />}
-                      <span>{item.platform}</span>
-                    </span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-neutral-200/80 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-400">
-                      {item.mode === 'reciprocal_1to1' ? '1:1 Reciprocal' : 'Credit Campaign'}
-                    </span>
-                  </div>
-
-                  <span className={`text-[11px] font-bold font-mono px-2 py-0.5 rounded-full ${
-                    item.status === 'active'
-                      ? 'bg-neutral-200 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100'
-                      : item.status === 'paused'
-                      ? 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500'
-                      : 'bg-neutral-300 dark:bg-neutral-700 text-neutral-900 dark:text-neutral-100'
-                  }`}>
-                    {item.status.toUpperCase()}
-                  </span>
-                </div>
-
-                <div className="space-y-1">
-                  <h4 className="font-extrabold text-sm text-neutral-900 dark:text-neutral-100 line-clamp-1">
-                    {item.title}
-                  </h4>
-                  <a
-                    href={item.target_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 flex items-center gap-1 font-mono truncate"
-                  >
-                    <span>{item.target_url}</span>
-                    <ExternalLink className="w-3 h-3 shrink-0" />
-                  </a>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between text-xs text-neutral-500 font-mono">
-                    <span>Delivered: {item.completed_quantity} / {item.target_quantity}</span>
-                    <span className="font-bold text-neutral-900 dark:text-neutral-100">{percent}%</span>
-                  </div>
-                  <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-2 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-neutral-900 dark:bg-neutral-100 transition-all duration-300"
-                      style={{ width: `${percent}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Dwell specs & Controls */}
-                <div className="pt-2 border-t border-neutral-200/60 dark:border-neutral-800/60 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-3 text-neutral-500 font-mono text-[11px]">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
-                      {item.required_duration_sec}s
-                    </span>
-                    {item.mode === 'credit_paid' && (
-                      <span className="flex items-center gap-1">
-                        <Coins className="w-3.5 h-3.5" />
-                        {item.cost_per_action} c/ea
-                      </span>
-                    )}
-                  </div>
-
-                  {item.status !== 'completed' && item.status !== 'flagged_under_review' && (
-                    <button
-                      onClick={() => toggleCampaignStatus(item.id)}
-                      className="px-3 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700 font-bold text-xs text-neutral-800 dark:text-neutral-200 transition-colors flex items-center gap-1.5"
-                    >
-                      {item.status === 'active' ? (
-                        <>
-                          <Pause className="w-3.5 h-3.5" />
-                          <span>Pause</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-3.5 h-3.5" />
-                          <span>Resume</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {campaigns.map((campaign) => (
+            <CampaignCard
+              key={campaign.id}
+              campaign={campaign}
+              isOwner={true}
+              onToggleStatus={handleToggleStatus}
+            />
+          ))}
         </div>
       )}
 
-      {/* Launch Campaign Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg my-8 rounded-2xl border border-neutral-700 bg-neutral-900 p-6 text-neutral-100 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-              <div className="flex items-center gap-2 font-bold text-base">
-                <Megaphone className="w-5 h-5 text-neutral-300" />
-                <span>Launch New Campaign</span>
+      {/* ==================================================================== */}
+      {/* LAUNCH CAMPAIGN MODAL (Website-Exclusive) */}
+      {/* ==================================================================== */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="relative w-full max-w-xl rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto transition-colors">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-brand/15 text-brand flex items-center justify-center">
+                  <Globe className="w-4 h-4" />
+                </div>
+                <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                  Launch New Website Traffic Campaign
+                </h3>
               </div>
               <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-1 rounded-md text-neutral-400 hover:text-neutral-100 transition-colors"
+                onClick={() => setModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreate} className="space-y-4">
-              {/* Platform Silo */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-neutral-300">
-                  Target Platform Channel
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {(['website', 'youtube', 'instagram', 'tiktok'] as PlatformType[]).map((p) => (
-                    <button
-                      type="button"
-                      key={p}
-                      onClick={() => setPlatform(p)}
-                      className={`p-2.5 rounded-xl border text-center text-xs font-bold capitalize transition-all ${
-                        platform === p
-                          ? 'border-neutral-100 bg-neutral-100 text-neutral-900 shadow-sm'
-                          : 'border-neutral-800 bg-neutral-950 text-neutral-400 hover:text-neutral-100'
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  ))}
+            <form onSubmit={handleLaunchCampaign} className="space-y-4 text-xs">
+              {/* Channel Indicator Badge */}
+              <div className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/20 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                  <span className="font-bold text-sky-900 dark:text-sky-200">
+                    Channel: Website & Blog Traffic Exchange
+                  </span>
                 </div>
+                <span className="text-[10px] font-bold text-sky-700 dark:text-sky-400 bg-sky-100 dark:bg-sky-500/20 px-2 py-0.5 rounded-full">
+                  Anti-Bounce Protected
+                </span>
               </div>
 
-              {/* Mode Selection */}
+              {/* Operating Mode Selector */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-neutral-300">
-                  Exchange Economy Mode
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setMode('credit_paid')}
-                    className={`p-3 rounded-xl border text-left text-xs space-y-1 transition-all ${
+                <label className="font-bold text-slate-800 dark:text-slate-300">Exchange Economy Mode</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label
+                    className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
                       mode === 'credit_paid'
-                        ? 'border-neutral-100 bg-neutral-800/80 text-neutral-100'
-                        : 'border-neutral-800 bg-neutral-950 text-neutral-400'
+                        ? 'border-amber-500 bg-amber-500/10 text-slate-900 dark:text-white'
+                        : 'border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-obsidian-canvas text-slate-600 dark:text-slate-400'
                     }`}
                   >
-                    <div className="font-bold text-neutral-100">Credit Campaign</div>
-                    <div className="text-[11px] text-neutral-400">Paid from wallet with escrow guarantee.</div>
-                  </button>
+                    <input
+                      type="radio"
+                      name="campaign_mode"
+                      checked={mode === 'credit_paid'}
+                      onChange={() => setMode('credit_paid')}
+                      className="mt-0.5 accent-amber-500"
+                    />
+                    <div>
+                      <span className="font-bold block text-slate-900 dark:text-white">Credit-Paid Mode</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5 font-medium">
+                        Guaranteed volume paid from coin wallet ({costPerAction} coins/view)
+                      </span>
+                    </div>
+                  </label>
 
-                  <button
-                    type="button"
-                    onClick={() => setMode('reciprocal_1to1')}
-                    className={`p-3 rounded-xl border text-left text-xs space-y-1 transition-all ${
+                  <label
+                    className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
                       mode === 'reciprocal_1to1'
-                        ? 'border-neutral-100 bg-neutral-800/80 text-neutral-100'
-                        : 'border-neutral-800 bg-neutral-950 text-neutral-400'
+                        ? 'border-indigo-500 bg-indigo-500/10 text-slate-900 dark:text-white'
+                        : 'border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-obsidian-canvas text-slate-600 dark:text-slate-400'
                     }`}
                   >
-                    <div className="font-bold text-neutral-100">1:1 Reciprocal Loop</div>
-                    <div className="text-[11px] text-neutral-400">Zero coin cost. 1 view given = 1 view returned.</div>
-                  </button>
+                    <input
+                      type="radio"
+                      name="campaign_mode"
+                      checked={mode === 'reciprocal_1to1'}
+                      onChange={() => setMode('reciprocal_1to1')}
+                      className="mt-0.5 accent-indigo-500"
+                    />
+                    <div>
+                      <span className="font-bold block text-slate-900 dark:text-white">1:1 Reciprocal Loop</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5 font-medium">
+                        Zero coin cost. Delivered as you view other webmasters&apos; sites.
+                      </span>
+                    </div>
+                  </label>
                 </div>
               </div>
 
-              {/* Title & Target URL */}
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-neutral-300">
-                    Campaign Title
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Developer Documentation Walkthrough"
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-100 text-xs focus:ring-1 focus:ring-neutral-400"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-neutral-300">
-                    Target Destination URL
-                  </label>
-                  <input
-                    type="url"
-                    required
-                    value={targetUrl}
-                    onChange={(e) => setTargetUrl(e.target.value)}
-                    placeholder="https://example.com/your-page"
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-100 text-xs focus:ring-1 focus:ring-neutral-400 font-mono"
-                  />
-                </div>
+              {/* Title */}
+              <div className="space-y-1.5">
+                <label className="font-bold text-slate-800 dark:text-slate-300">Website Title / Description</label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={user?.website_domain ? `e.g. ${user.website_domain} Latest Article` : "e.g. Web Performance & Architecture"}
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-medium focus:outline-none focus:border-brand"
+                />
               </div>
 
-              {/* Action Type & Duration */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-neutral-300">
-                    Action Step
-                  </label>
+              {/* Target URL */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-slate-800 dark:text-slate-300">Target Destination URL</label>
+                  {user?.website_domain && (
+                    <span className="text-[11px] font-mono font-bold text-brand bg-brand/10 px-2 py-0.5 rounded-md">
+                      Registered: {user.website_domain}
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="url"
+                  value={targetUrl}
+                  onChange={(e) => setTargetUrl(e.target.value)}
+                  placeholder={user?.website_domain ? `https://${user.website_domain}/page-1` : "https://yourwebsite.com/article"}
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono focus:outline-none focus:border-brand"
+                />
+                {user?.website_domain && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Your campaign URL must belong to your registered site (<strong>{user.website_domain}</strong>) or any of its subpages.
+                  </p>
+                )}
+              </div>
+
+              {/* Duration & Quantity Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-800 dark:text-slate-300">Mandatory Dwell Stay Duration</label>
                   <select
-                    value={actionType}
-                    onChange={(e) => setActionType(e.target.value as ActionType)}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-100 text-xs"
+                    value={durationSec}
+                    onChange={(e) => setDurationSec(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-medium focus:outline-none focus:border-brand"
                   >
-                    <option value="view">Dwell View Only</option>
-                    {platform !== 'website' && (
-                      <>
-                        <option value="watch_like">Watch + Like</option>
-                        <option value="watch_subscribe">Watch + Follow / Subscribe</option>
-                      </>
-                    )}
+                    <option value={15}>15 Seconds (Rapid Visit)</option>
+                    <option value={30}>30 Seconds (Standard / Recommended)</option>
+                    <option value={45}>45 Seconds (High Retention)</option>
+                    <option value={60}>60 Seconds (1 Minute)</option>
+                    <option value={120}>120 Seconds (2 Minutes)</option>
+                    <option value={180}>180 Seconds (3 Minutes - Deep Read)</option>
                   </select>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-neutral-300">
-                    Mandatory Stay Dwell
-                  </label>
-                  <select
-                    value={requiredDurationSec}
-                    onChange={(e) => setRequiredDurationSec(Number(e.target.value) as 15 | 30 | 45 | 60 | 120 | 180)}
-                    className="w-full px-3 py-2 rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-100 text-xs font-mono"
-                  >
-                    <option value={15}>15 Seconds</option>
-                    <option value={30}>30 Seconds</option>
-                    <option value={45}>45 Seconds</option>
-                    <option value={60}>60 Seconds</option>
-                    <option value={120}>120 Seconds (2 min)</option>
-                    <option value={180}>180 Seconds (3 min)</option>
-                  </select>
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-800 dark:text-slate-300">Target Verified Views Quantity</label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={10000}
+                    step={10}
+                    value={targetQuantity}
+                    onChange={(e) => setTargetQuantity(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white focus:outline-none focus:border-brand tabular-nums font-mono font-bold"
+                  />
                 </div>
               </div>
 
-              {/* Quantity & Pricing (For Credit Campaign) */}
+              {/* Escrow summary */}
               {mode === 'credit_paid' && (
-                <div className="grid grid-cols-2 gap-3 p-3 rounded-xl border border-neutral-800 bg-neutral-950">
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-neutral-300">
-                      Target Quantity
-                    </label>
-                    <input
-                      type="number"
-                      min={10}
-                      max={10000}
-                      value={targetQuantity}
-                      onChange={(e) => setTargetQuantity(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 text-xs font-mono"
-                    />
+                <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/5 flex items-center justify-between">
+                  <div>
+                    <span className="text-slate-700 dark:text-slate-400 font-semibold block">Total Escrow Required:</span>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      {targetQuantity} views × {costPerAction} coins
+                    </span>
                   </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-neutral-300">
-                      Credits Per Action
-                    </label>
-                    <input
-                      type="number"
-                      min={5}
-                      max={500}
-                      value={costPerAction}
-                      onChange={(e) => setCostPerAction(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-100 text-xs font-mono"
-                    />
-                  </div>
-
-                  <div className="col-span-2 pt-2 border-t border-neutral-800 flex items-center justify-between text-xs">
-                    <span className="text-neutral-400">Total Escrow Required:</span>
-                    <span className={`font-mono font-bold ${hasEnoughCoins ? 'text-neutral-100' : 'text-neutral-400'}`}>
-                      {formatCoins(totalCost)} Credits (Wallet: {formatCoins(wallet?.coin_balance || 0)})
+                  <div className="text-right">
+                    <span className="tabular-nums font-extrabold text-base text-amber-600 dark:text-amber-400">
+                      {formatCoins(totalCost)} Coins
+                    </span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium">
+                      Wallet: {formatCoins(userBalance)}
                     </span>
                   </div>
                 </div>
               )}
 
-              {formError && (
-                <div className="p-3 rounded-lg border border-neutral-800 bg-neutral-950 text-xs text-neutral-300 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-neutral-400 shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
+              <InlineError message={formError} />
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-3 pt-3">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-neutral-700 bg-neutral-800 text-xs text-neutral-300 hover:text-neutral-100 transition-colors"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 rounded-xl font-bold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={mode === 'credit_paid' && !hasEnoughCoins}
-                  className="px-5 py-2.5 rounded-xl bg-neutral-100 text-neutral-900 font-extrabold text-xs hover:bg-neutral-200 transition-colors shadow-sm disabled:opacity-40"
+                  disabled={submitting}
+                  className="px-6 py-2.5 rounded-xl font-bold bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all flex items-center gap-2"
                 >
-                  Confirm & Launch Campaign
+                  <Plus className="w-4 h-4" />
+                  <span>{submitting ? 'Launching...' : 'Deploy Website Campaign'}</span>
                 </button>
               </div>
             </form>

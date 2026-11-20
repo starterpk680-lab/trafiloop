@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next';
+import { APP_CONFIG } from '@/lib/constants';
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -6,10 +7,14 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/app/', '/api/', '/sys-admin/'],
+        disallow: ['/app/', '/sys-admin/', '/api/'],
+      },
+      {
+        userAgent: 'Googlebot',
+        allow: '/',
+        disallow: ['/app/', '/sys-admin/', '/api/'],
       },
     ],
-    sitemap: 'https://trafiloop.org/sitemap.xml',
-    host: 'https://trafiloop.org',
+    sitemap: `${APP_CONFIG.domain}/sitemap.xml`,
   };
 }

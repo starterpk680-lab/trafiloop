@@ -1,95 +1,57 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { 
-  Layers, 
-  Play, 
-  Heart, 
-  ShieldCheck, 
-  CheckCircle2, 
-  ArrowRight, 
-  Repeat 
-} from 'lucide-react';
-import { Navbar } from '@/components/navbar';
-import { Footer } from '@/components/footer';
+import { Navbar } from '@/components/ui/Navbar';
+import { Footer } from '@/components/ui/Footer';
+import { Video, Clock, TrendingUp, ArrowRight, ShieldCheck, Zap } from 'lucide-react';
 
-export const metadata = {
-  title: 'TikTok Video Views & Creator Engagement Exchange',
+export const metadata: Metadata = {
+  title: 'TikTok Engagement & Video Watch-Time Exchange — FYP Velocity',
   description:
-    'Boost TikTok video completion rates, authentic likes, and organic follower loops. Algorithmic dwell verification ensures high completion signals for the For You Page (FYP).',
-  alternates: {
-    canonical: 'https://trafiloop.org/tiktok-engagement',
-  },
+    'Ignite TikTok FYP velocity with real completion rates, watch durations, and authentic creator interactions across an isolated TikTok loop.',
+  keywords: [
+    'tiktok views exchange',
+    'tiktok fyp algorithm',
+    'free tiktok completion views',
+    'tiktok watch time exchange',
+  ],
 };
 
-export default function TikTokEngagementPage() {
+export default function TikTokExchangePillarPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-neutral-950 text-neutral-100">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white transition-colors">
       <Navbar />
 
-      <main className="flex-1">
-        {/* Hero */}
-        <section className="pt-20 pb-16 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 text-center">
-          <div className="max-w-4xl mx-auto space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-neutral-700 bg-neutral-900 text-xs font-semibold text-neutral-300">
-              <Layers className="w-3.5 h-3.5 text-neutral-400" />
-              <span>Isolated Platform Silo: TikTok ↔ TikTok Only</span>
-            </div>
-
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-neutral-100">
-              TikTok Video Views & Creator Engagement Loops
-            </h1>
-
-            <p className="text-base sm:text-lg text-neutral-400 max-w-2xl mx-auto leading-relaxed">
-              Supercharge your TikTok For You Page (FYP) algorithm distribution with 100% video completion rates, focused dwell time, and reciprocal creator engagement.
-            </p>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
-              <Link
-                href="/login?mode=signup"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-neutral-100 text-neutral-900 font-extrabold text-xs hover:bg-neutral-200 transition-all shadow-md flex items-center justify-center gap-2"
-              >
-                <span>Connect TikTok (+100 Free Credits)</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/app/watch"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl border border-neutral-700 bg-neutral-900 text-neutral-200 font-bold text-xs hover:bg-neutral-800 transition-all flex items-center justify-center gap-2"
-              >
-                <Play className="w-4 h-4 text-neutral-400" />
-                <span>Browse TikTok Queue</span>
-              </Link>
-            </div>
+      <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-16">
+        <div className="text-center space-y-4 max-w-3xl mx-auto">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-500/30 text-xs font-bold">
+            <Video className="w-4 h-4" />
+            <span>Dedicated TikTok Channel (TikTok ↔ TikTok)</span>
           </div>
-        </section>
+          <h1 className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+            High-Completion TikTok Video Watch Loops
+          </h1>
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+            The #1 ranking factor on TikTok is completion rate. TrafiLoop ensures every viewer completes your designated stay duration with active-tab focus monitoring before earning credits.
+          </p>
+        </div>
 
-        {/* Algorithm Completion Signal */}
-        <section className="py-16 px-4 sm:px-6 lg:px-8 border-b border-neutral-800 bg-neutral-900/30">
-          <div className="max-w-4xl mx-auto space-y-6 text-center">
-            <h2 className="text-2xl sm:text-3xl font-black text-neutral-100">
-              Why Video Completion Rate Matters on TikTok
-            </h2>
-            <p className="text-xs sm:text-sm text-neutral-400 max-w-2xl mx-auto leading-relaxed">
-              The TikTok recommendation engine prioritizes full watch-through rates above all other metrics. When viewers watch your short video from start to finish without bouncing, the algorithm pushes it to wider audiences on the FYP.
-            </p>
+        <div className="rounded-3xl border border-teal-500/30 bg-gradient-to-br from-teal-500/10 via-white to-white dark:via-obsidian-card dark:to-obsidian-card p-6 sm:p-8 space-y-6 shadow-xl">
+          <h3 className="font-black text-lg text-slate-900 dark:text-white">Full Dwell-Time Compliance for TikTok Creators</h3>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl font-medium">
+            TrafiLoop tracks real seconds on video pages, preventing rapid swipe-aways that trigger negative algorithmic signals. Every completed view acts as high-retention proof.
+          </p>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-left pt-4">
-              <div className="p-5 rounded-2xl border border-neutral-800 bg-neutral-900/60 space-y-2">
-                <div className="font-bold text-sm text-neutral-100">100% Completion Rate</div>
-                <p className="text-xs text-neutral-400">Viewers cannot claim exchange points until the full video duration is watched with focused window tab.</p>
-              </div>
-
-              <div className="p-5 rounded-2xl border border-neutral-800 bg-neutral-900/60 space-y-2">
-                <div className="font-bold text-sm text-neutral-100">Sequential Watch + Like</div>
-                <p className="text-xs text-neutral-400">Like button is unlocked only at the end of the video, preventing instant bot flagging.</p>
-              </div>
-
-              <div className="p-5 rounded-2xl border border-neutral-800 bg-neutral-900/60 space-y-2">
-                <div className="font-bold text-sm text-neutral-100">TikTok Silo Isolation</div>
-                <p className="text-xs text-neutral-400">TikTok views only participate in TikTok queues, keeping algorithmic metrics clean and isolated.</p>
-              </div>
-            </div>
+          <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+            <Link
+              href="/app/watch?platform=tiktok"
+              className="w-full sm:w-auto px-6 py-3 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white flex items-center justify-center gap-2 shadow-md shadow-brand/20 transition-all"
+            >
+              <span>Explore TikTok Video Queue</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
-        </section>
+        </div>
       </main>
 
       <Footer />

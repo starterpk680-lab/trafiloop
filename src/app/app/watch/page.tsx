@@ -1,221 +1,204 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { 
-  PlayCircle, 
-  Coins, 
-  Clock, 
-  ShieldCheck, 
-  Globe, 
-  Youtube, 
-  Instagram, 
-  Layers, 
-  Filter, 
-  AlertCircle, 
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Campaign } from '@/lib/types';
+import { CampaignCard } from '@/components/dashboard/CampaignCard';
+import { CampaignCardSkeleton } from '@/components/ui/ShimmerSkeleton';
+import { ReportModal } from '@/components/viewer/ReportModal';
+import { useAuth } from '@/lib/auth-context';
+import { useToast } from '@/lib/toast-context';
+import {
+  Globe,
+  Coins,
+  Clock,
+  Filter,
   Sparkles,
-  Heart,
-  UserPlus,
-  Eye,
-  CheckCircle2
+  ArrowRight,
+  ShieldCheck,
 } from 'lucide-react';
-import { useApp } from '@/lib/store/app-context';
-import { PlatformType } from '@/types';
-import { formatCoins, formatSeconds } from '@/lib/utils';
 
 export default function WatchToEarnPage() {
-  const { 
-    currentUser, 
-    campaigns, 
-    startExchangeSession, 
-    socialAccounts 
-  } = useApp();
+  const router = useRouter();
+  const { user } = useAuth();
+  const { warning } = useToast();
 
-  const [selectedPlatform, setSelectedPlatform] = useState<PlatformType | 'all'>('all');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [durationFilter, setDurationFilter] = useState<'all' | '15' | '30' | '60' | '120'>('all');
+  const [sortBy, setSortBy] = useState<'highest_payout' | 'lowest_duration' | 'highest_duration' | 'newest'>('highest_payout');
+  const [reportingCampaign, setReportingCampaign] = useState<Campaign | null>(null);
 
-  const creditCampaigns = campaigns.filter((c) => {
-    if (c.mode !== 'credit_paid') return false;
-    if (c.status !== 'active') return false;
-    if (c.creator_id === currentUser?.id) return false; // Anti-self-view
-    if (selectedPlatform !== 'all' && c.platform !== selectedPlatform) return false;
-    return true;
-  });
-
-  const handleStartSession = (campaignId: string) => {
-    setErrorMsg(null);
-    const res = startExchangeSession(campaignId);
-    if (!res.success) {
-      setErrorMsg(res.error || 'Failed to start viewing session.');
+  const fetchCampaigns = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch(`/api/campaigns?mode=credit_paid&platform=website&sortBy=${sortBy}`);
+      if (res.ok) {
+        const data = await res.json();
+        setCampaigns(data.campaigns || []);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch campaigns:', err);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const platforms: Array<{ id: PlatformType | 'all'; label: string; icon: React.ElementType }> = [
-    { id: 'all', label: 'All Silos', icon: Filter },
-    { id: 'website', label: 'Websites', icon: Globe },
-    { id: 'youtube', label: 'YouTube', icon: Youtube },
-    { id: 'instagram', label: 'Instagram', icon: Instagram },
-    { id: 'tiktok', label: 'TikTok', icon: Layers },
+  useEffect(() => {
+    fetchCampaigns();
+  }, [sortBy]);
+
+  const handleStartSession = (campaign: Campaign) => {
+    if (!user?.email_verified) {
+      warning('Email Verification Required', 'Please verify your email address to enter the exchange queue.');
+      return;
+    }
+    router.push(`/app/viewer?campaignId=${campaign.id}`);
+  };
+
+  const filteredCampaigns = campaigns.filter((c) => {
+    if (durationFilter === 'all') return true;
+    if (durationFilter === '15') return c.required_duration_sec <= 15;
+    if (durationFilter === '30') return c.required_duration_sec > 15 && c.required_duration_sec <= 30;
+    if (durationFilter === '60') return c.required_duration_sec > 30 && c.required_duration_sec <= 60;
+    if (durationFilter === '120') return c.required_duration_sec > 60;
+    return true;
+  });
+
+  const durationFilters = [
+    { id: 'all', label: 'All Dwell Times', icon: Filter },
+    { id: '15', label: '15s Rapid', icon: Clock },
+    { id: '30', label: '30s Standard', icon: Clock },
+    { id: '60', label: '60s High Retention', icon: Clock },
+    { id: '120', label: '120s+ Deep Read', icon: Clock },
   ];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-200 dark:border-neutral-800 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-            <PlayCircle className="w-7 h-7 text-neutral-900 dark:text-neutral-100" />
-            <span>Watch to Earn</span>
-          </h1>
-          <p className="text-sm text-neutral-500 mt-1">
-            Browse credit-paying campaigns. Dwell for the required seconds to unlock engagement and earn coins directly to your wallet.
+          <div className="flex items-center gap-2">
+            <Coins className="w-5 h-5 text-amber-500" />
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Visit to Earn (Credit-Paid Website Queue)
+            </h1>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-medium">
+            Browse dwell-time verified websites funded with creator coins. Earn verified coin payouts directly to your wallet upon completing stay requirements.
           </p>
         </div>
 
-        {/* Platform Silo Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-900">
-          {platforms.map((p) => {
-            const Icon = p.icon;
-            const isSelected = selectedPlatform === p.id;
-            return (
-              <button
-                key={p.id}
-                onClick={() => setSelectedPlatform(p.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  isSelected
-                    ? 'bg-neutral-200 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 shadow-xs'
-                    : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{p.label}</span>
-              </button>
-            );
-          })}
+        {/* Actions & Filters Row */}
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {/* Priority Sort Dropdown */}
+          <div className="flex items-center gap-1.5 bg-white dark:bg-obsidian-card px-2.5 py-1.5 rounded-2xl border border-slate-200 dark:border-obsidian-border text-xs shadow-sm">
+            <span className="text-slate-500 font-medium">Sort:</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              className="bg-transparent font-bold text-slate-900 dark:text-white outline-none cursor-pointer"
+            >
+              <option value="highest_payout" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Highest Payout (Priority)</option>
+              <option value="lowest_duration" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Shortest Stay (15s first)</option>
+              <option value="highest_duration" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Deep Read (Longest)</option>
+              <option value="newest" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">Newest First</option>
+            </select>
+          </div>
+
+          {/* Dwell Duration Filter Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5 bg-white dark:bg-obsidian-card p-1 rounded-2xl border border-slate-200 dark:border-obsidian-border shadow-sm dark:shadow-none">
+            {durationFilters.map((df) => {
+              const Icon = df.icon;
+              const active = durationFilter === df.id;
+              return (
+                <button
+                  key={df.id}
+                  onClick={() => setDurationFilter(df.id as 'all' | '15' | '30' | '60' | '120')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                    active
+                      ? 'bg-brand text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{df.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {errorMsg && (
-        <div className="p-4 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-200/50 dark:bg-neutral-800/50 text-xs text-neutral-800 dark:text-neutral-200 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-neutral-600 dark:text-neutral-400" />
-            <span>{errorMsg}</span>
+      {/* Featured Test Seed Banner: Oklahoma Blog */}
+      <div className="rounded-2xl border border-sky-300 dark:border-sky-500/30 bg-gradient-to-r from-sky-50 to-white dark:from-sky-950/20 dark:to-obsidian-card p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm dark:shadow-none transition-colors">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 shrink-0">
+            <Globe className="w-5 h-5" />
           </div>
-          <button onClick={() => setErrorMsg(null)} className="font-mono text-xs">✕</button>
+          <div>
+            <span className="text-[10px] font-extrabold text-sky-600 dark:text-sky-400 uppercase tracking-wider">
+              Live Seed Test Campaign
+            </span>
+            <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+              Oklaa Blog - Tech, Web & Architecture Insights
+            </h4>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
+              https://oklaablog.blogspot.com/ • 30s dwell time • +15 Credits reward
+            </p>
+          </div>
         </div>
-      )}
 
-      {/* Campaign Feed Grid */}
-      {creditCampaigns.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100/40 dark:bg-neutral-900/40 space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center">
-            <Sparkles className="w-6 h-6 text-neutral-400" />
+        <button
+          onClick={() => {
+            const okl = campaigns.find((c) => c.target_url.includes('oklaablog'));
+            if (okl) handleStartSession(okl);
+            else router.push('/app/viewer?campaignId=11111111-1111-1111-1111-111111111111');
+          }}
+          className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all flex items-center justify-center gap-2 shrink-0"
+        >
+          <span>Launch Seed Test Session</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Campaign Cards Grid */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <CampaignCardSkeleton />
+          <CampaignCardSkeleton />
+          <CampaignCardSkeleton />
+        </div>
+      ) : filteredCampaigns.length === 0 ? (
+        <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-12 text-center space-y-3 shadow-sm dark:shadow-none">
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/5 text-slate-400 flex items-center justify-center mx-auto">
+            <Coins className="w-6 h-6" />
           </div>
-          <h3 className="font-bold text-base text-neutral-900 dark:text-neutral-100">
-            No active campaigns in this silo right now
-          </h3>
-          <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-            You can launch your own campaign, switch platform silos, or check out the 1:1 Reciprocal loop.
+          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">No Active Campaigns in this Duration Range</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto font-medium">
+            Be the first webmaster to launch a credit-paying campaign with this stay duration!
           </p>
-          <div className="pt-2">
-            <Link
-              href="/app/reciprocal"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-neutral-100 dark:text-neutral-900 text-xs font-bold hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
-            >
-              Go to 1:1 Reciprocal Queue
-            </Link>
-          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {creditCampaigns.map((item) => {
-            const isSocial = item.platform !== 'website';
-            const connectedSocial = isSocial ? socialAccounts.find((s) => s.platform === item.platform) : null;
-
-            return (
-              <div
-                key={item.id}
-                className="p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100/50 dark:bg-neutral-900/50 space-y-4 hover:border-neutral-300 dark:hover:border-neutral-700 transition-all shadow-xs flex flex-col justify-between"
-              >
-                <div className="space-y-3">
-                  {/* Platform & Payout Pill */}
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono uppercase font-bold bg-neutral-200 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200">
-                      {item.platform === 'website' && <Globe className="w-3.5 h-3.5" />}
-                      {item.platform === 'youtube' && <Youtube className="w-3.5 h-3.5" />}
-                      {item.platform === 'instagram' && <Instagram className="w-3.5 h-3.5" />}
-                      {item.platform === 'tiktok' && <Layers className="w-3.5 h-3.5" />}
-                      <span>{item.platform}</span>
-                    </span>
-
-                    <span className="flex items-center gap-1 font-mono font-black text-sm text-neutral-900 dark:text-neutral-100 bg-neutral-200/80 dark:bg-neutral-800/80 px-2 py-0.5 rounded-lg">
-                      <Coins className="w-3.5 h-3.5" />
-                      +{item.cost_per_action} Credits
-                    </span>
-                  </div>
-
-                  {/* Title */}
-                  <h3 className="font-extrabold text-sm text-neutral-900 dark:text-neutral-100 line-clamp-2 leading-snug">
-                    {item.title}
-                  </h3>
-
-                  {/* Action Specs & Creator */}
-                  <div className="space-y-1.5 text-xs text-neutral-500">
-                    <div className="flex items-center gap-3">
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" />
-                        <strong>{item.required_duration_sec}s</strong> Dwell
-                      </span>
-                      <span>•</span>
-                      <span className="flex items-center gap-1">
-                        {item.action_type === 'watch_like' && <Heart className="w-3.5 h-3.5" />}
-                        {item.action_type === 'watch_subscribe' && <UserPlus className="w-3.5 h-3.5" />}
-                        {item.action_type === 'view' && <Eye className="w-3.5 h-3.5" />}
-                        <span className="capitalize">{item.action_type.replace('_', ' + ')}</span>
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-neutral-200/60 dark:border-neutral-800/60">
-                      <span>Creator @{item.creator_username}</span>
-                      <span className="flex items-center gap-1">
-                        <ShieldCheck className="w-3 h-3 text-neutral-500" />
-                        Trust: {item.creator_trust_score}/100
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bottom Action Trigger */}
-                <div className="pt-2">
-                  {isSocial && !connectedSocial ? (
-                    <div className="space-y-2">
-                      <div className="text-[11px] text-neutral-500 flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5 text-neutral-500" />
-                        <span>Requires connected {item.platform} account</span>
-                      </div>
-                      <Link
-                        href="/app/platforms"
-                        className="w-full py-2 px-3 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-200 dark:bg-neutral-800 text-center font-bold text-xs text-neutral-900 dark:text-neutral-100 hover:bg-neutral-300 dark:hover:bg-neutral-700 transition-colors block"
-                      >
-                        Connect {item.platform.toUpperCase()}
-                      </Link>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => handleStartSession(item.id)}
-                      className="w-full py-2.5 px-4 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-neutral-100 dark:text-neutral-900 font-extrabold text-xs hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors flex items-center justify-center gap-2 shadow-xs"
-                    >
-                      <PlayCircle className="w-4 h-4" />
-                      <span>Start & Earn {item.cost_per_action} Credits</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredCampaigns.map((campaign) => (
+            <CampaignCard
+              key={campaign.id}
+              campaign={campaign}
+              onReportClick={(c) => setReportingCampaign(c)}
+              onStartSession={(c) => handleStartSession(c)}
+            />
+          ))}
         </div>
       )}
+
+      {/* Report Modal */}
+      <ReportModal
+        campaign={reportingCampaign}
+        isOpen={!!reportingCampaign}
+        onClose={() => setReportingCampaign(null)}
+        onReportSubmitted={fetchCampaigns}
+      />
     </div>
   );
 }
-

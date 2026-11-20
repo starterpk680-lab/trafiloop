@@ -1,166 +1,116 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { AppProvider } from '@/lib/store/app-context';
+import { db } from '@/lib/db';
+import { APP_CONFIG } from '@/lib/constants';
+import { ThemeProvider } from '@/lib/theme-context';
+import { ToastProvider } from '@/lib/toast-context';
+import { AuthProvider } from '@/lib/auth-context';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { AdSenseScript } from '@/components/seo/AdSenseScript';
 
-export const metadata: Metadata = {
-  metadataBase: new URL('https://trafiloop.org'),
-  title: {
-    default: 'TrafiLoop — Real Traffic & Social Engagement Exchange Platform',
-    template: '%s | TrafiLoop.org',
-  },
-  description:
-    'The decentralized traffic and creator engagement exchange platform. Dwell-time verified website visitors, YouTube watch-time, Instagram and TikTok creator loops with 1:1 zero-coin reciprocal pools and escrow-backed credit campaigns.',
-  keywords: [
-    'traffic exchange',
-    'website traffic exchange',
-    'youtube watch exchange',
-    'instagram engagement exchange',
-    'tiktok views exchange',
-    'dwell time verification',
-    'real visitor traffic',
-    'views for views',
-    'organic creator engagement',
-  ],
-  authors: [{ name: 'TrafiLoop Engineering Team' }],
-  creator: 'TrafiLoop.org',
-  publisher: 'TrafiLoop.org',
-  verification: {
-    google: 'GSC-trafiloop-verify-token-2026-prod',
-  },
-  openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    url: 'https://trafiloop.org',
-    siteName: 'TrafiLoop.org',
-    title: 'TrafiLoop — Real Traffic & Social Engagement Exchange Platform',
-    description:
-      'Verified traffic exchange with active tab focus dwell enforcement, 1:1 zero-coin reciprocal loops, and credit-paid campaigns across Websites, YouTube, Instagram, and TikTok.',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'TrafiLoop.org — Verified Multi-Platform Traffic Exchange',
-    description:
-      'Decentralized traffic and engagement loops across 4 isolated channels with zero cross-contamination and active dwell time guards.',
-  },
-  alternates: {
-    canonical: 'https://trafiloop.org',
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const integrations = db.getSiteIntegrations();
+  const gscVerification = integrations.google_site_verification_tag?.replace(
+    /^google-site-verification=/,
+    ''
+  );
+
+  return {
+    metadataBase: new URL(APP_CONFIG.domain),
+    title: {
+      default: 'TrafiLoop.org — Real Human Website Traffic Exchange & Dwell-Time Network',
+      template: '%s | TrafiLoop.org',
+    },
+    description: APP_CONFIG.description,
+    keywords: [
+      'website traffic exchange',
+      'dwell time verified traffic',
+      'anti-bounce website visitors',
+      'free website traffic',
+      'blog traffic exchange',
+      'views for views website',
+      'google adsense safe traffic exchange',
+      'organic traffic network',
+      'reduce bounce rate',
+      'increase average session duration',
+      'free traffic credits',
+      'trafiloop',
+    ],
+    authors: [{ name: 'TrafiLoop Engineering Team' }],
+    creator: 'TrafiLoop.org',
+    publisher: 'TrafiLoop.org',
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-video-preview': -1,
+        'max-image-preview': 'large',
+        'max-snippet': -1,
+      },
+    },
+    openGraph: {
+      type: 'website',
+      locale: 'en_US',
+      url: APP_CONFIG.domain,
+      siteName: 'TrafiLoop.org',
+      title: 'TrafiLoop.org — 100% Real, Dwell-Verified Website Traffic Exchange',
+      description: APP_CONFIG.description,
+      images: [
+        {
+          url: `${APP_CONFIG.domain}/og-preview.png`,
+          width: 1200,
+          height: 630,
+          alt: 'TrafiLoop Website Traffic Exchange',
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: 'TrafiLoop.org — Real Human Website Traffic Exchange',
+      description: APP_CONFIG.description,
+      creator: '@trafiloop',
+      images: [`${APP_CONFIG.domain}/og-preview.png`],
+    },
+    verification: {
+      google: gscVerification || undefined,
+    },
+  };
+}
 
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
-  const jsonLdOrganization = {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: 'TrafiLoop',
-    url: 'https://trafiloop.org',
-    logo: 'https://trafiloop.org/icon.png',
-    foundingDate: '2026',
-    description: 'Decentralized multi-platform traffic and creator engagement exchange platform.',
-    sameAs: [
-      'https://twitter.com/trafiloop',
-      'https://github.com/trafiloop',
-    ],
-  };
-
-  const jsonLdWebSite = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: 'TrafiLoop',
-    url: 'https://trafiloop.org',
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: 'https://trafiloop.org/search?q={search_term_string}',
-      'query-input': 'required name=search_term_string',
-    },
-  };
-
-  const jsonLdSoftwareApp = {
-    '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: 'TrafiLoop Traffic Exchange',
-    applicationCategory: 'BusinessApplication',
-    operatingSystem: 'Web',
-    offers: {
-      '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'USD',
-    },
-  };
-
-  const jsonLdSiteNavigation = {
-    '@context': 'https://schema.org',
-    '@type': 'ItemList',
-    itemListElement: [
-      {
-        '@type': 'SiteNavigationElement',
-        position: 1,
-        name: 'Website Traffic Exchange',
-        description: 'Verified website visitors with anti-bounce dwell time enforcement',
-        url: 'https://trafiloop.org/website-traffic-exchange',
-      },
-      {
-        '@type': 'SiteNavigationElement',
-        position: 2,
-        name: 'YouTube Watch Exchange',
-        description: 'YouTube watch-time, verified likes and subscriber loops',
-        url: 'https://trafiloop.org/youtube-watch-exchange',
-      },
-      {
-        '@type': 'SiteNavigationElement',
-        position: 3,
-        name: 'Instagram Engagement',
-        description: 'Instagram real account post dwell, carousel views and follow loops',
-        url: 'https://trafiloop.org/instagram-engagement',
-      },
-      {
-        '@type': 'SiteNavigationElement',
-        position: 4,
-        name: 'TikTok Creator Loops',
-        description: 'TikTok video views and sequential watch-before-like exchange',
-        url: 'https://trafiloop.org/tiktok-engagement',
-      },
-      {
-        '@type': 'SiteNavigationElement',
-        position: 5,
-        name: 'Free Traffic Credits',
-        description: 'New user welcome bonus of 100 credits, daily streaks and referral rewards',
-        url: 'https://trafiloop.org/free-credits',
-      },
-    ],
-  };
+}>) {
+  const integrations = db.getSiteIntegrations();
 
   return (
-    <html lang="en" className="dark">
+    <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Dynamic Google Search Console Verification Meta Tag */}
-        <meta name="google-site-verification" content="GSC-trafiloop-verify-token-2026-prod" />
+        {/* Dynamic Google Search Console HTML Meta Tag Injection */}
+        {integrations.google_site_verification_tag && (
+          <meta
+            name="google-site-verification"
+            content={integrations.google_site_verification_tag.replace(/^google-site-verification=/, '')}
+          />
+        )}
 
-        {/* Structured JSON-LD Schemas for Google Sitelinks & Knowledge Panel */}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdOrganization) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdWebSite) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdSoftwareApp) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdSiteNavigation) }}
-        />
+        {/* Structured JSON-LD Schemas for Google Sitelinks */}
+        <JsonLd />
       </head>
-      <body className="antialiased min-h-screen bg-neutral-950 text-neutral-100 selection:bg-neutral-800 selection:text-neutral-100">
-        <AppProvider>
-          {children}
-        </AppProvider>
+      <body className="min-h-screen bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-slate-100 antialiased selection:bg-brand selection:text-white transition-colors duration-150">
+        {/* Route-Isolated Google AdSense Injection (Strictly Excluded on /app/*, /sys-admin/*, and Viewer) */}
+        <AdSenseScript
+          publisherId={integrations.google_adsense_publisher_id}
+          enabled={integrations.adsense_enabled}
+        />
+        <ThemeProvider>
+          <ToastProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </ToastProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

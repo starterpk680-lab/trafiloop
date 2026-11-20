@@ -1,0 +1,55 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { setSessionUser, clearSessionUser } from '@/lib/session';
+
+export async function POST(req: NextRequest) {
+  try {
+    const { email, password } = await req.json();
+
+    if (!email || !password) {
+      return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const user = db.getProfileByEmail(cleanEmail);
+
+    if (!user) {
+      return NextResponse.json({ error: 'No account found with this email address' }, { status: 404 });
+    }
+
+    if (user.is_banned || user.is_suspended) {
+      return NextResponse.json(
+        {
+          error: user.is_banned
+            ? `This account has been permanently banned: ${user.ban_reason || 'Violation of exchange policies'}. You may submit an appeal to administration.`
+            : 'This account has been suspended due to trust score or terms violations.',
+          is_banned: user.is_banned,
+          ban_reason: user.ban_reason,
+          userId: user.id,
+        },
+        { status: 403 }
+      );
+    }
+
+    db.touchUserActive(user.id);
+
+    await setSessionUser(user.id);
+    const wallet = db.getWallet(user.id);
+    const socialAccounts = db.getSocialAccounts(user.id);
+
+    return NextResponse.json({
+      success: true,
+      user,
+      wallet,
+      socialAccounts,
+    });
+  } catch (err) {
+    console.error('Login error:', err);
+    return NextResponse.json({ error: 'Internal server error during login' }, { status: 500 });
+  }
+}
+
+export async function DELETE() {
+  await clearSessionUser();
+  return NextResponse.json({ success: true, message: 'Logged out successfully' });
+}

@@ -1,25 +1,40 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { getSessionUserId } from '@/lib/session';
 
-export async function POST(request: Request) {
+export async function POST(req: NextRequest) {
+  const userId = await getSessionUserId();
+  if (!userId) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   try {
-    const body = await request.json();
-    const { sessionId, nonce, viewerId, campaignId } = body;
+    const { sessionId, sessionNonce } = await req.json();
 
-    if (!sessionId || !nonce || !viewerId || !campaignId) {
-      return NextResponse.json(
-        { success: false, error: 'Missing completion parameters' },
-        { status: 400 }
-      );
+    if (!sessionId || !sessionNonce) {
+      return NextResponse.json({ error: 'Session ID and session nonce are required' }, { status: 400 });
     }
 
-    // In a full DB setup, this calls public.complete_exchange_session RPC
+    const result = db.completeExchangeSession(sessionId, userId, sessionNonce);
+
+    if (!result.success) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+
+    const updatedWallet = db.getWallet(userId);
+
     return NextResponse.json({
       success: true,
-      completedAt: new Date().toISOString(),
-      message: 'Exchange session verified and settled atomically',
+      payout: result.payout,
+      mode: result.mode,
+      wallet: updatedWallet,
+      message:
+        result.mode === 'credit_paid'
+          ? `Verified! +${result.payout} Credits deposited into your wallet.`
+          : '1:1 Reciprocal View verified! 1 delivery slot added to your pool.',
     });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Internal error';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+  } catch (err) {
+    console.error('Complete session error:', err);
+    return NextResponse.json({ error: 'Failed to complete session' }, { status: 500 });
   }
 }

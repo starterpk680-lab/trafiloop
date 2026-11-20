@@ -1,0 +1,177 @@
+import { db } from '../src/lib/db';
+import { isDisposableEmail } from '../src/lib/disposable-emails';
+
+async function runTests() {
+  console.log('====================================================');
+  console.log('TrafiLoop.org - Comprehensive Verification Test Suite');
+  console.log('====================================================\n');
+
+  let passed = 0;
+  let failed = 0;
+
+  function assert(condition: boolean, testName: string, extra?: string) {
+    if (condition) {
+      console.log(`[PASS] ${testName}`);
+      passed++;
+    } else {
+      console.error(`[FAIL] ${testName} ${extra ? '- ' + extra : ''}`);
+      failed++;
+    }
+  }
+
+  // TEST 1: Disposable Email Gate
+  console.log('--- 1. Testing Disposable Email Gate ---');
+  assert(isDisposableEmail('test@mailinator.com') === true, 'Mailinator blocked');
+  assert(isDisposableEmail('temp@10minutemail.com') === true, '10MinuteMail blocked');
+  assert(isDisposableEmail('burner@yopmail.com') === true, 'Yopmail blocked');
+  assert(isDisposableEmail('trash@sharklasers.com') === true, 'Sharklasers blocked');
+  assert(isDisposableEmail('creator@gmail.com') === false, 'Gmail allowed');
+  assert(isDisposableEmail('team@trafiloop.org') === false, 'Company domain allowed');
+
+  // TEST 2: Seed Campaigns & Primary Test Target (oklaablog.blogspot.com)
+  console.log('\n--- 2. Testing Seed Campaigns & oklaablog.blogspot.com ---');
+  const campaigns = db.getCampaigns();
+  const oklCredit = campaigns.find(
+    (c) => c.target_url === 'https://oklaablog.blogspot.com/' && c.mode === 'credit_paid'
+  );
+  const oklReciprocal = campaigns.find(
+    (c) => c.target_url === 'https://oklaablog.blogspot.com/' && c.mode === 'reciprocal_1to1'
+  );
+
+  assert(!!oklCredit, 'Credit-Paid campaign for oklaablog.blogspot.com exists in seed pool');
+  assert(oklCredit?.required_duration_sec === 30, 'oklaablog.blogspot.com mandatory dwell time is 30s');
+  assert(oklCredit?.cost_per_action === 15, 'oklaablog.blogspot.com payout is 15 credits');
+  assert(!!oklReciprocal, '1:1 Reciprocal campaign for oklaablog.blogspot.com exists in seed pool');
+
+  // TEST 3: User Creation & Atomic Welcome Bonus (100 Credits)
+  console.log('\n--- 3. Testing Atomic Welcome Bonus (100 Credits) ---');
+  const testUserId = 'test-user-' + Date.now();
+  const testProfile = {
+    id: testUserId,
+    username: 'test_creator_' + Math.floor(Math.random() * 1000),
+    display_name: 'Test Creator',
+    bio: 'Test Bio',
+    avatar_url: '',
+    email: `valid.${Date.now()}@gmail.com`,
+    email_verified: false,
+    referral_code: 'REF' + Math.floor(Math.random() * 10000),
+    referred_by: null,
+    welcome_bonus_claimed: false,
+    trust_score: 100,
+    streak_count: 0,
+    last_streak_at: null,
+    website_domain: 'suspicious-test.example.com',
+    website_url: 'https://suspicious-test.example.com',
+    website_verified: false,
+    is_suspended: false,
+    role: 'user' as const,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  db.createProfile(testProfile, 0);
+  const initialWallet = db.getWallet(testUserId);
+  assert(initialWallet?.coin_balance === 0, 'Initial unverified wallet coin balance is 0');
+
+  const verifyRes = db.verifyEmail(testUserId);
+  assert(verifyRes.success === true, 'Email verification succeeds');
+  assert(verifyRes.creditsAdded === 100, 'Atomic Welcome Bonus awards exactly 100 credits');
+
+  const fundedWallet = db.getWallet(testUserId);
+  assert(fundedWallet?.coin_balance === 100, 'Wallet reflects 100 coins after verification');
+
+  // TEST 4: Daily Login Streak Logic
+  console.log('\n--- 4. Testing Daily Login Streak ---');
+  const streakRes = db.claimDailyStreak(testUserId);
+  assert(streakRes.success === true, 'First daily streak claim succeeds');
+  assert(streakRes.streakDay === 1, 'Streak day set to 1');
+  assert(streakRes.reward === 10, 'Day 1 reward is +10 credits');
+
+  const doubleStreak = db.claimDailyStreak(testUserId);
+  assert(doubleStreak.success === false, 'Cannot claim streak twice in same 20h window');
+
+  // TEST 5: Exchange Session Dwell-Time & Anti-Farm Lock
+  console.log('\n--- 5. Testing Exchange Session & Anti-Farm Guards ---');
+  const sessionInit = db.startExchangeSession(testUserId, oklCredit!.id);
+  assert(sessionInit.success === true, 'Session successfully initialized');
+  assert(!!sessionInit.session?.session_nonce, 'Cryptographic session nonce generated');
+
+  // Heartbeat verification
+  const hb1 = db.heartbeatSession(sessionInit.session!.id, testUserId, 5);
+  assert(hb1.success === true, 'Heartbeat accepted');
+  assert(hb1.accumulatedSec === 5, 'Accumulated dwell seconds incremented to 5s');
+  assert(hb1.watchUnlocked === false, 'Watch remains locked before 30s dwell completed');
+
+  // Complete dwell with multiple heartbeats (respecting anti-spoofing cap of max 7s per heartbeat)
+  let hbLast;
+  for (let i = 0; i < 6; i++) {
+    hbLast = db.heartbeatSession(sessionInit.session!.id, testUserId, 5);
+  }
+  assert(hbLast?.accumulatedSec! >= 30, 'Accumulated dwell satisfies 30s threshold');
+  assert(hbLast?.watchUnlocked === true, 'Watch stage unlocked after dwell satisfied');
+
+  // Complete session payout
+  const compRes = db.completeExchangeSession(
+    sessionInit.session!.id,
+    testUserId,
+    sessionInit.session!.session_nonce
+  );
+  assert(compRes.success === true, 'Exchange completion verified');
+  assert(compRes.payout === 15, 'Payout of 15 credits verified');
+
+  const finalWallet = db.getWallet(testUserId);
+  assert(finalWallet?.coin_balance === 100 + 10 + 15, 'Wallet balance updated correctly to 125 coins');
+
+  // TEST 6: Fraud Reporting & Auto-Flag Circuit Breaker
+  console.log('\n--- 6. Testing Fraud Report & Auto-Flag Circuit Breaker ---');
+  // Create temporary test campaign to test circuit breaker
+  const campRes = db.createCampaign(
+    testUserId,
+    'website',
+    'credit_paid',
+    'view',
+    'Test Suspicious Site',
+    'https://suspicious-test.example.com',
+    30,
+    10,
+    10
+  );
+  assert(campRes.success === true, 'Test campaign created');
+  const campId = campRes.campaign!.id;
+
+  // Reporter 1
+  const rep1 = db.reportFraud('user-rep-1', campId, 'malicious_redirect', 'Redirects to malware');
+  assert(rep1.success === true, 'Report 1 recorded');
+  assert(rep1.autoFlagged === false, 'Not flagged after 1 report');
+
+  // Reporter 2
+  const rep2 = db.reportFraud('user-rep-2', campId, 'malicious_redirect', 'Popup phishing');
+  assert(rep2.autoFlagged === false, 'Not flagged after 2 reports');
+
+  // Reporter 3 -> triggers circuit breaker
+  const rep3 = db.reportFraud('user-rep-3', campId, 'frame_busting', 'Busts iframe and auto-closes');
+  assert(rep3.autoFlagged === true, 'Circuit breaker triggered after 3 distinct reports');
+
+  const flaggedCampaign = db.getCampaignById(campId);
+  assert(flaggedCampaign?.status === 'flagged_under_review', 'Campaign status flipped to flagged_under_review');
+
+  // TEST 7: Site Integrations (GSC & AdSense)
+  console.log('\n--- 7. Testing Site Integrations (GSC & AdSense) ---');
+  const integrations = db.getSiteIntegrations();
+  assert(!!integrations.google_site_verification_tag, 'Google Site Verification tag configured');
+  assert(integrations.adsense_enabled === true, 'AdSense enabled');
+  assert(!!integrations.google_adsense_publisher_id, 'AdSense Publisher ID configured');
+
+  console.log('\n====================================================');
+  console.log(`Test Results: ${passed} Passed, ${failed} Failed`);
+  console.log('====================================================');
+
+  if (failed > 0) {
+    process.exit(1);
+  }
+}
+
+runTests().catch((err) => {
+  console.error('Fatal error during test run:', err);
+  process.exit(1);
+});

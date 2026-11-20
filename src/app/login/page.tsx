@@ -1,242 +1,158 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { 
-  ShieldCheck, 
-  ArrowRight, 
-  AlertCircle, 
-  Sparkles, 
-  Mail, 
-  Lock, 
-  User, 
-  CheckCircle2 
-} from 'lucide-react';
-import { useApp } from '@/lib/store/app-context';
-import { isDisposableEmail } from '@/lib/security/disposable-domains';
+import { useAuth } from '@/lib/auth-context';
+import { useToast } from '@/lib/toast-context';
+import { InlineError } from '@/components/ui/InlineError';
+import { Mail, Lock, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
+import { AuthHeader } from '@/components/ui/AuthHeader';
 
-function LoginFormContent() {
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialMode = searchParams.get('mode') === 'signup' ? 'signup' : 'signin';
-  const refCodeParam = searchParams.get('ref') || '';
+  const { login } = useAuth();
+  const { success } = useToast();
 
-  const { registerUser, profiles, switchUser } = useApp();
-
-  const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
   const [email, setEmail] = useState('');
-  const [username, setUsername] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [referralCode, setReferralCode] = useState(refCodeParam);
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [existingUserDetected, setExistingUserDetected] = useState(false);
+
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (refCodeParam) {
-      setReferralCode(refCodeParam);
-      setMode('signup');
-    }
-  }, [refCodeParam]);
+    const urlEmail = searchParams.get('email');
+    const isExisting = searchParams.get('existing') === 'true';
 
-  const handleSubmit = (e: React.FormEvent) => {
+    if (urlEmail) {
+      setEmail(urlEmail);
+      if (isExisting) {
+        setExistingUserDetected(true);
+      }
+      // Auto-focus password input after pre-filling email
+      setTimeout(() => {
+        passwordInputRef.current?.focus();
+      }, 150);
+    }
+  }, [searchParams]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    const cleanEmail = email.trim().toLowerCase();
+    if (!email || !password) {
+      setErrorMsg('Please enter both your email address and password');
+      return;
+    }
 
-    if (mode === 'signup') {
-      if (isDisposableEmail(cleanEmail)) {
-        setErrorMsg('Registration with disposable or temporary email addresses is prohibited on TrafiLoop.org. Please use a legitimate email provider.');
-        return;
-      }
+    setLoading(true);
+    const res = await login(email, password);
+    setLoading(false);
 
-      const res = registerUser({
-        username: username.trim(),
-        displayName: displayName.trim() || username.trim(),
-        email: cleanEmail,
-        referralCode: referralCode.trim() || undefined,
-      });
-
-      if (res.success) {
-        router.push('/verify-email');
-      } else {
-        setErrorMsg(res.error || 'Failed to register account.');
-      }
+    if (res.success) {
+      success('Welcome Back!', 'Authentication verified. Redirecting to your workspace...');
+      const redirectTarget = searchParams.get('redirect') || '/app';
+      router.push(redirectTarget);
     } else {
-      // Sign in check
-      const user = profiles.find((p) => p.email.toLowerCase() === cleanEmail);
-      if (user) {
-        switchUser(user.id);
-        router.push('/app');
-      } else {
-        setErrorMsg('No user registered with this email address. Switch to "Create Account" below.');
-      }
+      setErrorMsg(res.error || 'Invalid email or password. Please try again.');
     }
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center space-y-2">
-        <Link href="/" className="inline-flex items-center gap-2 group mb-2">
-          <div className="w-10 h-10 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center font-bold text-lg text-neutral-900 dark:text-neutral-100 shadow-sm transition-transform group-hover:scale-105">
-            TL
-          </div>
-          <span className="font-extrabold text-2xl tracking-tight text-neutral-900 dark:text-neutral-100">
-            TrafiLoop<span className="text-neutral-400">.org</span>
-          </span>
-        </Link>
-        <h2 className="text-2xl font-black tracking-tight text-neutral-900 dark:text-neutral-100">
-          {mode === 'signup' ? 'Create Your Creator Account' : 'Welcome Back to Workspace'}
+    <div className="w-full max-w-md space-y-6">
+      {/* Title */}
+      <div className="text-center space-y-2">
+        <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+          Sign In to Your Account
         </h2>
-        <p className="text-xs text-neutral-500">
-          {mode === 'signup'
-            ? 'Sign up with a legitimate email to unlock 100 Free Starter Credits.'
-            : 'Access your active platform campaigns, queues, and earnings.'}
+        <p className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+          Access your isolated exchange channels, live campaigns &amp; coin wallet
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-neutral-100/60 dark:bg-neutral-900/60 py-8 px-6 sm:px-10 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-xl space-y-6">
-          {/* Mode Switcher Tabs */}
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('signin');
-                setErrorMsg(null);
-              }}
-              className={`py-2 rounded-lg transition-all ${
-                mode === 'signin'
-                  ? 'bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 shadow-xs'
-                  : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('signup');
-                setErrorMsg(null);
-              }}
-              className={`py-2 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                mode === 'signup'
-                  ? 'bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 shadow-xs'
-                  : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-neutral-500" />
-              <span>Create Account</span>
-            </button>
+      {/* Card */}
+      <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 shadow-xl space-y-6">
+        {/* Existing Account Detection Banner */}
+        {existingUserDetected && (
+          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3 text-xs text-amber-800 dark:text-amber-200 animate-fadeIn">
+            <CheckCircle2 className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-extrabold block">Account Already Registered</span>
+              <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5">
+                We found your existing account for <strong className="font-mono">{email}</strong>. Enter your password below to sign in.
+              </p>
+            </div>
           </div>
+        )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'signup' && (
-              <>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                    Display Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="e.g. Alex Vance"
-                    className="w-full px-3.5 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-1 focus:ring-neutral-400"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                    Unique Username
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="e.g. alex_vance"
-                    className="w-full px-3.5 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 text-xs font-mono focus:ring-1 focus:ring-neutral-400"
-                  />
-                  <p className="text-[10px] text-neutral-500">
-                    3-24 characters (letters, numbers, underscores).
-                  </p>
-                </div>
-              </>
-            )}
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Email Address
-              </label>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Email */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Email Address</label>
+            <div className="relative">
               <input
                 type="email"
-                required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@creativestudio.com"
-                className="w-full px-3.5 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 text-xs focus:ring-1 focus:ring-neutral-400"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (errorMsg) setErrorMsg(null);
+                }}
+                placeholder="name@example.com"
+                required
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-brand transition-colors"
               />
-              {mode === 'signup' && (
-                <p className="text-[10px] text-neutral-500 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-neutral-500" />
-                  <span>Real emails only. Disposable domains are blocked at the trigger layer.</span>
-                </p>
-              )}
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
+          </div>
 
-            {mode === 'signup' && (
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300 flex items-center justify-between">
-                  <span>Referral Code (Optional)</span>
-                  <span className="text-[10px] font-normal text-neutral-500">+50 Bonus Eligible</span>
-                </label>
-                <input
-                  type="text"
-                  value={referralCode}
-                  onChange={(e) => setReferralCode(e.target.value)}
-                  placeholder="e.g. ALEX2026"
-                  className="w-full px-3.5 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 text-xs font-mono uppercase focus:ring-1 focus:ring-neutral-400"
-                />
-              </div>
-            )}
-
-            {errorMsg && (
-              <div className="p-3 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-200/50 dark:bg-neutral-800/50 text-xs text-neutral-800 dark:text-neutral-200 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-neutral-600 dark:text-neutral-400 shrink-0 mt-0.5" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="w-full py-2.5 px-4 rounded-xl bg-neutral-900 dark:bg-neutral-100 text-neutral-100 dark:text-neutral-900 font-extrabold text-xs hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>{mode === 'signup' ? 'Complete Registration & Get 100 Credits' : 'Sign In to Workspace'}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-
-          {/* Quick Demo Accounts Switcher Pill */}
-          <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 text-center space-y-2">
-            <span className="text-[11px] text-neutral-500 font-mono">
-              Quick Test Demo Access:
-            </span>
-            <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
-              {profiles.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => {
-                    switchUser(p.id);
-                    router.push('/app');
-                  }}
-                  className="px-2.5 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-200/50 dark:bg-neutral-800/50 hover:bg-neutral-300 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-[11px] font-mono transition-colors"
-                >
-                  @{p.username} {p.role === 'admin' ? '(Admin)' : ''}
-                </button>
-              ))}
+          {/* Password */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Password</label>
+              <span className="text-[10px] text-slate-500 font-medium">Security Encrypted</span>
             </div>
+            <div className="relative">
+              <input
+                ref={passwordInputRef}
+                type="password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (errorMsg) setErrorMsg(null);
+                }}
+                placeholder="••••••••••••"
+                required
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-brand transition-colors"
+              />
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
+
+          <InlineError message={errorMsg} />
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-3 rounded-xl font-black text-xs bg-brand hover:bg-brand-hover text-white shadow-lg shadow-brand/20 transition-all flex items-center justify-center gap-2 hover:scale-[1.01]"
+          >
+            <span>{loading ? 'Authenticating...' : 'Sign In to Workspace'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </form>
+
+        <div className="pt-4 border-t border-slate-100 dark:border-white/5 text-center text-xs text-slate-600 dark:text-slate-400 space-y-2">
+          <div>
+            Don&apos;t have an account?{' '}
+            <Link href="/register" prefetch={true} className="text-brand hover:underline font-bold">
+              Create Account (+100 Free Credits)
+            </Link>
+          </div>
+          <div className="text-[11px] text-slate-500 flex items-center justify-center gap-1 font-medium">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Real-human verification gate active</span>
           </div>
         </div>
       </div>
@@ -246,8 +162,16 @@ function LoginFormContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-neutral-50 dark:bg-neutral-950" />}>
-      <LoginFormContent />
-    </Suspense>
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white transition-colors">
+      {/* Sticky Static Header with Logo & Smooth Animation */}
+      <AuthHeader mode="login" />
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col justify-center items-center px-4 py-10">
+        <Suspense fallback={<div className="text-xs text-slate-500 font-bold">Loading login...</div>}>
+          <LoginForm />
+        </Suspense>
+      </main>
+    </div>
   );
 }

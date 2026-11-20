@@ -1,45 +1,66 @@
 import { MetadataRoute } from 'next';
+import { APP_CONFIG } from '@/lib/constants';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://trafiloop.org';
-  const currentDate = new Date().toISOString();
+  const baseUrl = APP_CONFIG.domain;
+  const now = new Date();
 
-  return [
+  const routes = [
     {
       url: `${baseUrl}/`,
-      lastModified: currentDate,
-      changeFrequency: 'daily',
+      lastModified: now,
+      changeFrequency: 'daily' as const,
       priority: 1.0,
     },
     {
       url: `${baseUrl}/website-traffic-exchange`,
-      lastModified: currentDate,
-      changeFrequency: 'weekly',
+      lastModified: now,
+      changeFrequency: 'daily' as const,
       priority: 0.9,
     },
     {
-      url: `${baseUrl}/youtube-watch-exchange`,
-      lastModified: currentDate,
-      changeFrequency: 'weekly',
+      url: `${baseUrl}/how-it-works`,
+      lastModified: now,
+      changeFrequency: 'daily' as const,
       priority: 0.9,
     },
     {
-      url: `${baseUrl}/instagram-engagement`,
-      lastModified: currentDate,
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/tiktok-engagement`,
-      lastModified: currentDate,
-      changeFrequency: 'weekly',
+      url: `${baseUrl}/dwell-time-protection`,
+      lastModified: now,
+      changeFrequency: 'daily' as const,
       priority: 0.9,
     },
     {
       url: `${baseUrl}/free-credits`,
-      lastModified: currentDate,
-      changeFrequency: 'daily',
-      priority: 0.85,
+      lastModified: now,
+      changeFrequency: 'weekly' as const,
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/traffic-policy`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: 0.7,
+    },
+    {
+      url: `${baseUrl}/terms`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
+    },
+    {
+      url: `${baseUrl}/privacy`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
+    },
+    {
+      url: `${baseUrl}/dmca`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
     },
   ];
+
+  return routes;
 }

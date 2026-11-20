@@ -5,14 +5,34 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'api.dicebear.com',
+        protocol: "https",
+        hostname: "**",
       },
     ],
+  },
+  async redirects() {
+    return [
+      {
+        source: '/youtube-watch-exchange',
+        destination: '/website-traffic-exchange',
+        permanent: true,
+      },
+      {
+        source: '/instagram-engagement',
+        destination: '/website-traffic-exchange',
+        permanent: true,
+      },
+      {
+        source: '/tiktok-engagement',
+        destination: '/website-traffic-exchange',
+        permanent: true,
+      },
+      {
+        source: '/app/platforms',
+        destination: '/app',
+        permanent: false,
+      },
+    ];
   },
 };
 
