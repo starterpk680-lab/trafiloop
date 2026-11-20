@@ -143,6 +143,9 @@ export default function ViewsForViewsPage() {
           <CampaignCardSkeleton />
           <CampaignCardSkeleton />
           <CampaignCardSkeleton />
+          <CampaignCardSkeleton />
+          <CampaignCardSkeleton />
+          <CampaignCardSkeleton />
         </div>
       ) : filteredCampaigns.length === 0 ? (
         <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-12 text-center space-y-3 shadow-sm dark:shadow-none">

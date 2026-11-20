@@ -5,7 +5,8 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { Sidebar } from '@/components/dashboard/Sidebar';
 import { TopHUD } from '@/components/dashboard/TopHUD';
-import { RotateCw, Sparkles, UserPlus } from 'lucide-react';
+import { WorkspaceSkeleton } from '@/components/ui/ShimmerSkeleton';
+import { Sparkles, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
@@ -22,12 +23,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
   }, [user, loading, router, pathname]);
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-obsidian-canvas flex flex-col items-center justify-center gap-3 text-white">
-        <RotateCw className="w-8 h-8 text-brand animate-spin" />
-        <span className="text-xs font-semibold text-slate-400">Loading secure workspace...</span>
-      </div>
-    );
+    return <WorkspaceSkeleton />;
   }
 
   if (!user) {
