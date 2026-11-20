@@ -40,8 +40,51 @@ interface DBState {
   bannedIps?: string[];
 }
 
-const DATA_DIR = path.join(process.cwd(), '.trafiloop-data');
-const DB_FILE = path.join(DATA_DIR, 'store.json');
+export interface StoragePaths {
+  primaryDir: string;
+  primaryFile: string;
+  backupFile: string;
+  fallbackFile: string;
+}
+
+export function resolveStoragePaths(): StoragePaths {
+  const localFallbackDir = path.join(process.cwd(), '.trafiloop-data');
+  const localFallbackFile = path.join(localFallbackDir, 'store.json');
+
+  // 1. Explicit custom path via environment variable (e.g. Hostinger custom mount)
+  if (process.env.TRAFILOOP_DATA_DIR && process.env.TRAFILOOP_DATA_DIR.trim()) {
+    const dir = process.env.TRAFILOOP_DATA_DIR.trim();
+    return {
+      primaryDir: dir,
+      primaryFile: path.join(dir, 'store.json'),
+      backupFile: path.join(dir, 'store.backup.json'),
+      fallbackFile: localFallbackFile,
+    };
+  }
+
+  // 2. Hostinger / Linux production user persistent directory
+  // Hostinger Web App builds run in /home/u740757898/domains/trafiloop.org/hbuilds/source/
+  // The home directory (/home/u740757898) survives ALL git pushes, rebuilds, and commits!
+  const home = process.env.HOME || process.env.USERPROFILE || '';
+  if (process.platform === 'linux' && home && home !== '/' && fs.existsSync(home)) {
+    const persistentDir = path.join(home, 'trafiloop-persistent-data');
+    return {
+      primaryDir: persistentDir,
+      primaryFile: path.join(persistentDir, 'store.json'),
+      backupFile: path.join(persistentDir, 'store.backup.json'),
+      fallbackFile: localFallbackFile,
+    };
+  }
+
+  // 3. Default local development directory
+  return {
+    primaryDir: localFallbackDir,
+    primaryFile: localFallbackFile,
+    backupFile: path.join(localFallbackDir, 'store.backup.json'),
+    fallbackFile: localFallbackFile,
+  };
+}
+
 
 // Initial seed data
 const SEED_CREATOR_ID = '00000000-0000-0000-0000-000000000002';
@@ -286,51 +329,216 @@ class DatabaseManager {
     this.state = this.load();
   }
 
+  private sanitizeState(parsed: any): DBState {
+    if (!parsed || typeof parsed !== 'object') {
+      return JSON.parse(JSON.stringify(INITIAL_STATE));
+    }
+    if (!Array.isArray(parsed.profiles)) parsed.profiles = [];
+    if (!Array.isArray(parsed.wallets)) parsed.wallets = [];
+    if (!Array.isArray(parsed.ledger)) parsed.ledger = [];
+    if (!Array.isArray(parsed.campaigns)) parsed.campaigns = [];
+    if (!Array.isArray(parsed.sessions)) parsed.sessions = [];
+    if (!Array.isArray(parsed.socialAccounts)) parsed.socialAccounts = [];
+    if (!Array.isArray(parsed.referrals)) parsed.referrals = [];
+    if (!Array.isArray(parsed.fraudReports)) parsed.fraudReports = [];
+    if (!Array.isArray(parsed.notifications)) parsed.notifications = [];
+    if (!Array.isArray(parsed.auditLogs)) parsed.auditLogs = [];
+    if (!Array.isArray(parsed.bannedEmails)) parsed.bannedEmails = [];
+    if (!Array.isArray(parsed.bannedIps)) parsed.bannedIps = [];
+
+    // Ensure default system accounts exist in profiles without overwriting real registered users
+    const hasAdmin = parsed.profiles.some((p: Profile) => p.id === ADMIN_ID || p.username === 'sysadmin');
+    if (!hasAdmin) {
+      parsed.profiles.push(INITIAL_STATE.profiles[0]);
+    }
+    const hasSeedCreator = parsed.profiles.some((p: Profile) => p.id === SEED_CREATOR_ID || p.username === 'trafiloop_official');
+    if (!hasSeedCreator) {
+      parsed.profiles.push(INITIAL_STATE.profiles[1]);
+    }
+
+    // Ensure wallets for admin and seed creator
+    if (!parsed.wallets.some((w: Wallet) => w.user_id === ADMIN_ID)) {
+      parsed.wallets.push(INITIAL_STATE.wallets[0]);
+    }
+    if (!parsed.wallets.some((w: Wallet) => w.user_id === SEED_CREATOR_ID)) {
+      parsed.wallets.push(INITIAL_STATE.wallets[1]);
+    }
+
+    if (parsed.siteIntegrations && parsed.siteIntegrations.platform_liquidity_enabled === undefined) {
+      parsed.siteIntegrations.platform_liquidity_enabled = true;
+    } else if (!parsed.siteIntegrations) {
+      parsed.siteIntegrations = INITIAL_STATE.siteIntegrations;
+    }
+
+    if (Array.isArray(parsed.campaigns)) {
+      parsed.campaigns.forEach((c: Campaign) => {
+        if (c.creator_id === SEED_CREATOR_ID && c.is_platform_sponsored === undefined) {
+          c.is_platform_sponsored = true;
+          c.priority_score = 100;
+        }
+      });
+    }
+
+    return parsed as DBState;
+  }
+
   private load(): DBState {
+    const paths = resolveStoragePaths();
+
+    // 1. Ensure directory exists
     try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
-      }
-      if (fs.existsSync(DB_FILE)) {
-        const raw = fs.readFileSync(DB_FILE, 'utf-8');
-        const parsed: DBState = JSON.parse(raw);
-        if (parsed.siteIntegrations && parsed.siteIntegrations.platform_liquidity_enabled === undefined) {
-          parsed.siteIntegrations.platform_liquidity_enabled = true;
-        }
-        if (Array.isArray(parsed.campaigns)) {
-          parsed.campaigns.forEach((c: Campaign) => {
-            if (c.creator_id === SEED_CREATOR_ID && c.is_platform_sponsored === undefined) {
-              c.is_platform_sponsored = true;
-              c.priority_score = 100;
-            }
-          });
-        }
-        if (!Array.isArray(parsed.notifications)) {
-          parsed.notifications = [];
-        }
-        if (!Array.isArray(parsed.bannedEmails)) {
-          parsed.bannedEmails = [];
-        }
-        if (!Array.isArray(parsed.bannedIps)) {
-          parsed.bannedIps = [];
-        }
-        return parsed;
+      if (!fs.existsSync(paths.primaryDir)) {
+        fs.mkdirSync(paths.primaryDir, { recursive: true });
       }
     } catch (err) {
-      console.warn('Error reading local DB file, reverting to INITIAL_STATE:', err);
+      console.warn('[DB] Could not create primary storage dir:', paths.primaryDir, err);
     }
-    return JSON.parse(JSON.stringify(INITIAL_STATE));
+
+    // 2. Migration Check: If primary store doesn't exist, but fallback store exists, migrate it
+    if (!fs.existsSync(paths.primaryFile) && paths.primaryFile !== paths.fallbackFile && fs.existsSync(paths.fallbackFile)) {
+      try {
+        console.log(`[DB Migration] Migrating existing database from ${paths.fallbackFile} to persistent ${paths.primaryFile}`);
+        const existingData = fs.readFileSync(paths.fallbackFile, 'utf-8');
+        fs.writeFileSync(paths.primaryFile, existingData, 'utf-8');
+      } catch (err) {
+        console.warn('[DB Migration] Could not copy existing local data to persistent location:', err);
+      }
+    }
+
+    // 3. Read primary file
+    if (fs.existsSync(paths.primaryFile)) {
+      try {
+        const raw = fs.readFileSync(paths.primaryFile, 'utf-8');
+        const parsed = JSON.parse(raw);
+        console.log(`[DB] Successfully loaded database from persistent storage: ${paths.primaryFile} (${parsed.profiles?.length || 0} users)`);
+        return this.sanitizeState(parsed);
+      } catch (err) {
+        console.error(`[DB Error] Failed to parse primary DB file ${paths.primaryFile}:`, err);
+      }
+    }
+
+    // 4. Try backup file
+    if (fs.existsSync(paths.backupFile)) {
+      try {
+        console.log(`[DB Recovery] Restoring from backup file: ${paths.backupFile}`);
+        const raw = fs.readFileSync(paths.backupFile, 'utf-8');
+        const parsed = JSON.parse(raw);
+        return this.sanitizeState(parsed);
+      } catch (err) {
+        console.error('[DB Error] Failed to parse backup DB file:', err);
+      }
+    }
+
+    // 5. Try local fallback file
+    if (fs.existsSync(paths.fallbackFile)) {
+      try {
+        const raw = fs.readFileSync(paths.fallbackFile, 'utf-8');
+        const parsed = JSON.parse(raw);
+        return this.sanitizeState(parsed);
+      } catch (err) {
+        console.error('[DB Error] Failed to parse fallback DB file:', err);
+      }
+    }
+
+    // 6. Fresh initialization
+    console.log('[DB] No database found anywhere. Initializing fresh persistent database at:', paths.primaryFile);
+    const fresh = JSON.parse(JSON.stringify(INITIAL_STATE));
+    try {
+      fs.writeFileSync(paths.primaryFile, JSON.stringify(fresh, null, 2), 'utf-8');
+    } catch (err) {
+      console.warn('[DB] Could not write initial state to primaryFile:', err);
+    }
+    return fresh;
   }
 
   private persist() {
+    const paths = resolveStoragePaths();
+    const jsonStr = JSON.stringify(this.state, null, 2);
+
     try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
+      if (!fs.existsSync(paths.primaryDir)) {
+        fs.mkdirSync(paths.primaryDir, { recursive: true });
       }
-      fs.writeFileSync(DB_FILE, JSON.stringify(this.state, null, 2), 'utf-8');
+      fs.writeFileSync(paths.primaryFile, jsonStr, 'utf-8');
+
+      // Rolling backup
+      try {
+        fs.writeFileSync(paths.backupFile, jsonStr, 'utf-8');
+      } catch {
+        // Non-fatal
+      }
+
+      // Sync to fallback location if separate
+      if (paths.fallbackFile !== paths.primaryFile) {
+        try {
+          const fallbackDir = path.dirname(paths.fallbackFile);
+          if (!fs.existsSync(fallbackDir)) {
+            fs.mkdirSync(fallbackDir, { recursive: true });
+          }
+          fs.writeFileSync(paths.fallbackFile, jsonStr, 'utf-8');
+        } catch {
+          // Non-fatal
+        }
+      }
     } catch (err) {
-      console.error('Failed to persist DB state:', err);
+      console.error('[DB Persist Error] Failed to write to primary path:', paths.primaryFile, err);
+      try {
+        const fallbackDir = path.dirname(paths.fallbackFile);
+        if (!fs.existsSync(fallbackDir)) {
+          fs.mkdirSync(fallbackDir, { recursive: true });
+        }
+        fs.writeFileSync(paths.fallbackFile, jsonStr, 'utf-8');
+      } catch (err2) {
+        console.error('[DB Persist Fatal] Could not write to fallback path either:', err2);
+      }
     }
+  }
+
+  getDatabaseStorageInfo() {
+    const paths = resolveStoragePaths();
+    const exists = fs.existsSync(paths.primaryFile);
+    return {
+      storagePath: paths.primaryFile,
+      backupPath: paths.backupFile,
+      isPersistent: paths.primaryFile.includes('trafiloop-persistent-data') || Boolean(process.env.TRAFILOOP_DATA_DIR),
+      userCount: this.state.profiles.length,
+      walletCount: this.state.wallets.length,
+      campaignCount: this.state.campaigns.length,
+      sessionCount: this.state.sessions.length,
+      ledgerCount: this.state.ledger.length,
+      fileSizeBytes: exists ? fs.statSync(paths.primaryFile).size : 0,
+      lastModified: exists ? fs.statSync(paths.primaryFile).mtime.toISOString() : null,
+    };
+  }
+
+  exportDatabaseBackup(): DBState {
+    return JSON.parse(JSON.stringify(this.state));
+  }
+
+  importDatabaseBackup(adminId: string, backupData: Partial<DBState>): { success: boolean; error?: string; restoredUsers?: number } {
+    const admin = this.getProfileById(adminId);
+    if (!admin || admin.role !== 'admin') {
+      return { success: false, error: 'Unauthorized: Admin privileges required.' };
+    }
+
+    if (!backupData || typeof backupData !== 'object') {
+      return { success: false, error: 'Invalid backup data format.' };
+    }
+
+    const sanitized = this.sanitizeState(backupData);
+    this.state = sanitized;
+    this.persist();
+
+    this.logAdminAction(adminId, 'DATABASE_RESTORE', 'trafiloop.org', {
+      userCount: sanitized.profiles.length,
+      campaignCount: sanitized.campaigns.length,
+      timestamp: new Date().toISOString(),
+    });
+
+    return {
+      success: true,
+      restoredUsers: sanitized.profiles.length,
+    };
   }
 
   // --- Profiles ---

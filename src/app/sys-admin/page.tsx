@@ -39,6 +39,9 @@ import {
   X,
   MessageSquare,
   AlertCircle,
+  Database,
+  Download,
+  HardDrive,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
@@ -57,7 +60,9 @@ export default function HiddenAdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const { success, error: toastError } = useToast();
 
-  const [activeTab, setActiveTab] = useState<'integrations' | 'liquidity' | 'fraud' | 'users' | 'audit'>('integrations');
+  const [activeTab, setActiveTab] = useState<'integrations' | 'liquidity' | 'fraud' | 'users' | 'audit' | 'database'>('integrations');
+  const [dbInfo, setDbInfo] = useState<any>(null);
+  const [loadingDb, setLoadingDb] = useState(false);
 
   // Integrations state
   const [integrations, setIntegrations] = useState<SiteIntegrations | null>(null);
@@ -221,6 +226,21 @@ export default function HiddenAdminDashboard() {
       }
     } catch {
       // silent
+    }
+  };
+
+  const fetchDbInfo = async () => {
+    try {
+      setLoadingDb(true);
+      const res = await fetch('/api/admin/database');
+      if (res.ok) {
+        const data = await res.json();
+        setDbInfo(data.info);
+      }
+    } catch {
+      // silent
+    } finally {
+      setLoadingDb(false);
     }
   };
 
@@ -608,6 +628,20 @@ export default function HiddenAdminDashboard() {
             >
               <FileText className="w-3.5 h-3.5" />
               <span>Audit Logs</span>
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('database');
+                fetchDbInfo();
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'database'
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Database className="w-3.5 h-3.5" />
+              <span>Database & Persistence</span>
             </button>
           </div>
 
@@ -1745,6 +1779,130 @@ export default function HiddenAdminDashboard() {
                     </span>
                   </div>
                 ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB 6: DATABASE PERSISTENCE & BACKUP */}
+      {/* ==================================================================== */}
+      {activeTab === 'database' && (
+        <div className="space-y-6">
+          {/* Header Card */}
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 space-y-3 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                  <Database className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="font-black text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                    Database Storage & Persistence Engine
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      Persistent Across Builds
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 font-medium mt-0.5">
+                    User registrations, campaigns, coin wallets, and transactions survive every GitHub push and deployment automatically.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={fetchDbInfo}
+                  disabled={loadingDb}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 flex items-center gap-2 transition-all"
+                >
+                  <RotateCw className={`w-3.5 h-3.5 ${loadingDb ? 'animate-spin' : ''}`} />
+                  <span>Refresh Status</span>
+                </button>
+                <a
+                  href="/api/admin/database?action=download"
+                  download
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 flex items-center gap-2 transition-all hover:scale-[1.02]"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Backup (.json)</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Storage Details & Git Protection Status */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Storage Path Card */}
+            <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase text-slate-500 flex items-center gap-1.5">
+                  <HardDrive className="w-4 h-4 text-brand" />
+                  Primary Storage Location
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand/10 text-brand border border-brand/20">
+                  Linux Permanent Mount
+                </span>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 font-mono text-xs break-all text-slate-800 dark:text-slate-300">
+                {dbInfo?.storagePath || 'Resolving persistent storage path...'}
+              </div>
+
+              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>Lives outside the ephemeral git build folder (<code className="text-[11px] bg-slate-100 dark:bg-white/5 px-1 py-0.5 rounded">hbuilds/source/</code>).</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>Automatic rolling backup active at <code className="text-[11px] bg-slate-100 dark:bg-white/5 px-1 py-0.5 rounded">store.backup.json</code>.</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>Can be custom mounted with environment variable <code className="text-[11px] bg-slate-100 dark:bg-white/5 px-1 py-0.5 rounded">TRAFILOOP_DATA_DIR</code>.</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Database Metrics Card */}
+            <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 space-y-4 shadow-sm">
+              <span className="text-xs font-black uppercase text-slate-500 flex items-center gap-1.5">
+                <TrendingUp className="w-4 h-4 text-emerald-500" />
+                Live Database Entities
+              </span>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-1">
+                  <span className="text-[10px] font-bold text-slate-500">Registered Profiles</span>
+                  <div className="text-xl font-black text-slate-900 dark:text-white tabular-nums">
+                    {dbInfo?.userCount ?? '—'}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-1">
+                  <span className="text-[10px] font-bold text-slate-500">Active Wallets</span>
+                  <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    {dbInfo?.walletCount ?? '—'}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-1">
+                  <span className="text-[10px] font-bold text-slate-500">Total Campaigns</span>
+                  <div className="text-xl font-black text-brand tabular-nums">
+                    {dbInfo?.campaignCount ?? '—'}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-1">
+                  <span className="text-[10px] font-bold text-slate-500">Credit Ledger Items</span>
+                  <div className="text-xl font-black text-indigo-500 tabular-nums">
+                    {dbInfo?.ledgerCount ?? '—'}
+                  </div>
+                </div>
+              </div>
+
+              {dbInfo?.lastModified && (
+                <div className="text-[11px] text-slate-500 font-medium">
+                  Last state commit: <span className="font-mono text-slate-700 dark:text-slate-300">{new Date(dbInfo.lastModified).toLocaleString()}</span>
+                </div>
               )}
             </div>
           </div>
