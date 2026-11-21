@@ -204,6 +204,22 @@ async function runTests() {
   assert(!APP_CONFIG.description.includes('boost organic search metrics'), 'Meta description purges search metrics boost wording');
   assert(APP_CONFIG.title?.includes('Discovery Platform') || APP_CONFIG.tagline.includes('Discovery Platform'), 'Title/Tagline uses clean Discovery Platform framing');
 
+  console.log('\n--- 9. Testing Single Administrator Exclusivity & Credentials ---');
+  const allProfiles = db.getAllProfiles();
+  const admins = allProfiles.filter((p) => p.role === 'admin');
+  assert(admins.length === 1, `Exactly one administrator exists on the platform (found: ${admins.length})`);
+  assert(admins[0].email.toLowerCase() === 'admin@trafiloop.org', 'Sole administrator email is admin@trafiloop.org');
+  assert(admins[0].id === '00000000-0000-0000-0000-000000000001', 'Sole administrator has canonical ID');
+
+  const adminByEmail = db.getProfileByEmail('admin@trafiloop.org');
+  assert(adminByEmail?.role === 'admin', 'getProfileByEmail finds admin@trafiloop.org');
+
+  const adminByUsername = db.getProfileByUsername('admin');
+  assert(adminByUsername?.role === 'admin', 'getProfileByUsername(admin) resolves to sole administrator');
+
+  const adminBySysadmin = db.getProfileByUsername('sysadmin');
+  assert(adminBySysadmin?.role === 'admin', 'getProfileByUsername(sysadmin) resolves to sole administrator');
+
   console.log('\n====================================================');
   console.log(`Test Results: ${passed} Passed, ${failed} Failed`);
   console.log('====================================================');

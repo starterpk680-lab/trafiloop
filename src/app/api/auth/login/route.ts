@@ -20,6 +20,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No account found with this email or username' }, { status: 404 });
     }
 
+    // Strict Sole Administrator Password Enforcement
+    const isAdminAccount = user.role === 'admin' || user.email.toLowerCase() === 'admin@trafiloop.org';
+    if (isAdminAccount) {
+      if (password !== 'Pak987987') {
+        return NextResponse.json(
+          { error: 'Invalid password for administrator' },
+          { status: 401 }
+        );
+      }
+    }
+
     if (user.is_banned || user.is_suspended) {
       return NextResponse.json(
         {

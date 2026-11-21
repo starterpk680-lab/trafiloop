@@ -118,6 +118,7 @@ const INITIAL_STATE: DBState = {
       bio: 'TrafiLoop Chief Security & Operations Overseer.',
       avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&q=80',
       email: 'admin@trafiloop.org',
+      canonical_email: 'admin@trafiloop.org',
       email_verified: true,
       referral_code: 'SYSADMIN',
       referred_by: null,
@@ -368,6 +369,7 @@ class DatabaseManager {
 
   constructor() {
     this.state = this.load();
+    this.persist();
   }
 
   private sanitizeState(parsed: any): DBState {
@@ -387,10 +389,28 @@ class DatabaseManager {
     if (!Array.isArray(parsed.bannedEmails)) parsed.bannedEmails = [];
     if (!Array.isArray(parsed.bannedIps)) parsed.bannedIps = [];
 
-    // Ensure default system accounts exist in profiles without overwriting real registered users
-    const hasAdmin = parsed.profiles.some((p: Profile) => p.id === ADMIN_ID || p.username === 'sysadmin');
-    if (!hasAdmin) {
-      parsed.profiles.push(INITIAL_STATE.profiles[0]);
+    // Enforce Single Sole Administrator Policy:
+    // Only admin@trafiloop.org holds role === 'admin'. Demote all others to role === 'user'.
+    let adminFound = false;
+    parsed.profiles.forEach((p: Profile) => {
+      const isSoleAdmin = (p.email && p.email.toLowerCase() === 'admin@trafiloop.org') || p.id === ADMIN_ID;
+      if (isSoleAdmin) {
+        adminFound = true;
+        p.id = ADMIN_ID;
+        p.email = 'admin@trafiloop.org';
+        p.canonical_email = 'admin@trafiloop.org';
+        p.role = 'admin';
+        p.email_verified = true;
+        p.is_suspended = false;
+        p.is_banned = false;
+      } else if (p.role === 'admin') {
+        // Demote ANY other admin back to normal user
+        p.role = 'user';
+      }
+    });
+
+    if (!adminFound) {
+      parsed.profiles.unshift(INITIAL_STATE.profiles[0]);
     }
     const hasSeedCreator = parsed.profiles.some((p: Profile) => p.id === SEED_CREATOR_ID || p.username === 'trafiloop_official');
     if (!hasSeedCreator) {
@@ -520,7 +540,17 @@ class DatabaseManager {
       if (!fs.existsSync(paths.primaryDir)) {
         fs.mkdirSync(paths.primaryDir, { recursive: true });
       }
-      fs.writeFileSync(paths.primaryFile, jsonStr, 'utf-8');
+      
+      // Atomic write using unique temporary file to eliminate concurrent read collisions
+      const tmpFile = `${paths.primaryFile}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(tmpFile, jsonStr, 'utf-8');
+      try {
+        fs.renameSync(tmpFile, paths.primaryFile);
+      } catch {
+        // Fallback for Windows in-use file lock
+        fs.copyFileSync(tmpFile, paths.primaryFile);
+        try { fs.unlinkSync(tmpFile); } catch {}
+      }
 
       // Rolling backup
       try {
@@ -620,11 +650,20 @@ class DatabaseManager {
   }
 
   getProfileByEmail(email: string): Profile | undefined {
-    return this.state.profiles.find((p) => p.email.toLowerCase() === email.toLowerCase());
+    const clean = email.toLowerCase().trim();
+    if (clean === 'admin@trafiloop.org') {
+      const admin = this.state.profiles.find((p) => p.email.toLowerCase() === 'admin@trafiloop.org' || p.id === ADMIN_ID);
+      if (admin) return admin;
+    }
+    return this.state.profiles.find((p) => p.email.toLowerCase() === clean);
   }
 
   getProfileByCanonicalEmail(canonicalEmail: string): Profile | undefined {
     const target = canonicalEmail.toLowerCase().trim();
+    if (target === 'admin@trafiloop.org') {
+      const admin = this.state.profiles.find((p) => p.email.toLowerCase() === 'admin@trafiloop.org' || p.id === ADMIN_ID);
+      if (admin) return admin;
+    }
     return this.state.profiles.find((p) => {
       if (p.canonical_email && p.canonical_email.toLowerCase() === target) {
         return true;
@@ -634,7 +673,12 @@ class DatabaseManager {
   }
 
   getProfileByUsername(username: string): Profile | undefined {
-    return this.state.profiles.find((p) => p.username.toLowerCase() === username.toLowerCase());
+    const clean = username.toLowerCase().trim();
+    if (clean === 'admin' || clean === 'sysadmin') {
+      const admin = this.state.profiles.find((p) => p.email.toLowerCase() === 'admin@trafiloop.org' || p.id === ADMIN_ID);
+      if (admin) return admin;
+    }
+    return this.state.profiles.find((p) => p.username.toLowerCase() === clean);
   }
 
   createProfile(profile: Profile, initialCoins = 0): Profile {
