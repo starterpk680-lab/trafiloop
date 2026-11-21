@@ -17,8 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(APP_CONFIG.domain),
     title: {
-      default: 'TrafiLoop.org — Peer-to-Peer Website & Creator Discovery Platform',
-      template: '%s | TrafiLoop.org',
+      default: 'TrafiLoop — Peer-to-Peer Website & Creator Discovery Platform',
+      template: '%s | TrafiLoop',
     },
     description: APP_CONFIG.description,
     keywords: [
@@ -32,8 +32,11 @@ export async function generateMetadata(): Promise<Metadata> {
       'trafiloop',
     ],
     authors: [{ name: 'TrafiLoop Engineering Team' }],
-    creator: 'TrafiLoop.org',
-    publisher: 'TrafiLoop.org',
+    creator: 'TrafiLoop',
+    publisher: 'TrafiLoop',
+    alternates: {
+      canonical: 'https://trafiloop.org/',
+    },
     robots: {
       index: true,
       follow: true,
@@ -49,8 +52,8 @@ export async function generateMetadata(): Promise<Metadata> {
       type: 'website',
       locale: 'en_US',
       url: APP_CONFIG.domain,
-      siteName: 'TrafiLoop.org',
-      title: 'TrafiLoop.org — Peer-to-Peer Website & Creator Discovery Platform',
+      siteName: 'TrafiLoop',
+      title: 'TrafiLoop — Peer-to-Peer Website & Creator Discovery Platform',
       description: APP_CONFIG.description,
       images: [
         {
@@ -63,7 +66,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     twitter: {
       card: 'summary_large_image',
-      title: 'TrafiLoop.org — Peer-to-Peer Website & Creator Discovery Platform',
+      title: 'TrafiLoop — Peer-to-Peer Website & Creator Discovery Platform',
       description: APP_CONFIG.description,
       creator: '@trafiloop',
       images: [`${APP_CONFIG.domain}/og-preview.png`],
@@ -100,6 +103,12 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Canonical Root URL for Google Site Names & Deduplication */}
+        <link rel="canonical" href="https://trafiloop.org/" />
+
+        {/* Explicit Open Graph & Google Site Name Signals */}
+        <meta property="og:site_name" content="TrafiLoop" />
+
         {/* Dynamic Google Search Console HTML Meta Tag Injection */}
         {gscToken && (
           <meta

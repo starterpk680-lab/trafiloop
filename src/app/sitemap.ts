@@ -19,6 +19,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
+      url: `${baseUrl}/youtube-watch-exchange`,
+      lastModified: now,
+      changeFrequency: 'daily' as const,
+      priority: 0.9,
+    },
+    {
       url: `${baseUrl}/how-it-works`,
       lastModified: now,
       changeFrequency: 'daily' as const,
@@ -28,13 +34,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${baseUrl}/dwell-time-protection`,
       lastModified: now,
       changeFrequency: 'daily' as const,
-      priority: 0.9,
+      priority: 0.8,
     },
     {
       url: `${baseUrl}/free-credits`,
       lastModified: now,
       changeFrequency: 'weekly' as const,
       priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/block-domain`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: 0.7,
     },
     {
       url: `${baseUrl}/traffic-policy`,

@@ -6,13 +6,18 @@ export function JsonLd() {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     '@id': 'https://trafiloop.org/#organization',
-    name: 'TrafiLoop.org',
+    name: 'TrafiLoop',
     legalName: 'TrafiLoop.org',
     url: 'https://trafiloop.org/',
-    logo: 'https://trafiloop.org/icons/logo.png',
-    image: 'https://trafiloop.org/icons/logo.png',
+    logo: {
+      '@type': 'ImageObject',
+      url: 'https://trafiloop.org/icon-512.png',
+      width: 512,
+      height: 512,
+    },
+    image: 'https://trafiloop.org/icon-512.png',
     description: APP_CONFIG.description,
-    disambiguatingDescription: 'TrafiLoop.org is an authentic peer-to-peer website, YouTube, and creator discovery platform. It is an independent web application and is not affiliated with vehicular fleet or logistics companies.',
+    disambiguatingDescription: 'TrafiLoop.org is an authentic peer-to-peer website, YouTube, and creator discovery platform. It is an independent web application for creators.',
     foundingDate: '2026',
     knowsAbout: [
       'Website Discovery',
@@ -31,8 +36,8 @@ export function JsonLd() {
     '@type': 'WebSite',
     '@id': 'https://trafiloop.org/#website',
     url: 'https://trafiloop.org/',
-    name: 'TrafiLoop.org',
-    alternateName: 'TrafiLoop',
+    name: 'TrafiLoop',
+    alternateName: ['TrafiLoop.org', 'trafiloop', 'Trafiloop'],
     description: APP_CONFIG.description,
     publisher: {
       '@id': 'https://trafiloop.org/#organization',
@@ -50,7 +55,7 @@ export function JsonLd() {
   const softwareApplicationSchema = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'TrafiLoop Website Traffic Exchange',
+    name: 'TrafiLoop Creator Discovery Platform',
     operatingSystem: 'All Modern Web Browsers',
     applicationCategory: 'BusinessApplication',
     offers: {
@@ -65,38 +70,51 @@ export function JsonLd() {
     },
   };
 
-  const siteNavigationSchema = {
+  const sitelinksSchema = {
     '@context': 'https://schema.org',
-    '@type': 'SiteNavigationElement',
-    name: [
-      'Website Traffic Exchange',
-      'How It Works',
-      'Anti-Bounce Dwell Protection',
-      'Free Credits & Rewards',
-      '1:1 Reciprocal Loop',
-      'Visit to Earn Queue',
-      'My Website Campaigns',
-    ],
-    url: [
-      `${APP_CONFIG.domain}/website-traffic-exchange`,
-      `${APP_CONFIG.domain}/how-it-works`,
-      `${APP_CONFIG.domain}/dwell-time-protection`,
-      `${APP_CONFIG.domain}/free-credits`,
-      `${APP_CONFIG.domain}/app/views-for-views`,
-      `${APP_CONFIG.domain}/app/watch`,
-      `${APP_CONFIG.domain}/app/campaigns`,
-    ],
-  };
-
-  const breadcrumbSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
+    '@type': 'ItemList',
     itemListElement: [
       {
-        '@type': 'ListItem',
+        '@type': 'SiteNavigationElement',
         position: 1,
-        name: 'Home',
-        item: APP_CONFIG.domain,
+        name: 'Website Traffic Exchange',
+        description: 'Peer-to-peer web discovery and reciprocal visit loop with active dwell time.',
+        url: 'https://trafiloop.org/website-traffic-exchange',
+      },
+      {
+        '@type': 'SiteNavigationElement',
+        position: 2,
+        name: 'YouTube Watch Exchange',
+        description: 'Discover verified YouTube video creators with active-tab viewing verification.',
+        url: 'https://trafiloop.org/youtube-watch-exchange',
+      },
+      {
+        '@type': 'SiteNavigationElement',
+        position: 3,
+        name: 'How It Works',
+        description: 'Learn how credits, dwell-time verification, and discovery campaigns work.',
+        url: 'https://trafiloop.org/how-it-works',
+      },
+      {
+        '@type': 'SiteNavigationElement',
+        position: 4,
+        name: 'Free Credits & Rewards',
+        description: 'Claim your 100 welcome bonus credits and daily login streak rewards.',
+        url: 'https://trafiloop.org/free-credits',
+      },
+      {
+        '@type': 'SiteNavigationElement',
+        position: 5,
+        name: 'Dwell-Time Protection',
+        description: 'Active-tab visibility monitoring ensuring authentic visitor attention.',
+        url: 'https://trafiloop.org/dwell-time-protection',
+      },
+      {
+        '@type': 'SiteNavigationElement',
+        position: 6,
+        name: 'Traffic & Compliance Policy',
+        description: 'Strict guidelines protecting publisher safety and prohibiting invalid traffic.',
+        url: 'https://trafiloop.org/traffic-policy',
       },
     ],
   };
@@ -107,18 +125,18 @@ export function JsonLd() {
     mainEntity: [
       {
         '@type': 'Question',
-        name: 'Is TrafiLoop website traffic exchange safe for Google AdSense?',
+        name: 'What is TrafiLoop.org?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Yes. Traditional traffic exchanges frame websites inside restrictive iframes where Google AdSense intentionally disables ads or flags suspicious framing. TrafiLoop includes a dedicated top-level companion window mode where your site renders normally in the active browser with full JavaScript execution, viewability metrics, and valid ad impressions.',
+          text: 'TrafiLoop.org is an authentic peer-to-peer website, YouTube, and creator discovery platform. Creators discover each other\'s content, earn credits through verified dwell-time engagement, and launch discovery campaigns.',
         },
       },
       {
         '@type': 'Question',
-        name: 'How does anti-bounce dwell time help my search engine rankings?',
+        name: 'How does dwell-time verification work?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Search engines like Google track Average Session Duration and Bounce Rate through Chrome browser telemetry and Google Analytics. When visitors immediately leave a site within 1 to 2 seconds, Google detects poor content quality. TrafiLoop enforces 15s to 180s of active focus, signaling high visitor engagement to search algorithms.',
+          text: 'TrafiLoop requires viewers to actively stay on content for a set duration (15s to 180s). The platform uses the HTML5 Page Visibility API and server heartbeats to ensure engagement is genuine and focused.',
         },
       },
       {
@@ -126,31 +144,23 @@ export function JsonLd() {
         name: 'What is the difference between 1:1 Reciprocal and Credit-Paid campaigns?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'In 1:1 Reciprocal mode (Views-for-Views), every website you view earns you a direct return visit from another webmaster at zero coin cost. In Credit-Paid mode, you spend earned credits (from viewing sites or referrals) to receive immediate on-demand visitors without waiting for a direct 1:1 match.',
+          text: 'In 1:1 Reciprocal mode, viewing a creator\'s website earns an automatic return visit from another creator at zero coin cost. In Credit-Paid mode, you spend earned credits to receive on-demand discovery visits.',
         },
       },
       {
         '@type': 'Question',
-        name: 'Can I promote Blogger, WordPress, and custom domain sites?',
+        name: 'What types of content can be shared on TrafiLoop?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Yes! TrafiLoop seamlessly supports Blogspot/Blogger publications, custom WordPress installations, Shopify stores, Substack publications, Webflow pages, and custom domain portfolio sites.',
+          text: 'TrafiLoop supports verified websites, blogs (including Blogger and WordPress), custom domains, YouTube channels, and social media creator profiles that comply with platform safety policies.',
         },
       },
       {
         '@type': 'Question',
-        name: 'How does active-tab focus monitoring prevent cheating?',
+        name: 'How do I earn free credits on TrafiLoop?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'The TrafiLoop viewer binds directly to the HTML5 Page Visibility API and browser window focus events. If a user switches to another tab, minimizes the window, or leaves, the countdown pauses instantly. Credits are only released when the full duration is verified by server-side heartbeats.',
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'How do I get free starter credits to test TrafiLoop?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Every newly registered user with a verified email automatically receives 100 Free Starter Credits instantly added to their balance. You can also claim daily login streak rewards and earn 50 bonus credits per referred creator.',
+          text: 'Newly registered users with verified emails receive 100 Free Starter Credits. You can also earn credits by discovering content, claiming daily login streaks, or inviting fellow creators.',
         },
       },
     ],
@@ -172,11 +182,7 @@ export function JsonLd() {
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(siteNavigationSchema) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(sitelinksSchema) }}
       />
       <script
         type="application/ld+json"
