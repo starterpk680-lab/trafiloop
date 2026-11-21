@@ -17,11 +17,13 @@ import {
   Pause,
   ExternalLink,
   ShieldCheck,
+  RotateCw,
 } from 'lucide-react';
 
 interface CampaignCardProps {
   campaign: Campaign;
   isOwner?: boolean;
+  isStarting?: boolean;
   onToggleStatus?: (campaignId: string) => void;
   onReportClick?: (campaign: Campaign) => void;
   onStartSession?: (campaign: Campaign) => void;
@@ -30,6 +32,7 @@ interface CampaignCardProps {
 export function CampaignCard({
   campaign,
   isOwner = false,
+  isStarting = false,
   onToggleStatus,
   onReportClick,
   onStartSession,
@@ -228,14 +231,26 @@ export function CampaignCard({
         ) : (
           <button
             onClick={() => {
-              if (onStartSession) {
+              if (onStartSession && !isStarting) {
                 onStartSession(campaign);
               }
             }}
-            className="w-full py-2.5 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white flex items-center justify-center gap-2 shadow-md shadow-brand/20 transition-all hover:scale-[1.01]"
+            disabled={isStarting}
+            className={`w-full py-2.5 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white flex items-center justify-center gap-2 shadow-md shadow-brand/20 transition-all ${
+              isStarting ? 'opacity-70 cursor-wait' : 'hover:scale-[1.01]'
+            }`}
           >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Enter Viewer Stage</span>
+            {isStarting ? (
+              <>
+                <RotateCw className="w-3.5 h-3.5 animate-spin" />
+                <span>Checking Cooldown...</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>Enter Viewer Stage</span>
+              </>
+            )}
           </button>
         )}
       </div>

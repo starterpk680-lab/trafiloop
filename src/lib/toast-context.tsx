@@ -90,28 +90,40 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
               transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-              className={`pointer-events-auto relative overflow-hidden rounded-xl border p-4 shadow-xl transition-all ${
+              className={`pointer-events-auto relative overflow-hidden rounded-2xl backdrop-blur-2xl p-4 shadow-2xl transition-all border ${
                 toast.type === 'error'
-                  ? 'bg-white dark:bg-obsidian-card border-rose-300 dark:border-semantic-crimson/50 border-l-4 border-l-rose-500 shadow-rose-950/10 dark:shadow-rose-950/30'
+                  ? 'bg-white/85 dark:bg-slate-900/85 border-rose-500/30 text-slate-900 dark:text-white shadow-rose-950/15'
                   : toast.type === 'success'
-                  ? 'bg-white dark:bg-obsidian-card border-emerald-300 dark:border-semantic-emerald/50 border-l-4 border-l-emerald-500 shadow-emerald-950/10 dark:shadow-emerald-950/30'
+                  ? 'bg-white/85 dark:bg-slate-900/85 border-emerald-500/30 text-slate-900 dark:text-white shadow-emerald-950/15'
                   : toast.type === 'warning'
-                  ? 'bg-white dark:bg-obsidian-card border-amber-300 dark:border-semantic-amber/50 border-l-4 border-l-amber-500 shadow-amber-950/10 dark:shadow-amber-950/30'
-                  : 'bg-white dark:bg-obsidian-card border-indigo-300 dark:border-brand/50 border-l-4 border-l-brand shadow-indigo-950/10 dark:shadow-indigo-950/30'
+                  ? 'bg-white/85 dark:bg-slate-900/85 border-amber-500/30 text-slate-900 dark:text-white shadow-amber-950/15'
+                  : 'bg-white/85 dark:bg-slate-900/85 border-indigo-500/30 text-slate-900 dark:text-white shadow-indigo-950/15'
               }`}
+              style={{
+                boxShadow: '0 16px 36px -6px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.15) inset',
+                WebkitBackdropFilter: 'blur(20px)',
+              }}
             >
               <div className="flex items-start gap-3">
-                <div className="mt-0.5 shrink-0">
-                  {toast.type === 'error' && <AlertCircle className="w-5 h-5 text-rose-600 dark:text-semantic-crimson" />}
-                  {toast.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-semantic-emerald" />}
-                  {toast.type === 'warning' && <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-semantic-amber" />}
-                  {toast.type === 'info' && <Info className="w-5 h-5 text-indigo-600 dark:text-brand" />}
+                <div className={`mt-0.5 shrink-0 p-1.5 rounded-xl border ${
+                  toast.type === 'error'
+                    ? 'bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400'
+                    : toast.type === 'success'
+                    ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                    : toast.type === 'warning'
+                    ? 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400'
+                    : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-600 dark:text-brand'
+                }`}>
+                  {toast.type === 'error' && <AlertCircle className="w-4 h-4" />}
+                  {toast.type === 'success' && <CheckCircle2 className="w-4 h-4" />}
+                  {toast.type === 'warning' && <AlertTriangle className="w-4 h-4" />}
+                  {toast.type === 'info' && <Info className="w-4 h-4" />}
                 </div>
 
-                <div className="flex-1 min-w-0 pr-2">
-                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">{toast.title}</h4>
+                <div className="flex-1 min-w-0 pr-1">
+                  <h4 className="text-xs font-black text-slate-900 dark:text-white tracking-tight">{toast.title}</h4>
                   {toast.message && (
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed font-medium">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed font-medium">
                       {toast.message}
                     </p>
                   )}
@@ -134,27 +146,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   className="shrink-0 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
                   aria-label="Close notification"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
-
-              {/* Progress bar */}
-              {toast.duration && toast.duration > 0 && (
-                <motion.div
-                  initial={{ width: '100%' }}
-                  animate={{ width: '0%' }}
-                  transition={{ duration: toast.duration / 1000, ease: 'linear' }}
-                  className={`absolute bottom-0 left-0 h-1 ${
-                    toast.type === 'error'
-                      ? 'bg-rose-500 dark:bg-semantic-crimson'
-                      : toast.type === 'success'
-                      ? 'bg-emerald-500 dark:bg-semantic-emerald'
-                      : toast.type === 'warning'
-                      ? 'bg-amber-500 dark:bg-semantic-amber'
-                      : 'bg-brand'
-                  }`}
-                />
-              )}
             </motion.div>
           ))}
         </AnimatePresence>

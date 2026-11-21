@@ -25,6 +25,7 @@ export default function ViewsForViewsPage() {
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
+  const [startingCampaignId, setStartingCampaignId] = useState<string | null>(null);
   const [durationFilter, setDurationFilter] = useState<'all' | '15' | '30' | '60' | '120'>('all');
   const [reportingCampaign, setReportingCampaign] = useState<Campaign | null>(null);
 
@@ -47,12 +48,33 @@ export default function ViewsForViewsPage() {
     fetchCampaigns();
   }, []);
 
-  const handleStartSession = (campaign: Campaign) => {
+  const handleStartSession = async (campaign: Campaign) => {
     if (!user?.email_verified) {
       warning('Email Verification Required', 'Please verify your email address before participating in the reciprocal loop.');
       return;
     }
-    router.push(`/app/viewer?campaignId=${campaign.id}`);
+
+    try {
+      setStartingCampaignId(campaign.id);
+      const res = await fetch('/api/exchange/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaignId: campaign.id }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        // Stay on same page and display glassy alert!
+        warning('Exchange Restricted', data.error || 'Cannot start this campaign at this time.');
+        return;
+      }
+
+      router.push(`/app/viewer?campaignId=${campaign.id}`);
+    } catch {
+      warning('Connection Error', 'Failed to initialize exchange session. Please try again.');
+    } finally {
+      setStartingCampaignId(null);
+    }
   };
 
   const filteredCampaigns = campaigns.filter((c) => {
@@ -163,6 +185,7 @@ export default function ViewsForViewsPage() {
             <CampaignCard
               key={campaign.id}
               campaign={campaign}
+              isStarting={startingCampaignId === campaign.id}
               onReportClick={(c) => setReportingCampaign(c)}
               onStartSession={(c) => handleStartSession(c)}
             />

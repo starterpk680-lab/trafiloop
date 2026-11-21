@@ -16,6 +16,7 @@ import {
   Sparkles,
   ArrowRight,
   ShieldCheck,
+  RotateCw,
 } from 'lucide-react';
 
 export default function WatchToEarnPage() {
@@ -25,6 +26,7 @@ export default function WatchToEarnPage() {
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
+  const [startingCampaignId, setStartingCampaignId] = useState<string | null>(null);
   const [durationFilter, setDurationFilter] = useState<'all' | '15' | '30' | '60' | '120'>('all');
   const [sortBy, setSortBy] = useState<'highest_payout' | 'lowest_duration' | 'highest_duration' | 'newest'>('highest_payout');
   const [reportingCampaign, setReportingCampaign] = useState<Campaign | null>(null);
@@ -48,12 +50,34 @@ export default function WatchToEarnPage() {
     fetchCampaigns();
   }, [sortBy]);
 
-  const handleStartSession = (campaign: Campaign) => {
+  const handleStartSession = async (campaign: Campaign) => {
     if (!user?.email_verified) {
       warning('Email Verification Required', 'Please verify your email address to enter the exchange queue.');
       return;
     }
-    router.push(`/app/viewer?campaignId=${campaign.id}`);
+
+    try {
+      setStartingCampaignId(campaign.id);
+      const res = await fetch('/api/exchange/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaignId: campaign.id }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        // Stay on same page and show alert directly!
+        warning('Exchange Restricted', data.error || 'Cannot start this campaign at this time.');
+        return;
+      }
+
+      // Pre-validation successful - safely navigate to viewer
+      router.push(`/app/viewer?campaignId=${campaign.id}`);
+    } catch {
+      warning('Connection Error', 'Failed to initialize exchange session. Please try again.');
+    } finally {
+      setStartingCampaignId(null);
+    }
   };
 
   const filteredCampaigns = campaigns.filter((c) => {
@@ -151,14 +175,23 @@ export default function WatchToEarnPage() {
 
         <button
           onClick={() => {
-            const okl = campaigns.find((c) => c.target_url.includes('oklaablog'));
+            const okl = campaigns.find((c) => c.target_url.includes('oklaablog')) || campaigns[0];
             if (okl) handleStartSession(okl);
-            else router.push('/app/viewer?campaignId=11111111-1111-1111-1111-111111111111');
           }}
-          className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all flex items-center justify-center gap-2 shrink-0"
+          disabled={Boolean(startingCampaignId)}
+          className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover disabled:opacity-75 text-white shadow-md shadow-brand/20 transition-all flex items-center justify-center gap-2 shrink-0"
         >
-          <span>Launch Seed Test Session</span>
-          <ArrowRight className="w-3.5 h-3.5" />
+          {startingCampaignId ? (
+            <>
+              <RotateCw className="w-3.5 h-3.5 animate-spin" />
+              <span>Verifying Session...</span>
+            </>
+          ) : (
+            <>
+              <span>Launch Seed Test Session</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </>
+          )}
         </button>
       </div>
 
@@ -188,6 +221,7 @@ export default function WatchToEarnPage() {
             <CampaignCard
               key={campaign.id}
               campaign={campaign}
+              isStarting={startingCampaignId === campaign.id}
               onReportClick={(c) => setReportingCampaign(c)}
               onStartSession={(c) => handleStartSession(c)}
             />
