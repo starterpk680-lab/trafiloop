@@ -63,7 +63,9 @@ export default function HiddenAdminDashboard() {
 
   const [activeTab, setActiveTab] = useState<'integrations' | 'liquidity' | 'fraud' | 'users' | 'audit' | 'database'>('integrations');
   const [dbInfo, setDbInfo] = useState<any>(null);
+  const [mysqlInfo, setMysqlInfo] = useState<any>(null);
   const [loadingDb, setLoadingDb] = useState(false);
+  const [syncingMySQL, setSyncingMySQL] = useState(false);
 
   // Integrations state
   const [integrations, setIntegrations] = useState<SiteIntegrations | null>(null);
@@ -242,11 +244,34 @@ export default function HiddenAdminDashboard() {
       if (res.ok) {
         const data = await res.json();
         setDbInfo(data.info);
+        setMysqlInfo(data.mysql);
       }
     } catch {
       // silent
     } finally {
       setLoadingDb(false);
+    }
+  };
+
+  const handleSyncMySQL = async () => {
+    try {
+      setSyncingMySQL(true);
+      const res = await fetch('/api/admin/database', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'sync-mysql' }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        success('MySQL Sync Complete', data.message);
+        await fetchDbInfo();
+      } else {
+        toastError('MySQL Sync Failed', data.error || 'Could not sync to MySQL');
+      }
+    } catch {
+      toastError('Network Error', 'Failed to reach MySQL sync API');
+    } finally {
+      setSyncingMySQL(false);
     }
   };
 
@@ -2064,6 +2089,64 @@ export default function HiddenAdminDashboard() {
                   Last state commit: <span className="font-mono text-slate-700 dark:text-slate-300">{new Date(dbInfo.lastModified).toLocaleString()}</span>
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Hostinger MySQL & phpMyAdmin Integration Card */}
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 space-y-4 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-2xl bg-sky-500/10 text-sky-500 border border-sky-500/20">
+                  <Database className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                    Hostinger MySQL &amp; phpMyAdmin Sync
+                    {mysqlInfo?.connected ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Connected ({mysqlInfo.databaseName})
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                        {mysqlInfo?.enabled ? 'Connecting...' : 'Credentials Needed in Environment Variables'}
+                      </span>
+                    )}
+                  </h4>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Sync all user registrations, coin wallets, and campaigns directly into your Hostinger MySQL database tables visible in phpMyAdmin.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={handleSyncMySQL}
+                disabled={syncingMySQL}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-md shadow-sky-600/20 flex items-center gap-2 transition-all shrink-0"
+              >
+                <RotateCw className={`w-3.5 h-3.5 ${syncingMySQL ? 'animate-spin' : ''}`} />
+                <span>{syncingMySQL ? 'Syncing to phpMyAdmin...' : 'Push All Users & Campaigns to MySQL'}</span>
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-2 text-xs">
+              <div className="font-bold text-slate-700 dark:text-slate-300">
+                To connect Hostinger MySQL automatically, add these 3 variables in Hostinger hPanel &rarr; Environment variables:
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+                <div className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                  <span className="text-slate-400 block text-[10px]">MYSQL_DATABASE</span>
+                  <span className="font-bold text-slate-900 dark:text-white">u740757898_trafiloop</span>
+                </div>
+                <div className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                  <span className="text-slate-400 block text-[10px]">MYSQL_USER</span>
+                  <span className="font-bold text-slate-900 dark:text-white">u740757898_admin</span>
+                </div>
+                <div className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                  <span className="text-slate-400 block text-[10px]">MYSQL_PASSWORD</span>
+                  <span className="font-bold text-slate-900 dark:text-white">(your database password)</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

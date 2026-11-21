@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSessionUserId } from '@/lib/session';
+import { isMySQLEnabled, testMySQLConnection, syncAllStateToMySQL } from '@/lib/mysql';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,11 +31,20 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Default: Return database health and storage info
+    // Default: Return database health, storage info, and MySQL status
     const info = db.getDatabaseStorageInfo();
+    const mysqlStatus = await testMySQLConnection();
+
     return NextResponse.json({
       success: true,
       info,
+      mysql: {
+        enabled: isMySQLEnabled(),
+        connected: mysqlStatus.connected,
+        error: mysqlStatus.error,
+        databaseName: process.env.MYSQL_DATABASE || null,
+        user: process.env.MYSQL_USER || null,
+      },
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Internal error';
@@ -52,6 +62,35 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { action, backupData } = body;
+
+    // Action: Sync all records into Hostinger MySQL
+    if (action === 'sync-mysql') {
+      if (!isMySQLEnabled()) {
+        return NextResponse.json(
+          {
+            error:
+              'Hostinger MySQL credentials (MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD) are not set in Environment Variables.',
+          },
+          { status: 400 }
+        );
+      }
+
+      const syncRes = await syncAllStateToMySQL(
+        db.getAllProfiles(),
+        db.getAllWallets(),
+        db.getAllCampaigns()
+      );
+
+      if (!syncRes.success) {
+        return NextResponse.json({ error: syncRes.error || 'Failed to sync to MySQL' }, { status: 500 });
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: `Successfully synchronized ${syncRes.usersSynced} users, ${syncRes.walletsSynced} wallets, and ${syncRes.campaignsSynced} campaigns to Hostinger MySQL (${process.env.MYSQL_DATABASE})! Check phpMyAdmin now.`,
+        data: syncRes,
+      });
+    }
 
     if (action === 'restore') {
       if (!backupData) {

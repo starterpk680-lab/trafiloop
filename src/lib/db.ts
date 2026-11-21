@@ -27,6 +27,16 @@ import { APP_CONFIG, STREAK_REWARDS } from './constants';
 import { isUrlAllowedForRegisteredWebsite } from './domain-validator';
 import { normalizeEmail } from './email-normalization';
 import { cleanGscToken } from './utils';
+import {
+  isMySQLEnabled,
+  syncUserToMySQL,
+  syncWalletToMySQL,
+  syncCampaignToMySQL,
+  deleteUserFromMySQL,
+  setUserSuspensionInMySQL,
+  syncAllStateToMySQL,
+  testMySQLConnection,
+} from './mysql';
 
 interface DBState {
   profiles: Profile[];
@@ -562,6 +572,18 @@ class DatabaseManager {
     };
   }
 
+  getAllProfiles(): Profile[] {
+    return [...this.state.profiles];
+  }
+
+  getAllWallets(): Wallet[] {
+    return [...this.state.wallets];
+  }
+
+  getAllCampaigns(): Campaign[] {
+    return [...this.state.campaigns];
+  }
+
   exportDatabaseBackup(): DBState {
     return JSON.parse(JSON.stringify(this.state));
   }
@@ -628,13 +650,21 @@ class DatabaseManager {
     }
 
     this.state.profiles.push(profile);
-    this.state.wallets.push({
+    const newWallet = {
       user_id: profile.id,
       coin_balance: initialCoins,
       escrow_balance: 0,
       updated_at: new Date().toISOString(),
-    });
+    };
+    this.state.wallets.push(newWallet);
     this.persist();
+
+    // Asynchronously sync new registration directly to Hostinger MySQL
+    if (isMySQLEnabled()) {
+      syncUserToMySQL(profile).catch((err) => console.warn('[MySQL Sync Error]', err));
+      syncWalletToMySQL(newWallet).catch((err) => console.warn('[MySQL Sync Error]', err));
+    }
+
     return profile;
   }
 
@@ -1939,6 +1969,12 @@ class DatabaseManager {
       deleted_email: user.email,
     });
     this.persist();
+
+    // Cascade deletion to Hostinger MySQL if enabled
+    if (isMySQLEnabled()) {
+      deleteUserFromMySQL(targetUserId).catch((err) => console.warn('[MySQL Delete Error]', err));
+    }
+
     return { success: true };
   }
 
