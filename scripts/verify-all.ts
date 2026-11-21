@@ -1,6 +1,8 @@
 import { db } from '../src/lib/db';
 import { isDisposableEmail } from '../src/lib/disposable-emails';
 import { cleanGscToken } from '../src/lib/utils';
+import { normalizeEmail } from '../src/lib/email-normalization';
+import { APP_CONFIG } from '../src/lib/constants';
 
 async function runTests() {
   console.log('====================================================');
@@ -111,6 +113,12 @@ async function runTests() {
   assert(hbLast?.accumulatedSec! >= 30, 'Accumulated dwell satisfies 30s threshold');
   assert(hbLast?.watchUnlocked === true, 'Watch stage unlocked after dwell satisfied');
 
+  // Backdate started_at by 35s to satisfy the server-side anti-cheat wall-clock check
+  const activeSession = db.getSessionById(sessionInit.session!.id);
+  if (activeSession) {
+    activeSession.started_at = new Date(Date.now() - 35000).toISOString();
+  }
+
   // Complete session payout
   const compRes = db.completeExchangeSession(
     sessionInit.session!.id,
@@ -125,6 +133,14 @@ async function runTests() {
 
   // TEST 6: Fraud Reporting & Auto-Flag Circuit Breaker
   console.log('\n--- 6. Testing Fraud Report & Auto-Flag Circuit Breaker ---');
+  // Pre-verify test domain to satisfy asset ownership enforcement
+  db.createAssetVerification(testUserId, 'website', 'suspicious-test.example.com');
+  const userAsset = db.getVerifiedAssets(testUserId).find((a) => a.identifier === 'suspicious-test.example.com');
+  if (userAsset) {
+    userAsset.status = 'verified';
+    userAsset.verified_at = new Date().toISOString();
+  }
+
   // Create temporary test campaign to test circuit breaker
   const campRes = db.createCampaign(
     testUserId,
@@ -165,6 +181,28 @@ async function runTests() {
   assert(cleanGscToken('d5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI') === 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI', 'cleanGscToken handles plain token');
   assert(integrations.adsense_enabled === true, 'AdSense enabled');
   assert(!!integrations.google_adsense_publisher_id, 'AdSense Publisher ID configured');
+
+  // TEST 8: Asset Ownership, Domain Blocklist & Clean Meta Policy
+  console.log('\n--- 8. Testing Asset Ownership, Domain Blocklist & Clean Policy Metadata ---');
+  // 1. Domain Blocklist
+  db.blockDomain('optout-victim-site.com', 'Testing owner block');
+  assert(db.isDomainBlocked('optout-victim-site.com') === true, 'Domain opt-out recorded in blocklist');
+  assert(db.isDomainBlocked('https://optout-victim-site.com/article') === true, 'Subpage URL blocked under opted-out domain');
+  assert(db.isDomainBlocked('https://legitimate-exchange-site.com') === false, 'Non-blocked domain allowed');
+
+  // 2. Asset Ownership Pre-Campaign Enforcement
+  const seedCreatorId = '00000000-0000-0000-0000-000000000002';
+  assert(db.isAssetVerified(seedCreatorId, 'website', 'oklaablog.blogspot.com') === true, 'Seed creator website asset is pre-verified');
+  assert(db.isAssetVerified(seedCreatorId, 'website', 'randomunverifiedsite.com') === false, 'Unregistered/unverified asset blocked');
+
+  // 3. Email Canonical Normalization
+  const normEmail = normalizeEmail('u.s.e.r+alias123@gmail.com');
+  assert(normEmail.canonicalEmail === 'user@gmail.com', 'Gmail dots and plus aliases cleanly normalized to canonical form');
+
+  // 4. Policy Compliance Meta Hygiene
+  assert(!APP_CONFIG.description.includes('AdSense impressions'), 'Meta description purges mentions of AdSense impressions');
+  assert(!APP_CONFIG.description.includes('boost organic search metrics'), 'Meta description purges search metrics boost wording');
+  assert(APP_CONFIG.title?.includes('Discovery Platform') || APP_CONFIG.tagline.includes('Discovery Platform'), 'Title/Tagline uses clean Discovery Platform framing');
 
   console.log('\n====================================================');
   console.log(`Test Results: ${passed} Passed, ${failed} Failed`);

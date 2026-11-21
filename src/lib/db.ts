@@ -19,6 +19,9 @@ import {
   ActionType,
   FraudReasonCategory,
   AdminUserSummary,
+  VerifiedAsset,
+  BlockedDomainEntry,
+  AssetType,
 } from './types';
 import { APP_CONFIG, STREAK_REWARDS } from './constants';
 import { isUrlAllowedForRegisteredWebsite } from './domain-validator';
@@ -37,6 +40,8 @@ interface DBState {
   notifications: UserNotification[];
   siteIntegrations: SiteIntegrations;
   auditLogs: AdminAuditLog[];
+  verifiedAssets?: VerifiedAsset[];
+  blockedDomains?: BlockedDomainEntry[];
   bannedEmails?: string[];
   bannedIps?: string[];
 }
@@ -319,6 +324,31 @@ const INITIAL_STATE: DBState = {
       created_at: new Date().toISOString(),
     },
   ],
+  verifiedAssets: [
+    {
+      id: 'asset-seed-001',
+      user_id: SEED_CREATOR_ID,
+      asset_type: 'website',
+      identifier: 'oklaablog.blogspot.com',
+      verification_token: 'trafiloop-verify-seed-001',
+      status: 'verified',
+      verified_at: new Date('2026-01-01').toISOString(),
+      created_at: new Date('2026-01-01').toISOString(),
+      updated_at: new Date('2026-01-01').toISOString(),
+    },
+    {
+      id: 'asset-seed-002',
+      user_id: ADMIN_ID,
+      asset_type: 'website',
+      identifier: 'trafiloop.org',
+      verification_token: 'trafiloop-verify-admin-001',
+      status: 'verified',
+      verified_at: new Date('2026-01-01').toISOString(),
+      created_at: new Date('2026-01-01').toISOString(),
+      updated_at: new Date('2026-01-01').toISOString(),
+    },
+  ],
+  blockedDomains: [],
   bannedEmails: [],
   bannedIps: [],
 };
@@ -386,6 +416,18 @@ class DatabaseManager {
           c.priority_score = 100;
         }
       });
+    }
+
+    if (!Array.isArray(parsed.verifiedAssets)) {
+      parsed.verifiedAssets = [...(INITIAL_STATE.verifiedAssets || [])];
+    } else {
+      if (!parsed.verifiedAssets.some((a: VerifiedAsset) => a.identifier === 'oklaablog.blogspot.com')) {
+        parsed.verifiedAssets.push(INITIAL_STATE.verifiedAssets![0]);
+      }
+    }
+
+    if (!Array.isArray(parsed.blockedDomains)) {
+      parsed.blockedDomains = [];
     }
 
     return parsed as DBState;
@@ -1159,6 +1201,22 @@ class DatabaseManager {
     if (!creator) return { success: false, error: 'Creator not found' };
     if (!creator.email_verified) return { success: false, error: 'Email verification required before creating campaigns' };
 
+    // 1. Domain Blocklist Check: Block opted-out domains immediately
+    if (this.isDomainBlocked(targetUrl)) {
+      return {
+        success: false,
+        error: 'Prohibited Target: This domain has been permanently opted out by its owner and cannot be added to TrafiLoop campaigns.',
+      };
+    }
+
+    // 2. Asset Ownership Verification: Creator must own and verify their asset before launching active campaigns
+    if (creator.role !== 'admin' && !this.isAssetVerified(creatorId, platform, targetUrl)) {
+      return {
+        success: false,
+        error: 'Asset Ownership Verification Required: You must verify ownership of this website domain or creator channel before launching an active campaign. Please complete verification in your dashboard.',
+      };
+    }
+
     // One User = One Site Binding: Creator can only launch website campaigns for their registered domain or its subpages
     if (platform === 'website' && creator.role !== 'admin' && creator.website_domain) {
       const siteCheck = isUrlAllowedForRegisteredWebsite(targetUrl, creator.website_domain);
@@ -1239,6 +1297,10 @@ class DatabaseManager {
   }
 
   // --- Exchange Sessions & Sequential Action Machine ---
+  getSessionById(sessionId: string): ExchangeSession | undefined {
+    return this.state.sessions.find((s) => s.id === sessionId);
+  }
+
   startExchangeSession(viewerId: string, campaignId: string): {
     success: boolean;
     error?: string;
@@ -1363,6 +1425,15 @@ class DatabaseManager {
 
       const campaign = this.getCampaignById(session.campaign_id);
       if (!campaign) return { success: false, error: 'Campaign not found' };
+
+      // Server-Side Anti-Cheat: Validate both wall-clock elapsed time AND accumulated active seconds
+      const elapsedWallClockSec = (Date.now() - new Date(session.started_at).getTime()) / 1000;
+      if (elapsedWallClockSec < campaign.required_duration_sec - 1) {
+        return {
+          success: false,
+          error: `Anti-Cheat Violation: Session completed too fast (${Math.round(elapsedWallClockSec)}s elapsed of ${campaign.required_duration_sec}s required).`,
+        };
+      }
 
       if (session.accumulated_active_sec < campaign.required_duration_sec) {
         return {
@@ -2168,6 +2239,323 @@ class DatabaseManager {
     notif.read = true;
     this.persist();
     return true;
+  }
+
+  // --- Asset Ownership Verification (Websites & Social Channels) ---
+  getVerifiedAssets(userId: string): VerifiedAsset[] {
+    return (this.state.verifiedAssets || []).filter((a) => a.user_id === userId);
+  }
+
+  getVerifiedAssetById(id: string): VerifiedAsset | undefined {
+    return (this.state.verifiedAssets || []).find((a) => a.id === id);
+  }
+
+  createAssetVerification(
+    userId: string,
+    assetType: AssetType,
+    rawIdentifier: string
+  ): { success: boolean; asset?: VerifiedAsset; error?: string; alreadyVerified?: boolean } {
+    const user = this.getProfileById(userId);
+    if (!user) return { success: false, error: 'User not found' };
+
+    let identifier = rawIdentifier.trim().toLowerCase();
+    if (assetType === 'website') {
+      try {
+        if (!identifier.startsWith('http://') && !identifier.startsWith('https://')) {
+          identifier = 'https://' + identifier;
+        }
+        const url = new URL(identifier);
+        identifier = url.hostname.toLowerCase().replace(/^www\./, '');
+      } catch {
+        return { success: false, error: 'Invalid website domain address' };
+      }
+    } else {
+      identifier = identifier.replace(/^https?:\/\/(www\.)?(youtube\.com\/|instagram\.com\/|tiktok\.com\/@?)/i, '').replace(/^@/, '').split('/')[0].split('?')[0];
+      if (!identifier) return { success: false, error: 'Invalid creator channel or handle' };
+    }
+
+    if (!Array.isArray(this.state.verifiedAssets)) {
+      this.state.verifiedAssets = [];
+    }
+
+    const existing = this.state.verifiedAssets.find(
+      (a) => a.user_id === userId && a.asset_type === assetType && a.identifier === identifier
+    );
+
+    if (existing) {
+      if (existing.status === 'verified') {
+        return { success: true, asset: existing, alreadyVerified: true };
+      }
+      return { success: true, asset: existing };
+    }
+
+    const token = assetType === 'website'
+      ? `trafiloop-verify-${crypto.randomBytes(4).toString('hex')}`
+      : `TL-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+    const newAsset: VerifiedAsset = {
+      id: crypto.randomUUID(),
+      user_id: userId,
+      asset_type: assetType,
+      identifier,
+      verification_token: token,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    this.state.verifiedAssets.push(newAsset);
+    this.persist();
+    return { success: true, asset: newAsset };
+  }
+
+  async verifyAsset(
+    userId: string,
+    assetId: string,
+    method?: 'meta_tag' | 'dns_txt' | 'social_bio'
+  ): Promise<{ success: boolean; error?: string; asset?: VerifiedAsset; rewardAwarded?: number }> {
+    const asset = this.getVerifiedAssetById(assetId);
+    if (!asset || asset.user_id !== userId) {
+      return { success: false, error: 'Asset not found or not owned by user' };
+    }
+
+    if (asset.status === 'verified') {
+      return { success: true, asset };
+    }
+
+    let verified = false;
+    let failureDetail = '';
+
+    if (asset.asset_type === 'website') {
+      const chosenMethod = method || 'meta_tag';
+      if (chosenMethod === 'dns_txt') {
+        try {
+          const records = await dns.promises.resolveTxt(asset.identifier);
+          const flatRecords = records.map((chunks) => chunks.join('')).join(' ');
+          if (
+            flatRecords.includes(asset.verification_token) ||
+            flatRecords.includes(`trafiloop-verify=${asset.verification_token}`)
+          ) {
+            verified = true;
+          } else {
+            failureDetail = `DNS TXT record matching '${asset.verification_token}' was not found on domain ${asset.identifier}. DNS propagation may take a few minutes.`;
+          }
+        } catch (err) {
+          failureDetail = `Could not resolve DNS TXT records for ${asset.identifier}: ${err instanceof Error ? err.message : 'Lookup failed'}`;
+        }
+      } else {
+        const targetUrls = [`https://${asset.identifier}`, `http://${asset.identifier}`];
+        for (const testUrl of targetUrls) {
+          try {
+            const res = await fetch(testUrl, {
+              headers: { 'User-Agent': 'TrafiLoop-Site-Verification/1.0 (+https://trafiloop.org)' },
+              signal: AbortSignal.timeout(6000),
+            });
+            if (res.ok) {
+              const html = await res.text();
+              const metaRegex = new RegExp(
+                `<meta\\s+[^>]*name=["']trafiloop-verification["'][^>]*content=["']${asset.verification_token}["']|<meta\\s+[^>]*content=["']${asset.verification_token}["'][^>]*name=["']trafiloop-verification["']`,
+                'i'
+              );
+              if (metaRegex.test(html)) {
+                verified = true;
+                break;
+              }
+            }
+          } catch {
+            // continue fallback
+          }
+        }
+        if (!verified) {
+          failureDetail = `Meta tag <meta name="trafiloop-verification" content="${asset.verification_token}" /> was not detected in the <head> of https://${asset.identifier}.`;
+        }
+      }
+    } else {
+      let checkUrl = '';
+      if (asset.asset_type === 'youtube') {
+        checkUrl = asset.identifier.startsWith('UC') || asset.identifier.startsWith('@')
+          ? `https://www.youtube.com/${asset.identifier}`
+          : `https://www.youtube.com/@${asset.identifier}`;
+      } else if (asset.asset_type === 'instagram') {
+        checkUrl = `https://www.instagram.com/${asset.identifier}/`;
+      } else if (asset.asset_type === 'tiktok') {
+        checkUrl = `https://www.tiktok.com/@${asset.identifier}`;
+      }
+
+      try {
+        const res = await fetch(checkUrl, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) TrafiLoop/1.0 (+https://trafiloop.org)',
+          },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (res.ok) {
+          const bodyText = await res.text();
+          if (bodyText.includes(asset.verification_token)) {
+            verified = true;
+          }
+        }
+      } catch {
+        // graceful
+      }
+
+      if (!verified) {
+        failureDetail = `Verification code '${asset.verification_token}' was not detected in the public bio or description of ${checkUrl}.`;
+      }
+    }
+
+    if (!verified) {
+      return { success: false, error: failureDetail };
+    }
+
+    asset.status = 'verified';
+    asset.verified_at = new Date().toISOString();
+    asset.updated_at = new Date().toISOString();
+
+    let rewardAwarded = 0;
+    const profile = this.getProfileById(userId);
+    if (profile && asset.asset_type === 'website') {
+      if (!profile.website_verified) {
+        profile.website_verified = true;
+        profile.website_verified_at = asset.verified_at;
+        profile.website_domain = asset.identifier;
+
+        const wallet = this.getWallet(userId);
+        if (wallet) {
+          rewardAwarded = 30;
+          wallet.coin_balance += 30;
+          wallet.updated_at = asset.verified_at;
+
+          this.state.ledger.unshift({
+            id: crypto.randomUUID(),
+            user_id: userId,
+            transaction_type: 'earn',
+            amount: 30,
+            balance_after: wallet.coin_balance,
+            metadata: { reason: 'Website ownership verified (+30 Credits)' },
+            created_at: asset.verified_at,
+          });
+        }
+      }
+    }
+
+    this.persist();
+    return { success: true, asset, rewardAwarded };
+  }
+
+  isAssetVerified(userId: string, assetType: string, identifierOrUrl: string): boolean {
+    const user = this.getProfileById(userId);
+    if (!user) return false;
+    if (user.role === 'admin') return true;
+
+    if (!Array.isArray(this.state.verifiedAssets)) return false;
+
+    let targetIdentifier = identifierOrUrl.toLowerCase();
+    if (assetType === 'website') {
+      try {
+        if (!targetIdentifier.startsWith('http://') && !targetIdentifier.startsWith('https://')) {
+          targetIdentifier = 'https://' + targetIdentifier;
+        }
+        const url = new URL(targetIdentifier);
+        targetIdentifier = url.hostname.toLowerCase().replace(/^www\./, '');
+      } catch {
+        // keep string
+      }
+
+      return this.state.verifiedAssets.some((a) => {
+        if (a.user_id !== userId || a.asset_type !== 'website' || a.status !== 'verified') {
+          return false;
+        }
+        const cleanIdent = a.identifier.toLowerCase().replace(/^www\./, '');
+        return targetIdentifier === cleanIdent || targetIdentifier.endsWith('.' + cleanIdent);
+      });
+    }
+
+    const cleanHandle = targetIdentifier.replace(/^https?:\/\/(www\.)?(youtube\.com\/|instagram\.com\/|tiktok\.com\/@?)/i, '').replace(/^@/, '').split('/')[0].split('?')[0];
+    return this.state.verifiedAssets.some((a) => {
+      if (a.user_id !== userId || a.asset_type !== assetType || a.status !== 'verified') {
+        return false;
+      }
+      return a.identifier.toLowerCase() === cleanHandle;
+    });
+  }
+
+  // --- Domain Blocklist & Opt-Out Administration ---
+  getBlockedDomains(): BlockedDomainEntry[] {
+    return this.state.blockedDomains || [];
+  }
+
+  isDomainBlocked(domainOrUrl: string): boolean {
+    if (!domainOrUrl || !Array.isArray(this.state.blockedDomains)) return false;
+    let target = domainOrUrl.trim().toLowerCase();
+    try {
+      if (target.includes('://')) {
+        target = new URL(target).hostname.toLowerCase();
+      } else {
+        target = target.split('/')[0].split('?')[0].toLowerCase();
+      }
+      target = target.replace(/^www\./, '');
+    } catch {
+      target = target.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+    }
+
+    return this.state.blockedDomains.some((b) => {
+      const cleanBlocked = b.domain.trim().toLowerCase().replace(/^www\./, '');
+      return target === cleanBlocked || target.endsWith('.' + cleanBlocked);
+    });
+  }
+
+  blockDomain(
+    rawDomain: string,
+    reason?: string,
+    requesterEmail?: string
+  ): { success: boolean; domain: string; error?: string; alreadyBlocked?: boolean } {
+    let domain = rawDomain.trim().toLowerCase();
+    try {
+      if (domain.includes('://')) {
+        domain = new URL(domain).hostname.toLowerCase();
+      } else {
+        domain = domain.split('/')[0].split('?')[0].toLowerCase();
+      }
+      domain = domain.replace(/^www\./, '');
+    } catch {
+      domain = domain.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+    }
+
+    if (!domain || domain.length < 3 || !domain.includes('.')) {
+      return { success: false, domain, error: 'Please provide a valid top-level domain or subdomain.' };
+    }
+
+    if (!Array.isArray(this.state.blockedDomains)) {
+      this.state.blockedDomains = [];
+    }
+
+    const existing = this.state.blockedDomains.find((b) => b.domain === domain);
+    if (existing) {
+      return { success: true, domain, alreadyBlocked: true };
+    }
+
+    const now = new Date().toISOString();
+    this.state.blockedDomains.push({
+      domain,
+      reason: reason || 'Public Domain Opt-Out Form',
+      requester_email: requesterEmail || undefined,
+      created_at: now,
+    });
+
+    if (Array.isArray(this.state.campaigns)) {
+      this.state.campaigns.forEach((camp) => {
+        if (camp.target_url && camp.target_url.toLowerCase().includes(domain)) {
+          camp.status = 'flagged_under_review';
+          camp.auto_paused_reason = `Domain permanently opted out by owner (${domain})`;
+          camp.quarantine_reason = `Domain blocklist request received on ${now}`;
+          camp.last_quarantined_at = now;
+        }
+      });
+    }
+
+    this.persist();
+    return { success: true, domain };
   }
 
   // --- Website Ownership Verification (3 Standard Methods) ---

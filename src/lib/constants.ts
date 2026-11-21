@@ -1,9 +1,9 @@
 export const APP_CONFIG = {
   name: 'TrafiLoop.org',
   domain: 'https://trafiloop.org',
-  tagline: 'High-Retention Website Traffic Exchange & Organic Dwell-Time Network',
+  tagline: 'Peer-to-Peer Website & Creator Discovery Platform',
   description:
-    'Exchange 100% human, dwell-time verified website visitors with anti-bounce protection. Boost organic search metrics, time on page, and AdSense impressions with zero bots.',
+    'Discover websites, YouTube videos, and social profiles on TrafiLoop.org. Earn free credits through verified dwell-time engagement and launch discovery campaigns for your own content.',
   welcomeBonusCredits: 100,
   referralBonusInviter: 50,
   referralBonusInvitee: 25,

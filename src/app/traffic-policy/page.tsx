@@ -36,15 +36,27 @@ export default function TrafficPolicyPage() {
             autosurfs, or iframe embedding loops. To protect both TrafiLoop.org and our publishers&apos; advertising accounts, the following
             rules are enforced without exception:
           </p>
-          <div className="rounded-2xl bg-rose-500/10 border border-rose-500/20 p-5 space-y-2 text-xs text-rose-800 dark:text-rose-300">
+          <div className="rounded-2xl bg-rose-500/10 border border-rose-500/20 p-5 space-y-3 text-xs text-rose-800 dark:text-rose-300">
             <div className="flex items-center gap-2 font-black text-sm">
               <AlertOctagon className="w-4 h-4 text-rose-500" />
-              <span>STRICT BAN ON IFRAMED ADSENSE SITES</span>
+              <span>STRICT BAN ON ADSENSE-MONETIZED IFRAMES &amp; MALICIOUS CONTENT</span>
             </div>
             <p className="leading-relaxed font-medium">
               You must NEVER submit a URL that serves live Google AdSense ads directly inside an embedded iframe.
               Any campaign submitted with active Google AdSense tags must utilize our <strong>Tracked Companion Window</strong> mode,
               which opens your website in a full top-level browser tab synchronized with active dwell-time monitoring.
+            </p>
+            <ul className="list-disc pl-5 space-y-1 font-medium">
+              <li><strong>Zero Tolerance for AdSense Exploitation:</strong> Submitting pages with high-density ad units or auto-clicking scripts will lead to immediate account termination.</li>
+              <li><strong>Strict Prohibition on Malware &amp; Auto-Downloads:</strong> Any URL attempting drive-by downloads, malware, cryptominers, or phishing is permanently quarantined.</li>
+              <li><strong>Prohibited Frame-Busting Scripts:</strong> Sites deploying aggressive frame-breaking or infinite popup loops are auto-blacklisted.</li>
+            </ul>
+          </div>
+
+          <div className="rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-4 text-xs space-y-1">
+            <span className="font-bold text-slate-900 dark:text-white">Domain Owner Rights &amp; Opt-Out Protection:</span>
+            <p className="text-slate-600 dark:text-slate-400">
+              If you are a webmaster and wish to permanently prohibit your domain from ever being added to TrafiLoop campaigns by anyone, you can immediately opt out via our <Link href="/block-domain" className="text-brand font-bold hover:underline">Public Domain Opt-Out Blocklist Page &rarr;</Link>
             </p>
           </div>
         </section>

@@ -233,6 +233,29 @@ CREATE TABLE IF NOT EXISTS public.admin_audit_logs (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 13. Verified Assets Table (Pre-Campaign Ownership Enforcement)
+CREATE TABLE IF NOT EXISTS public.verified_assets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    asset_type TEXT NOT NULL CHECK (asset_type IN ('website', 'youtube', 'instagram', 'tiktok')),
+    identifier TEXT NOT NULL,
+    verification_token TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified')),
+    verified_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT unique_user_asset_identifier UNIQUE (user_id, asset_type, identifier)
+);
+
+-- 14. Domain Blocklist & Opt-Out Table
+CREATE TABLE IF NOT EXISTS public.domain_blocklist (
+    domain TEXT PRIMARY KEY,
+    reason TEXT,
+    requester_email TEXT,
+    ip_hash TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ====================================================================
 -- Indexes for Sub-100ms High-Performance Queries
 -- ====================================================================
@@ -953,6 +976,151 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+-- 6b. Atomic Complete View Session (With Wall-Clock & Visibility Verification)
+CREATE OR REPLACE FUNCTION public.complete_view_session(
+    p_session_id UUID,
+    p_viewer_id UUID,
+    p_session_nonce TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    v_session public.exchange_sessions%ROWTYPE;
+    v_campaign public.campaigns%ROWTYPE;
+    v_viewer_wallet public.wallets%ROWTYPE;
+    v_creator_wallet public.wallets%ROWTYPE;
+    v_viewer_new_balance BIGINT;
+    v_now TIMESTAMPTZ := NOW();
+    v_elapsed_seconds NUMERIC;
+BEGIN
+    -- 1. Row-lock session to prevent double-spend concurrency
+    SELECT * INTO v_session FROM public.exchange_sessions
+    WHERE id = p_session_id AND viewer_id = p_viewer_id FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Session not found');
+    END IF;
+
+    IF v_session.session_nonce != p_session_nonce THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Invalid cryptographic session nonce');
+    END IF;
+
+    IF v_session.status = 'completed' THEN
+        RETURN jsonb_build_object('success', false, 'error', 'Session has already been completed');
+    END IF;
+
+    -- 2. Row-lock campaign to avoid budget overruns
+    SELECT * INTO v_campaign FROM public.campaigns WHERE id = v_session.campaign_id FOR UPDATE;
+
+    -- 3. Strict Server-Side Anti-Cheat: Validate both wall-clock elapsed time AND accumulated focus seconds
+    v_elapsed_seconds := EXTRACT(EPOCH FROM (v_now - v_session.started_at));
+    IF v_elapsed_seconds < (v_campaign.required_duration_sec - 1) THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'error', 'Anti-Cheat: Session completed too fast for required duration.'
+        );
+    END IF;
+
+    IF v_session.accumulated_active_sec < v_campaign.required_duration_sec THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'error', 'Dwell-time requirement not satisfied. Accumulated: ' || 
+                     v_session.accumulated_active_sec || 's, Required: ' || v_campaign.required_duration_sec || 's'
+        );
+    END IF;
+
+    -- 4. Credit-Paid Campaign Mode Transfer
+    IF v_campaign.mode = 'credit_paid' THEN
+        SELECT * INTO v_creator_wallet FROM public.wallets WHERE user_id = v_campaign.creator_id FOR UPDATE;
+        SELECT * INTO v_viewer_wallet FROM public.wallets WHERE user_id = p_viewer_id FOR UPDATE;
+
+        IF NOT FOUND THEN
+            INSERT INTO public.wallets (user_id, coin_balance, escrow_balance)
+            VALUES (p_viewer_id, 0, 0)
+            RETURNING * INTO v_viewer_wallet;
+        END IF;
+
+        IF v_creator_wallet.escrow_balance >= v_campaign.cost_per_action THEN
+            UPDATE public.wallets
+            SET escrow_balance = escrow_balance - v_campaign.cost_per_action,
+                updated_at = v_now
+            WHERE user_id = v_campaign.creator_id;
+        END IF;
+
+        v_viewer_new_balance := v_viewer_wallet.coin_balance + v_campaign.cost_per_action;
+        UPDATE public.wallets
+        SET coin_balance = v_viewer_new_balance,
+            updated_at = v_now
+        WHERE user_id = p_viewer_id;
+
+        INSERT INTO public.credit_ledger (
+            user_id,
+            campaign_id,
+            session_id,
+            transaction_type,
+            amount,
+            balance_after,
+            metadata
+        ) VALUES (
+            p_viewer_id,
+            v_campaign.id,
+            v_session.id,
+            'earn',
+            v_campaign.cost_per_action,
+            v_viewer_new_balance,
+            jsonb_build_object(
+                'platform', v_campaign.platform,
+                'mode', v_campaign.mode,
+                'duration_sec', v_campaign.required_duration_sec
+            )
+        );
+
+        -- Update campaign progress and auto-pause if escrow depleted
+        UPDATE public.campaigns
+        SET completed_quantity = completed_quantity + 1,
+            escrow_remaining = GREATEST(0, escrow_remaining - v_campaign.cost_per_action),
+            status = CASE 
+                WHEN completed_quantity + 1 >= target_quantity THEN 'completed'
+                WHEN escrow_remaining - v_campaign.cost_per_action < v_campaign.cost_per_action THEN 'paused'
+                ELSE status 
+            END,
+            auto_paused_reason = CASE
+                WHEN escrow_remaining - v_campaign.cost_per_action < v_campaign.cost_per_action 
+                     AND completed_quantity + 1 < target_quantity 
+                THEN 'Escrow exhausted: Remaining credits less than cost per view'
+                ELSE auto_paused_reason
+            END,
+            updated_at = v_now
+        WHERE id = v_campaign.id;
+    ELSE
+        -- 1:1 Reciprocal mode
+        UPDATE public.campaigns
+        SET completed_quantity = completed_quantity + 1,
+            status = CASE 
+                WHEN completed_quantity + 1 >= target_quantity THEN 'completed'
+                ELSE status 
+            END,
+            updated_at = v_now
+        WHERE id = v_campaign.id;
+    END IF;
+
+    -- Mark session as completed
+    UPDATE public.exchange_sessions
+    SET status = 'completed',
+        completed_at = v_now
+    WHERE id = p_session_id;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'payout', CASE WHEN v_campaign.mode = 'credit_paid' THEN v_campaign.cost_per_action ELSE 0 END,
+        'new_balance', v_viewer_new_balance,
+        'mode', v_campaign.mode
+    );
+END;
+$$;
+
 
 -- 7. Fraud Reporting & Auto-Flag Circuit Breaker
 CREATE OR REPLACE FUNCTION public.report_campaign_fraud(
@@ -1037,6 +1205,8 @@ ALTER TABLE public.fraud_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_integrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.blocked_email_domains ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.verified_assets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.domain_blocklist ENABLE ROW LEVEL SECURITY;
 
 -- Helper function: Is caller a verified email user?
 CREATE OR REPLACE FUNCTION public.is_email_verified()
@@ -1255,6 +1425,53 @@ WITH CHECK (public.is_admin());
 CREATE POLICY "Public read blocked email domains"
 ON public.blocked_email_domains FOR SELECT
 USING (true);
+
+-- --------------------------------------------------------------------
+-- 12. VERIFIED ASSETS POLICIES
+-- --------------------------------------------------------------------
+CREATE POLICY "Users can view own verified assets"
+ON public.verified_assets FOR SELECT
+TO authenticated
+USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert own verified assets"
+ON public.verified_assets FOR INSERT
+TO authenticated
+WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update own verified assets"
+ON public.verified_assets FOR UPDATE
+TO authenticated
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete own verified assets"
+ON public.verified_assets FOR DELETE
+TO authenticated
+USING (auth.uid() = user_id);
+
+CREATE POLICY "Admin full manage verified assets"
+ON public.verified_assets FOR ALL
+TO authenticated
+USING (public.is_admin())
+WITH CHECK (public.is_admin());
+
+-- --------------------------------------------------------------------
+-- 13. DOMAIN BLOCKLIST POLICIES (Public Opt-Out)
+-- --------------------------------------------------------------------
+CREATE POLICY "Public read domain blocklist"
+ON public.domain_blocklist FOR SELECT
+USING (true);
+
+CREATE POLICY "Public insert domain opt-out"
+ON public.domain_blocklist FOR INSERT
+WITH CHECK (true);
+
+CREATE POLICY "Admin manage domain blocklist"
+ON public.domain_blocklist FOR ALL
+TO authenticated
+USING (public.is_admin())
+WITH CHECK (public.is_admin());
 -- ====================================================================
 -- TrafiLoop.org - Step 3: Seed Campaigns including oklaablog.blogspot.com
 -- ====================================================================

@@ -138,6 +138,28 @@ export interface SocialAccount {
   verified_at: string;
 }
 
+export type AssetType = 'website' | 'youtube' | 'instagram' | 'tiktok';
+export type AssetVerificationStatus = 'pending' | 'verified';
+
+export interface VerifiedAsset {
+  id: string;
+  user_id: string;
+  asset_type: AssetType;
+  identifier: string; // root domain (e.g. example.com) or social handle/channel ID
+  verification_token: string; // e.g. trafiloop-verify-abc12345 or TL-XXXXX
+  status: AssetVerificationStatus;
+  verified_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BlockedDomainEntry {
+  domain: string;
+  reason?: string;
+  requester_email?: string;
+  created_at: string;
+}
+
 export interface Referral {
   id: string;
   referrer_id: string;

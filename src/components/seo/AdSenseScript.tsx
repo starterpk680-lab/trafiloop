@@ -20,6 +20,7 @@ const PUBLIC_ALLOWED_PREFIXES = [
   '/privacy',
   '/dmca',
   '/traffic-policy',
+  '/block-domain',
   '/login',
   '/register',
 ];

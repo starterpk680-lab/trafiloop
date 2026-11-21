@@ -7,6 +7,7 @@ import { CreditLedgerItem } from '@/lib/types';
 import { formatCoins, formatRelativeTime } from '@/lib/utils';
 import { InlineError } from '@/components/ui/InlineError';
 import { WebsiteVerificationCard } from '@/components/profile/WebsiteVerificationCard';
+import { VerifiedAssetsManager } from '@/components/profile/VerifiedAssetsManager';
 import {
   UserCheck,
   Camera,
@@ -256,7 +257,8 @@ export default function ProfileAndSecurityPage() {
         </div>
       </div>
 
-      {/* Website Ownership Verification */}
+      {/* Website & Social Asset Ownership Verification */}
+      <VerifiedAssetsManager />
       <WebsiteVerificationCard />
 
       {/* Credit Ledger Section */}

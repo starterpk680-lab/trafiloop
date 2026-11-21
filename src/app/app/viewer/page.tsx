@@ -81,7 +81,14 @@ function ViewerContent() {
     );
   }
 
-  return <ViewerStage campaign={campaign} initialSession={session} />;
+  return (
+    <>
+      <head>
+        <meta name="robots" content="noindex, nofollow" />
+      </head>
+      <ViewerStage campaign={campaign} initialSession={session} />
+    </>
+  );
 }
 
 export default function ViewerPage() {

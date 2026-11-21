@@ -31,7 +31,7 @@ export function Footer() {
           <ul className="space-y-2 font-medium">
             <li><Link href="/website-traffic-exchange" className="hover:text-slate-900 dark:hover:text-white transition-colors">Website Traffic Exchange</Link></li>
             <li><Link href="/website-traffic-exchange" className="hover:text-slate-900 dark:hover:text-white transition-colors">Anti-Bounce Dwell Guard</Link></li>
-            <li><Link href="/website-traffic-exchange" className="hover:text-slate-900 dark:hover:text-white transition-colors">Real AdSense Impressions</Link></li>
+            <li><Link href="/block-domain" className="hover:text-slate-900 dark:hover:text-white transition-colors">Domain Opt-Out Blocklist</Link></li>
             <li><Link href="/app/views-for-views" className="hover:text-slate-900 dark:hover:text-white transition-colors">1:1 Reciprocal Loop</Link></li>
           </ul>
         </div>
@@ -52,6 +52,7 @@ export function Footer() {
             <li><Link href="/traffic-policy" className="hover:text-slate-900 dark:hover:text-white transition-colors">Exchange Traffic Policy</Link></li>
             <li><Link href="/terms" className="hover:text-slate-900 dark:hover:text-white transition-colors">Terms of Service</Link></li>
             <li><Link href="/privacy" className="hover:text-slate-900 dark:hover:text-white transition-colors">Privacy Policy</Link></li>
+            <li><Link href="/block-domain" className="hover:text-slate-900 dark:hover:text-white transition-colors">Domain Opt-Out</Link></li>
             <li><Link href="/dmca" className="hover:text-slate-900 dark:hover:text-white transition-colors">DMCA Takedown</Link></li>
             <li><a href="mailto:info@trafiloop.org" className="text-brand font-bold hover:underline transition-colors">Support (info@trafiloop.org)</a></li>
           </ul>
@@ -59,11 +60,12 @@ export function Footer() {
       </div>
 
       <div className="max-w-7xl mx-auto pt-8 border-t border-slate-200 dark:border-obsidian-border/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-slate-500 dark:text-slate-400 font-medium">
-        <p>&copy; {new Date().getFullYear()} TrafiLoop.org. All rights reserved. Enterprise-grade organic website traffic exchange.</p>
+        <p>&copy; {new Date().getFullYear()} TrafiLoop.org. All rights reserved. Peer-to-peer website and creator discovery platform.</p>
         <div className="flex flex-wrap items-center gap-6">
           <Link href="/terms" className="hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">Terms</Link>
           <Link href="/privacy" className="hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">Privacy</Link>
           <Link href="/traffic-policy" className="hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">Traffic Policy</Link>
+          <Link href="/block-domain" className="hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">Domain Opt-Out</Link>
           <Link href="/dmca" className="hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">DMCA</Link>
           <Link href="/login" className="hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">Publisher Sign In</Link>
         </div>

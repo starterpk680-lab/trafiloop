@@ -554,6 +554,9 @@ export default function HiddenAdminDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white p-6 sm:p-10 space-y-8 transition-colors">
+      <head>
+        <meta name="robots" content="noindex, nofollow" />
+      </head>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
         <div>

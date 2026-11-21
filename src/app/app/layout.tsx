@@ -14,15 +14,23 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const pathname = usePathname();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [loadTimedOut, setLoadTimedOut] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) {
+    const timer = setTimeout(() => {
+      setLoadTimedOut(true);
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if ((!loading || loadTimedOut) && !user) {
       const target = pathname || '/app/views-for-views';
       router.replace(`/register?redirect=${encodeURIComponent(target)}`);
     }
-  }, [user, loading, router, pathname]);
+  }, [user, loading, loadTimedOut, router, pathname]);
 
-  if (loading) {
+  if (loading && !loadTimedOut) {
     return <WorkspaceSkeleton />;
   }
 
@@ -61,6 +69,9 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white transition-colors">
+      <head>
+        <meta name="robots" content="noindex, nofollow" />
+      </head>
       {/* Desktop Sidebar */}
       <Sidebar className="hidden lg:flex" />
 
