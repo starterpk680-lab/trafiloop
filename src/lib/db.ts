@@ -1282,22 +1282,6 @@ class DatabaseManager {
       };
     }
 
-    // 2. Asset Ownership Verification: Creator must own and verify their asset before launching active campaigns
-    if (creator.role !== 'admin' && !this.isAssetVerified(creatorId, platform, targetUrl)) {
-      return {
-        success: false,
-        error: 'Asset Ownership Verification Required: You must verify ownership of this website domain or creator channel before launching an active campaign. Please complete verification in your dashboard.',
-      };
-    }
-
-    // One User = One Site Binding: Creator can only launch website campaigns for their registered domain or its subpages
-    if (platform === 'website' && creator.role !== 'admin' && creator.website_domain) {
-      const siteCheck = isUrlAllowedForRegisteredWebsite(targetUrl, creator.website_domain);
-      if (!siteCheck.allowed) {
-        return { success: false, error: siteCheck.error };
-      }
-    }
-
     let totalEscrow = 0;
     const wallet = this.getWallet(creatorId);
     if (!wallet) return { success: false, error: 'Wallet not found' };
@@ -1382,6 +1366,7 @@ class DatabaseManager {
   } {
     const viewer = this.getProfileById(viewerId);
     if (!viewer) return { success: false, error: 'Viewer not found' };
+    if (!viewer.email_verified) return { success: false, error: 'Please verify your email to participate in the exchange' };
 
     const campaign = this.getCampaignById(campaignId);
     if (!campaign) return { success: false, error: 'Campaign not found' };

@@ -71,14 +71,6 @@ export async function POST(req: NextRequest) {
     }
     const cleanTargetUrl = urlCheck.cleanUrl;
 
-    // One User = One Site Binding: Verify campaign target URL belongs to user's registered domain or its subpages
-    if (platform === 'website' && user.role !== 'admin' && user.website_domain) {
-      const siteCheck = isUrlAllowedForRegisteredWebsite(cleanTargetUrl, user.website_domain);
-      if (!siteCheck.allowed) {
-        return NextResponse.json({ error: siteCheck.error }, { status: 400 });
-      }
-    }
-
     const duration = Math.max(15, Math.min(300, Number(required_duration_sec) || 30));
     const quantity = Math.max(1, Number(target_quantity));
     const cost = mode === 'credit_paid' ? Math.max(1, Number(cost_per_action) || 15) : 0;
