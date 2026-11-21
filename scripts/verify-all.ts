@@ -220,6 +220,55 @@ async function runTests() {
   const adminBySysadmin = db.getProfileByUsername('sysadmin');
   assert(adminBySysadmin?.role === 'admin', 'getProfileByUsername(sysadmin) resolves to sole administrator');
 
+  console.log('\n--- 10. Testing Optional Email Verification for Campaign Launch ---');
+  const unverifiedUserId = 'unverified-user-' + Date.now();
+  const unverifiedProfile = {
+    id: unverifiedUserId,
+    username: 'unverified_creator_' + Math.floor(Math.random() * 1000),
+    display_name: 'Unverified Creator',
+    bio: 'Test Bio',
+    avatar_url: '',
+    email: `optional.${Date.now()}@gmail.com`,
+    email_verified: false, // Email is intentionally unverified
+    referral_code: 'UNV' + Math.floor(Math.random() * 10000),
+    referred_by: null,
+    welcome_bonus_claimed: false,
+    trust_score: 100,
+    streak_count: 0,
+    last_streak_at: null,
+    website_domain: 'unverified-site.example.com',
+    website_url: 'https://unverified-site.example.com',
+    website_verified: true,
+    is_suspended: false,
+    role: 'user' as const,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  db.createProfile(unverifiedProfile, 100); // 100 coins
+  // Pre-verify website asset
+  db.createAssetVerification(unverifiedUserId, 'website', 'unverified-site.example.com');
+  const unverifiedUserAsset = db.getVerifiedAssets(unverifiedUserId).find((a) => a.identifier === 'unverified-site.example.com');
+  if (unverifiedUserAsset) {
+    unverifiedUserAsset.status = 'verified';
+    unverifiedUserAsset.verified_at = new Date().toISOString();
+  }
+
+  const unverifiedCampaignRes = db.createCampaign(
+    unverifiedUserId,
+    'website',
+    'credit_paid',
+    'view',
+    'Unverified Campaign Test',
+    'https://unverified-site.example.com/blog',
+    30,
+    5,
+    15
+  );
+
+  assert(unverifiedCampaignRes.success === true, 'Unverified email user can successfully create and launch campaigns');
+  assert(unverifiedCampaignRes.campaign?.id !== undefined, 'Campaign ID generated for unverified user');
+
   console.log('\n====================================================');
   console.log(`Test Results: ${passed} Passed, ${failed} Failed`);
   console.log('====================================================');

@@ -49,11 +49,6 @@ export default function ViewsForViewsPage() {
   }, []);
 
   const handleStartSession = async (campaign: Campaign) => {
-    if (!user?.email_verified) {
-      warning('Email Verification Required', 'Please verify your email address before participating in the reciprocal loop.');
-      return;
-    }
-
     try {
       setStartingCampaignId(campaign.id);
       const res = await fetch('/api/exchange/start', {

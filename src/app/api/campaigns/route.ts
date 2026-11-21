@@ -44,13 +44,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  if (!user.email_verified) {
-    return NextResponse.json(
-      { error: 'Email verification required before creating campaigns' },
-      { status: 403 }
-    );
-  }
-
   if (user.is_suspended) {
     return NextResponse.json({ error: 'Account suspended' }, { status: 403 });
   }

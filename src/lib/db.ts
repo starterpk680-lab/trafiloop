@@ -1273,7 +1273,6 @@ class DatabaseManager {
   ): { success: boolean; error?: string; campaign?: Campaign } {
     const creator = this.getProfileById(creatorId);
     if (!creator) return { success: false, error: 'Creator not found' };
-    if (!creator.email_verified) return { success: false, error: 'Email verification required before creating campaigns' };
 
     // 1. Domain Blocklist Check: Block opted-out domains immediately
     if (this.isDomainBlocked(targetUrl)) {
@@ -1383,7 +1382,6 @@ class DatabaseManager {
   } {
     const viewer = this.getProfileById(viewerId);
     if (!viewer) return { success: false, error: 'Viewer not found' };
-    if (!viewer.email_verified) return { success: false, error: 'Please verify your email to participate in the exchange' };
 
     const campaign = this.getCampaignById(campaignId);
     if (!campaign) return { success: false, error: 'Campaign not found' };

@@ -51,11 +51,6 @@ export default function WatchToEarnPage() {
   }, [sortBy]);
 
   const handleStartSession = async (campaign: Campaign) => {
-    if (!user?.email_verified) {
-      warning('Email Verification Required', 'Please verify your email address to enter the exchange queue.');
-      return;
-    }
-
     try {
       setStartingCampaignId(campaign.id);
       const res = await fetch('/api/exchange/start', {

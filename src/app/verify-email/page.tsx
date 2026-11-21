@@ -303,6 +303,16 @@ function VerifyEmailContent() {
                 )}
               </button>
             </div>
+
+            {/* Optional Skip Option */}
+            <div className="pt-3 border-t border-slate-200 dark:border-white/5 text-center">
+              <Link
+                href="/app"
+                className="text-xs font-semibold text-slate-500 hover:text-brand dark:text-slate-400 dark:hover:text-brand-light transition-colors"
+              >
+                Skip for now &amp; go to Dashboard &rarr;
+              </Link>
+            </div>
           </form>
         )}
       </div>
