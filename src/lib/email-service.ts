@@ -25,7 +25,7 @@ function getTransporter(): Transporter | null {
         pass: SMTP_PASS,
       },
       tls: {
-        rejectUnauthorized: false, // Prevents certificate mismatches on custom cloud nodes
+        rejectUnauthorized: false,
       },
     });
   }
@@ -59,108 +59,157 @@ export async function sendVerificationEmail({ to, username, code, token }: SendV
     return { success: true, mocked: true };
   }
 
+  // Deliverability-optimized HTML Template (Table-based, CAN-SPAM / GDPR compliant)
   const htmlContent = `
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Verify your TrafiLoop.org account</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0b0f19; margin: 0; padding: 0; color: #f1f5f9; }
-    .container { max-width: 580px; margin: 40px auto; background-color: #111827; border: 1px solid #1e293b; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.5); }
-    .header { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); padding: 36px 32px; text-align: center; }
-    .logo-text { font-size: 26px; font-weight: 900; letter-spacing: -0.5px; color: #ffffff; text-decoration: none; margin: 0; }
-    .logo-badge { display: inline-block; background-color: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #ffffff; margin-top: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
-    .content { padding: 40px 32px; }
-    .greeting { font-size: 20px; font-weight: 800; color: #ffffff; margin-top: 0; margin-bottom: 12px; }
-    .text { font-size: 14px; line-height: 1.6; color: #94a3b8; margin-bottom: 24px; }
-    .bonus-card { background: rgba(79, 70, 229, 0.12); border: 1px solid rgba(79, 70, 229, 0.3); border-radius: 16px; padding: 16px; margin-bottom: 28px; text-align: center; }
-    .bonus-title { font-size: 15px; font-weight: 800; color: #a5b4fc; margin-bottom: 4px; }
-    .bonus-sub { font-size: 12px; color: #cbd5e1; margin: 0; }
-    .code-box { background-color: #0b0f19; border: 2px dashed #4f46e5; border-radius: 18px; padding: 24px 16px; text-align: center; margin: 28px 0; }
-    .code-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; color: #94a3b8; margin-bottom: 8px; }
-    .code-digits { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 38px; font-weight: 900; letter-spacing: 10px; color: #38bdf8; margin: 0; text-shadow: 0 0 20px rgba(56, 189, 248, 0.4); }
-    .code-expiry { font-size: 11px; color: #64748b; margin-top: 8px; }
-    .btn-container { text-align: center; margin: 32px 0 24px 0; }
-    .btn { display: inline-block; background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%); color: #ffffff !important; font-size: 15px; font-weight: 800; text-decoration: none; padding: 16px 36px; border-radius: 14px; box-shadow: 0 10px 25px rgba(79, 70, 229, 0.4); }
-    .link-fallback { font-size: 12px; color: #64748b; word-break: break-all; margin-top: 24px; line-height: 1.5; padding: 12px; background-color: #0b0f19; border-radius: 10px; border: 1px solid #1e293b; }
-    .link-fallback a { color: #818cf8; text-decoration: underline; }
-    .footer { border-top: 1px solid #1e293b; padding: 24px 32px; text-align: center; font-size: 11px; color: #64748b; line-height: 1.5; }
-    .footer a { color: #818cf8; text-decoration: none; }
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+  <title>TrafiLoop Verification Code</title>
+  <style type="text/css">
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
+    body { height: 100% !important; margin: 0 !important; padding: 0 !important; width: 100% !important; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f4f6f9; color: #1e293b; }
+    @media (prefers-color-scheme: dark) {
+      body { background-color: #0b0f19 !important; color: #f1f5f9 !important; }
+      .email-card { background-color: #111827 !important; border-color: #1f2937 !important; }
+      .code-display { background-color: #030712 !important; border-color: #374151 !important; }
+      .code-digits { color: #38bdf8 !important; }
+      .text-muted { color: #94a3b8 !important; }
+      .link-box { background-color: #030712 !important; border-color: #1f2937 !important; }
+      .footer-text { color: #64748b !important; border-color: #1f2937 !important; }
+    }
   </style>
 </head>
-<body>
-  <div class="container">
-    <div class="header">
-      <h1 class="logo-text">TrafiLoop.org</h1>
-      <span class="logo-badge">Security Verification</span>
-    </div>
+<body style="margin: 0; padding: 0; background-color: #f4f6f9;">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%" style="table-layout: fixed;">
+    <tr>
+      <td align="center" style="padding: 30px 15px 40px 15px;">
+        <!-- Container -->
+        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 560px;" class="email-card" style="background-color: #ffffff; border-radius: 20px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.06);">
+          <!-- Header Banner -->
+          <tr>
+            <td align="center" style="background: linear-gradient(135deg, #4338ca 0%, #6366f1 100%); padding: 32px 24px;">
+              <h1 style="margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -0.5px; color: #ffffff;">TrafiLoop<span style="color: #a5b4fc;">.org</span></h1>
+              <div style="display: inline-block; background-color: rgba(255,255,255,0.18); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; color: #ffffff; margin-top: 8px; letter-spacing: 0.5px;">ACCOUNT VERIFICATION</div>
+            </td>
+          </tr>
 
-    <div class="content">
-      <h2 class="greeting">Welcome, @${username}! 👋</h2>
-      <p class="text">
-        Thank you for joining <strong>TrafiLoop.org</strong> — the zero-bot, dwell-time verified organic website traffic exchange network.
-      </p>
+          <!-- Content Body -->
+          <tr>
+            <td style="padding: 36px 32px 28px 32px; background-color: #ffffff;" class="email-card">
+              <h2 style="margin: 0 0 12px 0; font-size: 18px; font-weight: 800; color: #0f172a;" class="text-heading">Hello, @${username}</h2>
+              <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #475569;" class="text-muted">
+                Thank you for registering on <strong>TrafiLoop.org</strong>. Please confirm your email address to complete your account activation and access the exchange.
+              </p>
 
-      <div class="bonus-card">
-        <div class="bonus-title">🎁 100 Free Starter Credits Waiting</div>
-        <p class="bonus-sub">Complete verification to atomically unlock and deposit 100 credits into your wallet.</p>
-      </div>
+              <!-- Verification Code Box -->
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 24px 0;">
+                <tr>
+                  <td align="center" style="background-color: #f8fafc; border: 2px dashed #6366f1; border-radius: 16px; padding: 22px 16px;" class="code-display">
+                    <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; color: #6366f1; margin-bottom: 6px;">Your 6-Digit Verification Code</div>
+                    <div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 36px; font-weight: 900; letter-spacing: 8px; color: #1e1b4b;" class="code-digits">${code}</div>
+                    <div style="font-size: 11px; color: #64748b; margin-top: 6px;">This code is valid for 24 hours. Do not share it with anyone.</div>
+                  </td>
+                </tr>
+              </table>
 
-      <!-- 1. The 6-Digit Code -->
-      <div class="code-box">
-        <div class="code-label">Your 6-Digit Verification Code</div>
-        <div class="code-digits">${code}</div>
-        <div class="code-expiry">⏱️ Valid for 24 hours. Do not share this code with anyone.</div>
-      </div>
+              <!-- 1-Click Verification Button -->
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin: 28px 0 16px 0;">
+                <tr>
+                  <td align="center">
+                    <a href="${verifyUrl}" target="_blank" style="display: inline-block; background-color: #4f46e5; color: #ffffff; font-size: 14px; font-weight: 700; text-decoration: none; padding: 14px 32px; border-radius: 12px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);">
+                      Verify Email Address Directly &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
 
-      <!-- 2. One-Click Instant Verification Button -->
-      <div class="btn-container">
-        <a href="${verifyUrl}" target="_blank" class="btn">
-          Verify My Email &amp; Unlock 100 Credits →
-        </a>
-      </div>
+              <p style="margin: 0 0 16px 0; font-size: 12px; line-height: 1.5; color: #64748b; text-align: center;">
+                Clicking the button will verify your email immediately without needing to re-type the code.
+              </p>
 
-      <p class="text" style="font-size: 12px; text-align: center; color: #64748b; margin-top: 8px;">
-        Clicking the button will automatically verify your account with zero typing required.
-      </p>
+              <!-- Fallback Direct Link Box -->
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-top: 20px;">
+                <tr>
+                  <td style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; font-size: 11px; color: #64748b; word-break: break-all; line-height: 1.5;" class="link-box">
+                    If the button does not work, copy and paste this link into your browser:<br />
+                    <a href="${verifyUrl}" style="color: #4f46e5; text-decoration: underline;">${verifyUrl}</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
 
-      <!-- Fallback Link -->
-      <div class="link-fallback">
-        Or copy and paste this link in your browser:<br>
-        <a href="${verifyUrl}">${verifyUrl}</a>
-      </div>
-    </div>
-
-    <div class="footer">
-      <p style="margin: 0 0 8px 0;">
-        If you did not request this registration, please safely ignore this email.
-      </p>
-      <p style="margin: 0;">
-        Need help? Contact support at <a href="mailto:info@trafiloop.org">info@trafiloop.org</a><br>
-        &copy; ${new Date().getFullYear()} TrafiLoop.org. All rights reserved.
-      </p>
-    </div>
-  </div>
+          <!-- Footer -->
+          <tr>
+            <td style="padding: 24px 32px; border-top: 1px solid #e2e8f0; background-color: #f8fafc; font-size: 11px; line-height: 1.6; color: #64748b; text-align: center;" class="footer-text">
+              <p style="margin: 0 0 8px 0;">
+                If you did not create an account on TrafiLoop.org, you can safely disregard this message.
+              </p>
+              <p style="margin: 0;">
+                TrafiLoop.org &bull; 100% Real Human Website Traffic Exchange<br />
+                Support inquiries: <a href="mailto:info@trafiloop.org" style="color: #4f46e5; text-decoration: none;">info@trafiloop.org</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>
 `;
 
+  // Deliverability-optimized Plain Text Version
+  const textContent = [
+    `TrafiLoop.org — Account Verification`,
+    `=====================================`,
+    ``,
+    `Hello, @${username}!`,
+    ``,
+    `Thank you for registering on TrafiLoop.org. Please confirm your email address to complete your account setup.`,
+    ``,
+    `Your 6-Digit Verification Code: ${code}`,
+    `(Valid for 24 hours)`,
+    ``,
+    `Or verify instantly with this one-click link:`,
+    `${verifyUrl}`,
+    ``,
+    `-------------------------------------`,
+    `If you did not register for TrafiLoop.org, you can safely ignore this email.`,
+    `Need help? Contact support: info@trafiloop.org`,
+    `© ${new Date().getFullYear()} TrafiLoop.org. All rights reserved.`,
+  ].join('\n');
+
   try {
     const info = await transport.sendMail({
-      from: `"TrafiLoop Security" <${SMTP_USER}>`,
+      from: `"TrafiLoop" <${SMTP_USER}>`,
       to,
       replyTo: 'info@trafiloop.org',
-      subject: `Your TrafiLoop Verification Code: ${code}`,
-      text: `Welcome to TrafiLoop.org, @${username}!\n\nYour 6-digit verification code is: ${code}\n\nOr verify directly with one click:\n${verifyUrl}\n\nUpon verification, 100 Free Starter Credits will be deposited into your account.\n\nNeed assistance? Contact info@trafiloop.org`,
+      subject: `TrafiLoop Verification Code: ${code}`,
+      text: textContent,
       html: htmlContent,
+      messageId: `<verify-${code}-${Date.now()}@trafiloop.org>`,
+      headers: {
+        'X-Entity-Ref-ID': `trafiloop-verify-${code}`,
+        'List-Unsubscribe': `<mailto:info@trafiloop.org?subject=Unsubscribe>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        'X-Auto-Response-Suppress': 'OOF, AutoReply',
+        'Auto-Submitted': 'auto-generated',
+        'X-Report-Abuse': 'Please report abuse to info@trafiloop.org',
+      },
     });
 
     console.log(`[EMAIL] Verification email sent to ${to} (ID: ${info.messageId})`);
     return { success: true, messageId: info.messageId };
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'SMTP delivery failed';
     console.error('[EMAIL ERROR] Failed to send email via SMTP:', err);
-    return { success: false, error: err?.message || 'SMTP delivery failed' };
+    return { success: false, error: message };
   }
 }
