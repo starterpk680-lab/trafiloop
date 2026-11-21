@@ -44,6 +44,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
+  // Mandatory Email Verification Gate for Campaign Launching
+  if (!user.email_verified) {
+    return NextResponse.json(
+      {
+        error:
+          'Email verification required: Please verify your email address to launch campaigns. Check your inbox for your 6-digit code or 1-click verification link.',
+      },
+      { status: 403 }
+    );
+  }
+
   if (user.is_suspended) {
     return NextResponse.json({ error: 'Account suspended' }, { status: 403 });
   }

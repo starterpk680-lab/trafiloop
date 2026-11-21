@@ -82,6 +82,9 @@ function VerifyEmailContent() {
         triggerCelebration();
         success('Email Verified!', 'Your 100 Free Starter Credits have been unlocked!');
         await refreshUser();
+        setTimeout(() => {
+          router.push('/app');
+        }, 1200);
       } else {
         setErrorMessage(data.error || 'Verification link expired or invalid. Please enter your 6-digit code below.');
       }
@@ -119,6 +122,9 @@ function VerifyEmailContent() {
         triggerCelebration();
         success('Verification Successful!', '100 Free Starter Credits added to your balance.');
         await refreshUser();
+        setTimeout(() => {
+          router.push('/app');
+        }, 1200);
       } else {
         setErrorMessage(data.error || 'Incorrect code. Please double-check the code in your email.');
       }
@@ -196,8 +202,8 @@ function VerifyEmailContent() {
 
         {/* State 2: Verified Successfully */}
         {verifiedSuccess && !verifyingToken && (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center space-y-2">
+          <div className="space-y-6 animate-fadeIn text-center">
+            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
               <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-mono text-xs font-bold">
                 Verification Complete
               </span>
@@ -205,29 +211,33 @@ function VerifyEmailContent() {
                 +100 Free Credits Deposited!
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                You can now launch your first website traffic campaign or browse other creators to earn more coins.
+                Email confirmed! Auto-redirecting you to your dashboard now...
               </p>
             </div>
 
-            <button
-              onClick={() => router.push('/app')}
-              className="w-full py-3.5 px-4 rounded-2xl text-xs font-black bg-brand hover:bg-brand-dark text-white shadow-lg shadow-brand/20 transition-all flex items-center justify-center gap-2 group hover:scale-[1.02]"
-            >
-              <span>Go to Your Dashboard</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </button>
+            <div className="flex items-center justify-center gap-2 text-xs font-bold text-brand animate-pulse">
+              <RotateCw className="w-4 h-4 animate-spin" />
+              <span>Redirecting to your dashboard...</span>
+            </div>
           </div>
         )}
 
         {/* State 3: Code Entry Form */}
         {!verifyingToken && !verifiedSuccess && (
           <form onSubmit={handleCodeSubmit} className="space-y-5">
-            {/* Starter Bonus Reminder */}
-            <div className="p-3 rounded-2xl bg-brand/10 border border-brand/20 flex items-center gap-2.5 text-xs text-brand-dark dark:text-brand-light font-medium">
-              <Gift className="w-4 h-4 text-brand shrink-0" />
-              <span>
-                <strong>100 Free Starter Credits</strong> unlock immediately upon verification.
-              </span>
+            {/* Verification Methods Info Box */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+              <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
+                <ShieldCheck className="w-4 h-4 text-brand" />
+                <span>Two Ways to Verify:</span>
+              </div>
+              <ul className="space-y-1 text-[11px] list-disc list-inside text-slate-500 dark:text-slate-400 font-medium">
+                <li><strong className="text-slate-700 dark:text-slate-200">By Code:</strong> Enter the 6-digit code sent to your email below.</li>
+                <li><strong className="text-slate-700 dark:text-slate-200">By Link:</strong> Click the direct 1-click verification link in your email.</li>
+              </ul>
+              <p className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold pt-1 border-t border-slate-200/60 dark:border-white/5">
+                * Email verification is required to launch campaigns and claim your 100 starter credits.
+              </p>
             </div>
 
             {/* Error Message */}

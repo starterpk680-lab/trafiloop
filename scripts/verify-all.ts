@@ -220,9 +220,11 @@ async function runTests() {
   const adminBySysadmin = db.getProfileByUsername('sysadmin');
   assert(adminBySysadmin?.role === 'admin', 'getProfileByUsername(sysadmin) resolves to sole administrator');
 
-  console.log('\n--- 10. Testing Optional Site & Email Verification for Campaign Launching ---');
+  console.log('\n--- 10. Testing Email Verification Gate & Optional Site Verification ---');
   // Create an unverified test user
   const unverifiedUserId = `unverified-user-${Date.now()}`;
+  const unverifiedCode = '654321';
+  const unverifiedToken = 'tok_test_optional_123';
   db.createProfile({
     id: unverifiedUserId,
     username: `unverified_${Date.now()}`,
@@ -232,6 +234,8 @@ async function runTests() {
     email: `unverified-${Date.now()}@example.com`,
     canonical_email: `unverified-${Date.now()}@example.com`,
     email_verified: false, // Email NOT verified
+    email_verification_code: unverifiedCode,
+    email_verification_token: unverifiedToken,
     referral_code: `REF_${Date.now()}`,
     referred_by: null,
     welcome_bonus_claimed: false,
@@ -250,8 +254,27 @@ async function runTests() {
     updated_at: new Date().toISOString(),
   }, 0);
 
-  // Unverified user launches a 1:1 reciprocal campaign for an unverified website
-  const unverifiedCamp = db.createCampaign(
+  // 1. Unverified email user tries to launch campaign -> MUST fail
+  const blockedCamp = db.createCampaign(
+    unverifiedUserId,
+    'website',
+    'reciprocal_1to1',
+    'view',
+    'Blocked Campaign',
+    'https://my-unverified-site.com/blog',
+    30,
+    50,
+    0
+  );
+  assert(blockedCamp.success === false, 'Campaign launch blocked when email is unverified');
+  assert(blockedCamp.error?.includes('Email verification required'), 'Error mentions email verification required');
+
+  // 2. User confirms their email
+  const verifyResUnverified = db.verifyEmail(unverifiedUserId, unverifiedCode);
+  assert(verifyResUnverified.success === true, 'Email successfully verified');
+
+  // 3. User launches campaign with verified email, but UNVERIFIED site -> MUST succeed (Site verification is optional)
+  const allowedCamp = db.createCampaign(
     unverifiedUserId,
     'website',
     'reciprocal_1to1',
@@ -262,8 +285,8 @@ async function runTests() {
     50,
     0
   );
-  assert(unverifiedCamp.success === true, 'Campaign launched successfully without requiring email or site verification');
-  assert(unverifiedCamp.campaign?.status === 'active', 'Campaign is active in the queue');
+  assert(allowedCamp.success === true, 'Campaign launched successfully for unverified website once email is confirmed');
+  assert(allowedCamp.campaign?.status === 'active', 'Campaign is active in the queue');
 
   console.log('\n====================================================');
   console.log(`Test Results: ${passed} Passed, ${failed} Failed`);

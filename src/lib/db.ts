@@ -1274,6 +1274,14 @@ class DatabaseManager {
     const creator = this.getProfileById(creatorId);
     if (!creator) return { success: false, error: 'Creator not found' };
 
+    // Mandatory Email Verification for Campaign Launching
+    if (!creator.email_verified) {
+      return {
+        success: false,
+        error: 'Email verification required: Please verify your email address to launch campaigns. Check your inbox for your 6-digit code or 1-click verification link.',
+      };
+    }
+
     // 1. Domain Blocklist Check: Block opted-out domains immediately
     if (this.isDomainBlocked(targetUrl)) {
       return {

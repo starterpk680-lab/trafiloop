@@ -244,12 +244,15 @@ function RegisterForm() {
 
       {/* Main Card */}
       <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 shadow-xl space-y-6">
-        {/* Starter Bonus Banner */}
-        <div className="p-3.5 rounded-2xl bg-brand/10 border border-brand/20 flex items-center gap-3 text-xs text-brand-dark dark:text-brand-light font-medium">
-          <Gift className="w-5 h-5 text-brand shrink-0" />
-          <span>
-            <strong className="font-black">100 Free Starter Credits</strong> are unlocked atomically upon non-disposable email confirmation.
-          </span>
+        {/* Starter Bonus & Email Verification Information Banner */}
+        <div className="p-4 rounded-2xl bg-brand/10 border border-brand/20 space-y-1.5 text-xs text-brand-dark dark:text-brand-light font-medium">
+          <div className="flex items-center gap-2">
+            <Gift className="w-4 h-4 text-brand shrink-0" />
+            <strong className="font-black text-slate-900 dark:text-white">100 Free Starter Credits Included</strong>
+          </div>
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            After registering, you can verify your email immediately using your 6-digit code or the 1-click link in your email. You can explore the dashboard anytime, but email verification is required before launching campaigns.
+          </p>
         </div>
 
         {/* Unified Full-Width Form Flow with Clean Vertical Rhythm */}

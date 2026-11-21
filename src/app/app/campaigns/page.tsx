@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Campaign, CampaignMode } from '@/lib/types';
 import { CampaignCard } from '@/components/dashboard/CampaignCard';
 import { CampaignCardSkeleton } from '@/components/ui/ShimmerSkeleton';
@@ -18,6 +19,8 @@ import {
   ArrowRight,
   ShieldCheck,
   X,
+  Mail,
+  AlertCircle,
 } from 'lucide-react';
 
 export default function MyCampaignsPage() {
@@ -98,6 +101,11 @@ export default function MyCampaignsPage() {
   const handleLaunchCampaign = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    if (!user?.email_verified) {
+      setFormError('Email Verification Required: Please verify your email before launching campaigns. Check your inbox for your 6-digit code or 1-click link.');
+      return;
+    }
 
     if (!title.trim() || !targetUrl.trim()) {
       setFormError('Title and Target Web URL are required');
@@ -183,6 +191,37 @@ export default function MyCampaignsPage() {
           <span>Launch New Website Campaign</span>
         </button>
       </div>
+
+      {/* Mandatory Email Verification Notice Banner */}
+      {!user?.email_verified && (
+        <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-transparent p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm animate-fadeIn">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <Mail className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black text-slate-900 dark:text-white">
+                  Email Verification Required to Launch Campaigns
+                </span>
+                <span className="text-[10px] font-black bg-amber-500 text-white px-2 py-0.5 rounded-full">
+                  Locked
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium mt-0.5">
+                You can browse your dashboard and the platform, but you cannot launch a campaign until you confirm your email. Enter your 6-digit code or click the 1-click link sent to {user?.email}.
+              </p>
+            </div>
+          </div>
+          <Link
+            href={`/verify-email?email=${encodeURIComponent(user?.email || '')}`}
+            className="px-4 py-2 rounded-xl text-xs font-black bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all flex items-center gap-1.5 hover:scale-[1.02] shrink-0"
+          >
+            <span>Verify Email Now</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
 
       {/* Escrow & Queue Delivery Guarantee Banner */}
       <div className="rounded-2xl border border-emerald-300 dark:border-emerald-500/30 bg-gradient-to-r from-emerald-50/70 to-white dark:from-emerald-950/20 dark:to-obsidian-card p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm dark:shadow-none transition-colors">
@@ -273,6 +312,25 @@ export default function MyCampaignsPage() {
             </div>
 
             <form onSubmit={handleLaunchCampaign} className="space-y-4 text-xs">
+              {/* Mandatory Email Verification Alert inside modal */}
+              {!user?.email_verified && (
+                <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+                  <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <strong className="block font-black">Email Verification Required to Launch</strong>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      You can prepare your campaign settings now, but your email address must be confirmed before it can be submitted and activated in the queue.
+                    </p>
+                    <Link
+                      href={`/verify-email?email=${encodeURIComponent(user?.email || '')}`}
+                      className="inline-flex items-center gap-1 font-bold text-brand hover:underline pt-0.5"
+                    >
+                      Enter 6-digit code or verify &rarr;
+                    </Link>
+                  </div>
+                </div>
+              )}
+
               {/* Channel Indicator Badge */}
               <div className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/20 flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -367,11 +425,9 @@ export default function MyCampaignsPage() {
                   required
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono focus:outline-none focus:border-brand"
                 />
-                {user?.website_domain && (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Your campaign URL must belong to your registered site (<strong>{user.website_domain}</strong>) or any of its subpages.
-                  </p>
-                )}
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Site ownership verification is optional. Any valid website or blog URL can be submitted.
+                </p>
               </div>
 
               {/* Duration & Quantity Grid */}
