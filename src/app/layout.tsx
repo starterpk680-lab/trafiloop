@@ -72,6 +72,20 @@ export async function generateMetadata(): Promise<Metadata> {
       creator: '@trafiloop',
       images: [`${APP_CONFIG.domain}/og-preview.png`],
     },
+    icons: {
+      icon: [
+        { url: '/favicon.ico', sizes: 'any' },
+        { url: '/favicon.svg', type: 'image/svg+xml' },
+        { url: '/icon.png', sizes: '48x48', type: 'image/png' },
+        { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+      ],
+      apple: [
+        { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+      ],
+      shortcut: ['/favicon.ico'],
+    },
+    manifest: '/site.webmanifest',
     verification: {
       google: gscVerification || undefined,
     },
@@ -97,6 +111,14 @@ export default function RootLayout({
             content={gscToken}
           />
         )}
+
+        {/* Branded Favicon for Google Search & Browsers */}
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="icon" type="image/png" sizes="48x48" href="/icon.png" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+        <link rel="manifest" href="/site.webmanifest" />
 
         {/* Structured JSON-LD Schemas for Google Sitelinks */}
         <JsonLd />
