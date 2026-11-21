@@ -213,3 +213,200 @@ export async function sendVerificationEmail({ to, username, code, token }: SendV
     return { success: false, error: message };
   }
 }
+
+export interface SendAdminNotificationOptions {
+  to: string;
+  username: string;
+  subject: string;
+  message: string;
+  actionType: 'warning' | 'ban' | 'delete' | 'info';
+  reason?: string;
+}
+
+export async function sendAdminNotificationEmail({
+  to,
+  username,
+  subject,
+  message,
+  actionType,
+  reason,
+}: SendAdminNotificationOptions): Promise<{
+  success: boolean;
+  messageId?: string;
+  mocked?: boolean;
+  error?: string;
+}> {
+  const transport = getTransporter();
+
+  // If no SMTP credentials provided, log the administrative email dispatch
+  if (!transport) {
+    console.log('\n============================================================');
+    console.log(`📧 [MOCK ADMIN EMAIL: ${actionType.toUpperCase()}] To:`, to);
+    console.log('👤 Username:', username);
+    console.log('📝 Subject:', subject);
+    console.log('💬 Message:', message);
+    if (reason) console.log('⚠️ Reason:', reason);
+    console.log('============================================================\n');
+    return { success: true, mocked: true };
+  }
+
+  let bannerGradient = 'linear-gradient(135deg, #4338ca 0%, #6366f1 100%)';
+  let badgeLabel = 'ADMINISTRATIVE NOTICE';
+  let badgeBg = 'rgba(255, 255, 255, 0.18)';
+
+  if (actionType === 'ban') {
+    bannerGradient = 'linear-gradient(135deg, #991b1b 0%, #dc2626 100%)';
+    badgeLabel = 'ACCOUNT SUSPENSION NOTICE';
+    badgeBg = 'rgba(255, 255, 255, 0.22)';
+  } else if (actionType === 'delete') {
+    bannerGradient = 'linear-gradient(135deg, #334155 0%, #475569 100%)';
+    badgeLabel = 'ACCOUNT REMOVAL NOTICE';
+    badgeBg = 'rgba(255, 255, 255, 0.20)';
+  } else if (actionType === 'warning') {
+    bannerGradient = 'linear-gradient(135deg, #b45309 0%, #d97706 100%)';
+    badgeLabel = 'OFFICIAL POLICY WARNING';
+    badgeBg = 'rgba(255, 255, 255, 0.22)';
+  }
+
+  const safeMessageHtml = message
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br />');
+
+  const safeReasonHtml = reason
+    ? reason.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    : '';
+
+  const htmlContent = `
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>${subject}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f4f6f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%" style="table-layout: fixed;">
+    <tr>
+      <td align="center" style="padding: 30px 15px 40px 15px;">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 580px; background-color: #ffffff; border-radius: 20px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
+          <!-- Header Banner -->
+          <tr>
+            <td align="center" style="background: ${bannerGradient}; padding: 32px 24px;">
+              <h1 style="margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -0.5px; color: #ffffff;">TrafiLoop<span style="opacity: 0.8;">.org</span></h1>
+              <div style="display: inline-block; background-color: ${badgeBg}; padding: 5px 14px; border-radius: 20px; font-size: 11px; font-weight: 800; color: #ffffff; margin-top: 10px; letter-spacing: 0.8px;">
+                ${badgeLabel}
+              </div>
+            </td>
+          </tr>
+
+          <!-- Message Body -->
+          <tr>
+            <td style="padding: 32px 32px 28px 32px;">
+              <p style="margin: 0 0 16px 0; font-size: 15px; line-height: 1.6; color: #334155;">
+                Hello <strong>@${username}</strong>,
+              </p>
+
+              <div style="font-size: 14px; line-height: 1.7; color: #1e293b; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px 22px; margin-bottom: 22px;">
+                ${safeMessageHtml}
+              </div>
+
+              ${
+                safeReasonHtml
+                  ? `
+              <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #ef4444; border-radius: 10px; padding: 14px 18px; margin-bottom: 22px;">
+                <strong style="color: #991b1b; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">Specified Reason:</strong>
+                <p style="margin: 6px 0 0 0; color: #7f1d1d; font-size: 13px; line-height: 1.5;">${safeReasonHtml}</p>
+              </div>`
+                  : ''
+              }
+
+              ${
+                actionType === 'ban'
+                  ? `
+              <div style="text-align: center; margin-top: 24px;">
+                <a href="${SITE_URL}/login" style="display: inline-block; background-color: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 800; font-size: 13px; padding: 12px 26px; border-radius: 12px; box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);">
+                  Log In &amp; Submit Ban Appeal &rarr;
+                </a>
+              </div>`
+                  : actionType === 'delete'
+                  ? `
+              <div style="text-align: center; margin-top: 24px;">
+                <a href="${SITE_URL}/register" style="display: inline-block; background-color: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 800; font-size: 13px; padding: 12px 26px; border-radius: 12px; box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);">
+                  Register New Account &rarr;
+                </a>
+              </div>`
+                  : `
+              <div style="text-align: center; margin-top: 24px;">
+                <a href="${SITE_URL}/app" style="display: inline-block; background-color: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 800; font-size: 13px; padding: 12px 26px; border-radius: 12px; box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);">
+                  Go to Your Workspace &rarr;
+                </a>
+              </div>`
+              }
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding: 24px 32px; border-top: 1px solid #e2e8f0; background-color: #f8fafc; font-size: 11px; line-height: 1.6; color: #64748b; text-align: center;">
+              <p style="margin: 0 0 6px 0;">
+                This is an official administrative notice regarding your account on <strong>TrafiLoop.org</strong>.
+              </p>
+              <p style="margin: 0;">
+                TrafiLoop.org Security &amp; Compliance Team &bull; <a href="mailto:info@trafiloop.org" style="color: #4f46e5; text-decoration: none;">info@trafiloop.org</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+`;
+
+  const textContent = [
+    `TrafiLoop.org — ${badgeLabel}`,
+    `=====================================`,
+    ``,
+    `Hello, @${username}!`,
+    ``,
+    message,
+    ``,
+    reason ? `Reason: ${reason}\n` : '',
+    actionType === 'ban'
+      ? `If you believe this suspension was made in error, submit an appeal at: ${SITE_URL}/login`
+      : actionType === 'delete'
+      ? `You may re-register at any time at: ${SITE_URL}/register`
+      : `Visit your dashboard at: ${SITE_URL}/app`,
+    ``,
+    `-------------------------------------`,
+    `TrafiLoop.org Security & Compliance Team`,
+    `Support: info@trafiloop.org`,
+  ].join('\n');
+
+  try {
+    const info = await transport.sendMail({
+      from: `"TrafiLoop Administration" <${SMTP_USER}>`,
+      to,
+      replyTo: 'info@trafiloop.org',
+      subject,
+      text: textContent,
+      html: htmlContent,
+      headers: {
+        'X-Entity-Ref-ID': `trafiloop-admin-${Date.now()}`,
+        'X-Auto-Response-Suppress': 'OOF, AutoReply',
+        'Auto-Submitted': 'auto-generated',
+      },
+    });
+
+    console.log(`[EMAIL] Admin notification (${actionType}) sent to ${to} (ID: ${info.messageId})`);
+    return { success: true, messageId: info.messageId };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'SMTP delivery failed';
+    console.error('[EMAIL ERROR] Failed to dispatch admin email:', err);
+    return { success: false, error: errorMsg };
+  }
+}

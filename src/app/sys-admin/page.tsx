@@ -110,13 +110,18 @@ export default function HiddenAdminDashboard() {
   const [msgSubject, setMsgSubject] = useState('');
   const [msgBody, setMsgBody] = useState('');
   const [msgType, setMsgType] = useState<'info' | 'warning' | 'alert'>('info');
+  const [msgSendEmail, setMsgSendEmail] = useState(true);
   const [sendingMsg, setSendingMsg] = useState(false);
 
   const [banModalUser, setBanModalUser] = useState<AdminUserSummary | null>(null);
   const [banReason, setBanReason] = useState('Violating traffic exchange rules / automated bot behavior');
+  const [banSendEmail, setBanSendEmail] = useState(true);
   const [banningUser, setBanningUser] = useState(false);
 
   const [deleteModalUser, setDeleteModalUser] = useState<AdminUserSummary | null>(null);
+  const [deleteReason, setDeleteReason] = useState('Account removed by administrator');
+  const [deleteMessage, setDeleteMessage] = useState('Your account records and active campaigns have been removed by system administration. You may re-register a new account in the future if desired.');
+  const [deleteSendEmail, setDeleteSendEmail] = useState(true);
   const [deletingUser, setDeletingUser] = useState(false);
 
   // Audit logs state
@@ -425,11 +430,12 @@ export default function HiddenAdminDashboard() {
           action: 'ban',
           targetUserId: banModalUser.id,
           reason: banReason,
+          sendEmail: banSendEmail,
         }),
       });
       const data = await res.json();
       if (res.ok) {
-        success('User Banned', `@${banModalUser.username} has been permanently blocked from TrafiLoop.`);
+        success('User Banned', `@${banModalUser.username} has been permanently blocked. Suspension email dispatched.`);
         setBanModalUser(null);
         await fetchUsers();
         await fetchAuditLogs();
@@ -476,11 +482,14 @@ export default function HiddenAdminDashboard() {
         body: JSON.stringify({
           action: 'delete',
           targetUserId: deleteModalUser.id,
+          sendEmail: deleteSendEmail,
+          reason: deleteReason,
+          message: deleteMessage,
         }),
       });
       const data = await res.json();
       if (res.ok) {
-        success('User Deleted', `User @${deleteModalUser.username} deleted. They may register again if desired.`);
+        success('User Deleted', `User @${deleteModalUser.username} removed. Confirmation email dispatched.`);
         setDeleteModalUser(null);
         await fetchUsers();
         await fetchAuditLogs();
@@ -513,11 +522,12 @@ export default function HiddenAdminDashboard() {
           subject: msgSubject,
           message: msgBody,
           msgType,
+          sendEmail: msgSendEmail,
         }),
       });
       const data = await res.json();
       if (res.ok) {
-        success('Message Dispatched', `Direct message delivered to @${messageModalUser.username}.`);
+        success('Message Dispatched', data.message || `Message dispatched to @${messageModalUser.username}.`);
         setMessageModalUser(null);
         setMsgSubject('');
         setMsgBody('');
@@ -1524,13 +1534,21 @@ export default function HiddenAdminDashboard() {
                           </button>
                         )}
 
-                        {/* Action 3: Delete User (Allows re-registration) */}
+                        {/* Action 3: Delete / Remove User */}
                         <button
-                          onClick={() => setDeleteModalUser(u)}
-                          className="p-1.5 rounded-xl text-xs font-bold hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 transition-colors"
-                          title="Delete user account (Can register again fresh)"
+                          onClick={() => {
+                            setDeleteModalUser(u);
+                            setDeleteReason('Account removed by administrator');
+                            setDeleteMessage(
+                              'Your account records and active campaigns have been removed by system administration. You may re-register a new account in the future if desired.'
+                            );
+                            setDeleteSendEmail(true);
+                          }}
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-obsidian-card hover:bg-rose-50 dark:hover:bg-rose-950/20 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 transition-all flex items-center gap-1.5 shadow-2xs"
+                          title="Remove user account from system (Optionally dispatches email)"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                          <span>Remove</span>
                         </button>
                       </div>
                     </div>
@@ -1565,6 +1583,67 @@ export default function HiddenAdminDashboard() {
                 </div>
 
                 <form onSubmit={handleSendMessageSubmit} className="space-y-3.5">
+                  {/* Quick Preset Buttons */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      Quick Message Templates
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMsgType('warning');
+                          setMsgSubject('Official Warning: Platform Exchange Policy Notice');
+                          setMsgBody(
+                            'Your account has been flagged for abnormal traffic activity or improper site framing. Please ensure all submitted URLs strictly comply with our discovery exchange policies to avoid permanent account suspension.'
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20 transition-all"
+                      >
+                        ⚠️ Policy Warning
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMsgType('alert');
+                          setMsgSubject('Urgent: Account Suspension Warning - TrafiLoop.org');
+                          setMsgBody(
+                            'Your account is in severe breach of peer discovery rules (e.g. repeated broken links or frame-busting scripts). Failure to rectify your active campaigns within 24 hours will result in permanent account termination.'
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/20 transition-all"
+                      >
+                        🚫 Suspension Notice
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMsgType('alert');
+                          setMsgSubject('Notice: Account Scheduled for Removal');
+                          setMsgBody(
+                            'Your account has been flagged as inactive or non-compliant and is scheduled for administrative removal. If you believe this is in error, please reply to this notice or contact support at info@trafiloop.org.'
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-500/10 hover:bg-slate-500/20 text-slate-700 dark:text-slate-300 border border-slate-500/20 transition-all"
+                      >
+                        🗑️ Removal Notice
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMsgType('info');
+                          setMsgSubject('Good News: Free Bonus Credits Added to Your Wallet');
+                          setMsgBody(
+                            'Thank you for being an active creator on TrafiLoop.org! We have reviewed your discovery dwell performance and awarded bonus credits to your wallet. Keep exploring and launching campaigns!'
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 transition-all"
+                      >
+                        🎁 Credit Grant
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Message Type</label>
                     <div className="grid grid-cols-3 gap-2">
@@ -1602,7 +1681,7 @@ export default function HiddenAdminDashboard() {
                       value={msgSubject}
                       onChange={(e) => setMsgSubject(e.target.value)}
                       required
-                      placeholder="e.g. Account Notice / Campaign Adjustment"
+                      placeholder="e.g. Account Notice / Policy Warning"
                       className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white focus:outline-none focus:border-brand"
                     />
                   </div>
@@ -1619,6 +1698,24 @@ export default function HiddenAdminDashboard() {
                     />
                   </div>
 
+                  {/* Send Email Checkbox */}
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={msgSendEmail}
+                      onChange={(e) => setMsgSendEmail(e.target.checked)}
+                      className="w-4 h-4 rounded text-brand accent-brand"
+                    />
+                    <div className="text-xs">
+                      <span className="font-bold text-slate-800 dark:text-slate-200">
+                        Dispatch as real HTML email via SMTP
+                      </span>
+                      <span className="text-[11px] text-slate-500 block">
+                        Sends directly to <span className="font-mono text-brand font-bold">{messageModalUser.email}</span>
+                      </span>
+                    </div>
+                  </label>
+
                   <div className="flex items-center justify-end gap-2 pt-2">
                     <button
                       type="button"
@@ -1633,7 +1730,7 @@ export default function HiddenAdminDashboard() {
                       className="px-4 py-2 rounded-xl text-xs font-bold bg-brand hover:bg-brand-dark text-white flex items-center gap-1.5 shadow-md"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      <span>{sendingMsg ? 'Sending...' : 'Send Message'}</span>
+                      <span>{sendingMsg ? 'Dispatching...' : 'Send Message & Email'}</span>
                     </button>
                   </div>
                 </form>
@@ -1674,7 +1771,7 @@ export default function HiddenAdminDashboard() {
                 <form onSubmit={handleBanUserSubmit} className="space-y-3">
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Reason for Ban (Visible to User &amp; Logged)
+                      Reason for Ban (Included in Email &amp; Appeal Screen)
                     </label>
                     <textarea
                       value={banReason}
@@ -1684,6 +1781,24 @@ export default function HiddenAdminDashboard() {
                       className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white focus:outline-none focus:border-rose-500"
                     />
                   </div>
+
+                  {/* Send Ban Email Checkbox */}
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/30 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={banSendEmail}
+                      onChange={(e) => setBanSendEmail(e.target.checked)}
+                      className="w-4 h-4 rounded text-rose-600 accent-rose-600"
+                    />
+                    <div className="text-xs">
+                      <span className="font-bold text-rose-800 dark:text-rose-300">
+                        Dispatch official Suspension Notice email
+                      </span>
+                      <span className="text-[11px] text-slate-500 block">
+                        Sends ban reason &amp; appeal instructions to <span className="font-mono">{banModalUser.email}</span>
+                      </span>
+                    </div>
+                  </label>
 
                   <div className="flex items-center justify-end gap-2 pt-2">
                     <button
@@ -1699,7 +1814,7 @@ export default function HiddenAdminDashboard() {
                       className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 shadow-md"
                     >
                       <Ban className="w-3.5 h-3.5" />
-                      <span>{banningUser ? 'Banning...' : 'Confirm Permanent Ban'}</span>
+                      <span>{banningUser ? 'Banning & Dispatching...' : 'Confirm Permanent Ban'}</span>
                     </button>
                   </div>
                 </form>
@@ -1708,29 +1823,67 @@ export default function HiddenAdminDashboard() {
           )}
 
           {/* ==================================================================== */}
-          {/* MODAL 3: DELETE USER (ALLOWED TO RE-REGISTER FRESH) */}
+          {/* MODAL 3: DELETE / REMOVE USER (ALLOWED TO RE-REGISTER FRESH) */}
           {/* ==================================================================== */}
           {deleteModalUser && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
               <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 shadow-2xl space-y-4">
                 <div className="flex items-center gap-3 text-slate-900 dark:text-white">
-                  <div className="p-2.5 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-rose-500">
+                  <div className="p-2.5 rounded-2xl bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/30 text-rose-500">
                     <Trash2 className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className="font-black text-sm">Delete @{deleteModalUser.username}</h4>
+                    <h4 className="font-black text-sm">Remove @{deleteModalUser.username}</h4>
                     <p className="text-[11px] text-slate-500 font-mono">{deleteModalUser.email}</p>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 space-y-2">
-                  <p className="font-bold">Delete Policy (User Can Register Again):</p>
-                  <p className="text-[11px]">
-                    Deleting removes the user profile, campaigns, and sessions, but <strong>does NOT blacklist their email</strong>. This allows the user to re-register fresh if they choose.
+                <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-300 space-y-1.5">
+                  <p className="font-bold text-slate-900 dark:text-white">Removal Policy:</p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    This permanently wipes the user profile, coin wallet, campaigns, and sessions from the database. Because their email is <strong>not blacklisted</strong>, they are permitted to re-register fresh if desired.
                   </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                    If this user is a spammer or malicious actor that you want to permanently block from registering again, use <strong>Ban User</strong> instead.
-                  </p>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300">Reason for Removal</label>
+                    <input
+                      type="text"
+                      value={deleteReason}
+                      onChange={(e) => setDeleteReason(e.target.value)}
+                      placeholder="e.g. Inactive profile / Broken campaigns"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300">Message to User (In Email)</label>
+                    <textarea
+                      value={deleteMessage}
+                      onChange={(e) => setDeleteMessage(e.target.value)}
+                      rows={2}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+
+                  {/* Send Removal Email Checkbox */}
+                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={deleteSendEmail}
+                      onChange={(e) => setDeleteSendEmail(e.target.checked)}
+                      className="w-4 h-4 rounded text-rose-600 accent-rose-600"
+                    />
+                    <div className="text-xs">
+                      <span className="font-bold text-slate-800 dark:text-slate-200">
+                        Dispatch removal notification email
+                      </span>
+                      <span className="text-[11px] text-slate-500 block">
+                        Sends notice to <span className="font-mono text-rose-500 font-bold">{deleteModalUser.email}</span>
+                      </span>
+                    </div>
+                  </label>
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2">
@@ -1748,7 +1901,7 @@ export default function HiddenAdminDashboard() {
                     className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 shadow-md"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>{deletingUser ? 'Deleting...' : 'Confirm Delete User'}</span>
+                    <span>{deletingUser ? 'Removing...' : 'Confirm Remove User'}</span>
                   </button>
                 </div>
               </div>

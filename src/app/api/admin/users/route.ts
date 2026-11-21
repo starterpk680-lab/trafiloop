@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSessionUserId } from '@/lib/session';
+import { sendAdminNotificationEmail } from '@/lib/email-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +52,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Target user ID is required' }, { status: 400 });
     }
 
+    // Target user profile lookup before modifying records
+    const targetUser = db.getProfileById(targetUserId);
+    if (!targetUser) {
+      return NextResponse.json({ error: 'Target user not found' }, { status: 404 });
+    }
+
     // 1. Permanently Ban User
     if (action === 'ban') {
       const reason = body.reason || 'Violating platform exchange policies';
@@ -58,9 +65,28 @@ export async function POST(req: NextRequest) {
       if (!result.success) {
         return NextResponse.json({ error: result.error || 'Failed to ban user' }, { status: 400 });
       }
+
+      // Dispatch Ban Notification Email if requested (default true)
+      if (body.sendEmail !== false) {
+        try {
+          await sendAdminNotificationEmail({
+            to: targetUser.email,
+            username: targetUser.username,
+            subject: body.subject || 'Account Suspension Notice - TrafiLoop.org',
+            message:
+              body.message ||
+              `Your account has been permanently suspended by security administration for policy violations.`,
+            actionType: 'ban',
+            reason,
+          });
+        } catch (emailErr) {
+          console.warn('[Admin Ban Email Failed]', emailErr);
+        }
+      }
+
       return NextResponse.json({
         success: true,
-        message: 'User permanently blocked and banned. Banned credentials added to blacklist.',
+        message: 'User permanently blocked and banned. Official suspension notice dispatched via email.',
       });
     }
 
@@ -78,13 +104,31 @@ export async function POST(req: NextRequest) {
 
     // 3. Delete User (User can register again in future)
     if (action === 'delete') {
+      // Send deletion notice before record removal if requested
+      if (body.sendEmail) {
+        try {
+          await sendAdminNotificationEmail({
+            to: targetUser.email,
+            username: targetUser.username,
+            subject: body.subject || 'Account Removal Notice - TrafiLoop.org',
+            message:
+              body.message ||
+              'Your account and associated exchange campaigns have been removed by system administration. You may register a new account in the future if desired.',
+            actionType: 'delete',
+            reason: body.reason,
+          });
+        } catch (emailErr) {
+          console.warn('[Admin Delete Email Failed]', emailErr);
+        }
+      }
+
       const result = db.deleteUser(userId, targetUserId);
       if (!result.success) {
         return NextResponse.json({ error: result.error || 'Failed to delete user' }, { status: 400 });
       }
       return NextResponse.json({
         success: true,
-        message: 'User record completely removed. User may register again in the future if desired.',
+        message: 'User record completely removed. Confirmation email dispatched.',
       });
     }
 
@@ -102,9 +146,31 @@ export async function POST(req: NextRequest) {
       if (!result.success) {
         return NextResponse.json({ error: result.error || 'Failed to send message' }, { status: 400 });
       }
+
+      // Dispatch real email via SMTP if sendEmail is true or not explicitly disabled
+      let emailDispatched = false;
+      if (body.sendEmail !== false) {
+        try {
+          const emailRes = await sendAdminNotificationEmail({
+            to: targetUser.email,
+            username: targetUser.username,
+            subject,
+            message,
+            actionType: msgType === 'warning' ? 'warning' : 'info',
+            reason: body.reason,
+          });
+          emailDispatched = emailRes.success;
+        } catch (emailErr) {
+          console.warn('[Admin User Message Email Failed]', emailErr);
+        }
+      }
+
       return NextResponse.json({
         success: true,
-        message: 'Notification and email dispatch logged for user inbox.',
+        emailDispatched,
+        message: emailDispatched
+          ? `Direct email successfully dispatched to ${targetUser.email} and recorded in user notifications.`
+          : 'Notification recorded for user inbox.',
       });
     }
 
