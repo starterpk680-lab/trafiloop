@@ -14,13 +14,19 @@ const CURATED_DISPOSABLE_DOMAINS = [
   'guerrillamail.net',
   'guerrillamail.biz',
   'guerrillamail.org',
+  'guerrillamail.de',
   'yopmail.com',
   'yopmail.net',
   'yopmail.fr',
   'temp-mail.org',
+  'temp-mail.io',
   'tempmail.com',
   'tempmail.net',
+  'tempmail.plus',
+  'tempmail.us',
+  'tempm.com',
   'throwawaymail.com',
+  'throwaway.email',
   'dispostable.com',
   'sharklasers.com',
   'getairmail.com',
@@ -31,6 +37,7 @@ const CURATED_DISPOSABLE_DOMAINS = [
   'trashmail.io',
   'maildrop.cc',
   'burnermail.io',
+  'burner.email',
   'fakeinbox.com',
   'inboxkitten.com',
   'mytemp.email',
@@ -38,10 +45,20 @@ const CURATED_DISPOSABLE_DOMAINS = [
   'emailondeck.com',
   'crazymailing.com',
   'mohmal.com',
+  'mohmal.im',
+  'mohmal.in',
   'nada.ltd',
   'getnada.com',
-  'throwaway.email',
   'fakemailgenerator.com',
+  'fakemail.net',
+  'minuteinbox.com',
+  'email-fake.com',
+  'mailpoof.com',
+  'mailto.plus',
+  'fexpost.com',
+  'fexbox.org',
+  'fexbox.ru',
+  'chitthi.in',
   'tempr.email',
   'mintemail.com',
   'dropmail.me',
@@ -49,7 +66,6 @@ const CURATED_DISPOSABLE_DOMAINS = [
   'mailnesia.com',
   'spam4.me',
   'disposablemail.com',
-  'crazymailing.com',
   'mytempmail.com',
   'mailnull.com',
   'tempinbox.com',
@@ -64,6 +80,14 @@ const CURATED_DISPOSABLE_DOMAINS = [
   'superrito.com',
   'teleworm.us',
   'tinyme.info',
+  'grr.la',
+  'pokemail.net',
+  'zetmail.com',
+  'nowmymail.com',
+  'boun.cr',
+  'tmail.ws',
+  'chacuo.net',
+  'yomail.info',
 ];
 
 // Combine the 121,570+ open-source list with our curated list into a fast Set
@@ -95,9 +119,14 @@ const DISPOSABLE_MX_PATTERNS = [
   'burnermail.io',
   'mailsac.com',
   'dropmail.me',
+  'minuteinbox.com',
+  'fakemail.net',
   'relay.firefox.com',
   'simplelogin.co',
 ];
+
+const BURNER_KEYWORD_REGEX =
+  /(^|[._-])(temp|tmp|dispos|disposable|throwaway|burner|fake|fakemail|trash|guerrilla|mailinator|yopmail|minuteinbox|dropmail|inboxkitten|10minute|20minute|sharklasers|mohmal|crazymail|generator|spambox|discard|anonmail|fakeinbox|mailpoof|burnermail|mytemp|temporarymail|tempm)([._-]|\d|$)/i;
 
 export interface EmailDefenseResult {
   isValid: boolean;
@@ -127,8 +156,21 @@ export function isLayer1Disposable(domain: string): boolean {
     }
   }
 
-  // 3. Regex checks for burner keyword prefixes
-  if (/^(temp|throwaway|disposable|fake|fakeinbox|trash|burner|drop|tmp)[0-9]*\./i.test(cleanDomain)) {
+  // 3. Regex checks for burner keyword signatures (e.g., minuteinbox, tempmail, trashmail, fakemail)
+  if (BURNER_KEYWORD_REGEX.test(cleanDomain)) {
+    return true;
+  }
+
+  // 4. Common composite burner domain phrases
+  if (
+    cleanDomain.includes('tempmail') ||
+    cleanDomain.includes('temp-mail') ||
+    cleanDomain.includes('fakemail') ||
+    cleanDomain.includes('trashmail') ||
+    cleanDomain.includes('burnermail') ||
+    cleanDomain.includes('minuteinbox') ||
+    cleanDomain.includes('disposablemail')
+  ) {
     return true;
   }
 

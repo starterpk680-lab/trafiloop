@@ -28,6 +28,11 @@ async function runTests() {
   assert(isDisposableEmail('temp@10minutemail.com') === true, '10MinuteMail blocked');
   assert(isDisposableEmail('burner@yopmail.com') === true, 'Yopmail blocked');
   assert(isDisposableEmail('trash@sharklasers.com') === true, 'Sharklasers blocked');
+  assert(isDisposableEmail('bot@minuteinbox.com') === true, 'MinuteInbox blocked');
+  assert(isDisposableEmail('bot@fakemail.net') === true, 'FakeMail blocked');
+  assert(isDisposableEmail('bot@temp-mail.org') === true, 'Temp-Mail blocked');
+  assert(isDisposableEmail('bot@fexpost.com') === true, 'Fexpost blocked');
+  assert(isDisposableEmail('bot@mailto.plus') === true, 'Mailto.plus blocked');
   assert(isDisposableEmail('creator@gmail.com') === false, 'Gmail allowed');
   assert(isDisposableEmail('team@trafiloop.org') === false, 'Company domain allowed');
 

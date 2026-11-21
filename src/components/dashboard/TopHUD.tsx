@@ -15,6 +15,7 @@ import {
   Menu,
   X,
   Sparkles,
+  Globe,
 } from 'lucide-react';
 
 interface TopHUDProps {
@@ -38,19 +39,29 @@ export function TopHUD({ onToggleSidebar }: TopHUDProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 w-full h-16 border-b border-slate-200 dark:border-obsidian-border bg-white/90 dark:bg-obsidian-canvas/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between transition-colors">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-30 w-full h-16 border-b border-slate-200 dark:border-obsidian-border bg-white/95 dark:bg-obsidian-canvas/95 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between transition-colors shadow-xs">
+      <div className="flex items-center gap-2 sm:gap-3">
         <button
           onClick={onToggleSidebar}
-          className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
+          className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 touch-manipulation"
           aria-label="Toggle navigation drawer"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        <div className="hidden sm:flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Workspace Status:</span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+        {/* Brand Logo & Name (clearly visible on mobile when sidebar is collapsed) */}
+        <Link href="/" className="flex items-center gap-2 group">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand to-indigo-500 flex items-center justify-center text-white shadow-md shadow-brand/20 group-hover:scale-105 transition-transform">
+            <Globe className="w-4 h-4 text-white" />
+          </div>
+          <span className="font-black text-sm sm:text-base text-slate-900 dark:text-white tracking-tight flex items-center gap-0.5">
+            TrafiLoop<span className="text-brand">.org</span>
+          </span>
+        </Link>
+
+        <div className="hidden md:flex items-center gap-2 pl-3 border-l border-slate-200 dark:border-white/10">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Workspace:</span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Live Sync Ready
           </span>

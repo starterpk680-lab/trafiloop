@@ -18,6 +18,7 @@ import {
   LogOut,
   ExternalLink,
   ShieldAlert,
+  X,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -44,18 +45,30 @@ export function Sidebar({ className = '', onNavigate }: SidebarProps) {
       className={`w-64 shrink-0 flex flex-col justify-between border-r border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-4 select-none transition-colors ${className}`}
     >
       <div className="space-y-6">
-        {/* Brand */}
-        <Link href="/" className="flex items-center gap-2.5 px-2 group">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand to-indigo-500 flex items-center justify-center text-white shadow-md shadow-brand/20 group-hover:scale-105 transition-transform">
-            <Globe className="w-4 h-4 text-white" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-black text-base text-slate-900 dark:text-white tracking-tight flex items-center gap-1">
-              TrafiLoop<span className="text-brand">.org</span>
-            </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">Website Traffic Exchange</span>
-          </div>
-        </Link>
+        {/* Brand & Mobile Close Button */}
+        <div className="flex items-center justify-between px-2">
+          <Link href="/" onClick={onNavigate} className="flex items-center gap-2.5 group">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand to-indigo-500 flex items-center justify-center text-white shadow-md shadow-brand/20 group-hover:scale-105 transition-transform">
+              <Globe className="w-4 h-4 text-white" />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-black text-base text-slate-900 dark:text-white tracking-tight flex items-center gap-1">
+                TrafiLoop<span className="text-brand">.org</span>
+              </span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">Website Traffic Exchange</span>
+            </div>
+          </Link>
+
+          {onNavigate && (
+            <button
+              onClick={onNavigate}
+              className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
+              aria-label="Close navigation drawer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
 
         {/* User Quick Stats Banner */}
         <div className="rounded-2xl border border-slate-200 dark:border-obsidian-border/80 bg-slate-50 dark:bg-obsidian-canvas/60 p-3 space-y-2.5 shadow-xs">

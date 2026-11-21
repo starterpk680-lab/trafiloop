@@ -69,7 +69,16 @@ export function CampaignCard({
   );
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-5 transition-all hover:border-slate-400 dark:hover:border-slate-600 shadow-sm dark:shadow-none flex flex-col justify-between">
+    <div
+      onClick={() => {
+        if (!isOwner && onStartSession && !isStarting) {
+          onStartSession(campaign);
+        }
+      }}
+      className={`group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-5 transition-all hover:border-brand/60 dark:hover:border-brand/60 shadow-sm dark:shadow-none flex flex-col justify-between touch-manipulation ${
+        !isOwner ? 'cursor-pointer active:scale-[0.99]' : ''
+      }`}
+    >
       <div>
         {/* Top Badges Header */}
         <div className="flex items-center justify-between gap-2 mb-3">
@@ -125,11 +134,14 @@ export function CampaignCard({
           {/* Report Button */}
           {!isOwner && onReportClick && (
             <button
-              onClick={() => onReportClick(campaign)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onReportClick(campaign);
+              }}
               title="Report scam, auto-redirect or prohibited URL"
-              className="text-slate-400 hover:text-semantic-crimson transition-colors p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5"
+              className="text-slate-400 hover:text-semantic-crimson transition-colors p-2 -mr-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 touch-manipulation"
             >
-              <AlertTriangle className="w-3.5 h-3.5" />
+              <AlertTriangle className="w-4 h-4" />
             </button>
           )}
         </div>
@@ -139,14 +151,20 @@ export function CampaignCard({
           <h4 className="font-extrabold text-sm text-slate-900 dark:text-white line-clamp-1 group-hover:text-brand transition-colors">
             {campaign.title}
           </h4>
+          {!isOwner && (
+            <span className="text-[10px] text-brand font-bold sm:hidden block mt-0.5">
+              Tap card to enter viewer stage &rarr;
+            </span>
+          )}
           <a
             href={campaign.target_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 mt-1 inline-flex items-center gap-1 truncate max-w-full font-mono"
+            onClick={(e) => e.stopPropagation()}
+            className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 mt-1 inline-flex items-center gap-1 truncate max-w-full font-mono py-1 touch-manipulation"
           >
             <span className="truncate">{campaign.target_url}</span>
-            <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-60" />
+            <ExternalLink className="w-3 h-3 shrink-0 opacity-60" />
           </a>
         </div>
       </div>
@@ -208,8 +226,11 @@ export function CampaignCard({
         {isOwner ? (
           <div className="flex items-center gap-2 pt-1">
             <button
-              onClick={() => onToggleStatus?.(campaign.id)}
-              className={`flex-1 py-1.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleStatus?.(campaign.id);
+              }}
+              className={`flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all touch-manipulation active:scale-[0.98] ${
                 campaign.status === 'active'
                   ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/30'
                   : 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20 border border-emerald-500/30'
@@ -230,14 +251,15 @@ export function CampaignCard({
           </div>
         ) : (
           <button
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               if (onStartSession && !isStarting) {
                 onStartSession(campaign);
               }
             }}
             disabled={isStarting}
-            className={`w-full py-2.5 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white flex items-center justify-center gap-2 shadow-md shadow-brand/20 transition-all ${
-              isStarting ? 'opacity-70 cursor-wait' : 'hover:scale-[1.01]'
+            className={`w-full py-3 rounded-xl text-xs font-bold bg-brand hover:bg-brand-hover text-white flex items-center justify-center gap-2 shadow-md shadow-brand/20 transition-all touch-manipulation active:scale-[0.98] ${
+              isStarting ? 'opacity-70 cursor-wait' : ''
             }`}
           >
             {isStarting ? (
