@@ -7,13 +7,12 @@ import { ToastProvider } from '@/lib/toast-context';
 import { AuthProvider } from '@/lib/auth-context';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { AdSenseScript } from '@/components/seo/AdSenseScript';
+import { cleanGscToken } from '@/lib/utils';
 
 export async function generateMetadata(): Promise<Metadata> {
   const integrations = db.getSiteIntegrations();
-  const gscVerification = integrations.google_site_verification_tag?.replace(
-    /^google-site-verification=/,
-    ''
-  );
+  const rawGsc = integrations.google_site_verification_tag || 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI';
+  const gscVerification = cleanGscToken(rawGsc) || 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI';
 
   return {
     metadataBase: new URL(APP_CONFIG.domain),
@@ -85,15 +84,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const integrations = db.getSiteIntegrations();
+  const rawGsc = integrations.google_site_verification_tag || 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI';
+  const gscToken = cleanGscToken(rawGsc) || 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI';
 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* Dynamic Google Search Console HTML Meta Tag Injection */}
-        {integrations.google_site_verification_tag && (
+        {gscToken && (
           <meta
             name="google-site-verification"
-            content={integrations.google_site_verification_tag.replace(/^google-site-verification=/, '')}
+            content={gscToken}
           />
         )}
 

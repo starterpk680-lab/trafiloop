@@ -1,5 +1,6 @@
 import { db } from '../src/lib/db';
 import { isDisposableEmail } from '../src/lib/disposable-emails';
+import { cleanGscToken } from '../src/lib/utils';
 
 async function runTests() {
   console.log('====================================================');
@@ -158,7 +159,10 @@ async function runTests() {
   // TEST 7: Site Integrations (GSC & AdSense)
   console.log('\n--- 7. Testing Site Integrations (GSC & AdSense) ---');
   const integrations = db.getSiteIntegrations();
-  assert(!!integrations.google_site_verification_tag, 'Google Site Verification tag configured');
+  assert(integrations.google_site_verification_tag === 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI', 'GSC tag migrated to official verification token');
+  assert(cleanGscToken('<meta name="google-site-verification" content="d5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI" />') === 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI', 'cleanGscToken extracts token from full meta tag');
+  assert(cleanGscToken('google-site-verification=d5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI') === 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI', 'cleanGscToken strips prefix');
+  assert(cleanGscToken('d5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI') === 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI', 'cleanGscToken handles plain token');
   assert(integrations.adsense_enabled === true, 'AdSense enabled');
   assert(!!integrations.google_adsense_publisher_id, 'AdSense Publisher ID configured');
 

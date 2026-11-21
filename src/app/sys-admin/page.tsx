@@ -44,6 +44,7 @@ import {
   HardDrive,
 } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { cleanGscToken } from '@/lib/utils';
 
 interface LiquidityStats {
   liquidity_enabled: boolean;
@@ -152,7 +153,7 @@ export default function HiddenAdminDashboard() {
       if (res.ok) {
         const data = await res.json();
         setIntegrations(data.integrations);
-        setGscTag(data.integrations.google_site_verification_tag || '');
+        setGscTag(cleanGscToken(data.integrations.google_site_verification_tag) || '');
         setAdsensePubId(data.integrations.google_adsense_publisher_id || '');
         setAdsenseScript(data.integrations.google_adsense_head_script || '');
         setAdsenseEnabled(data.integrations.adsense_enabled ?? false);
@@ -253,7 +254,7 @@ export default function HiddenAdminDashboard() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          google_site_verification_tag: gscTag.trim(),
+          google_site_verification_tag: cleanGscToken(gscTag),
           google_adsense_publisher_id: adsensePubId.trim(),
           google_adsense_head_script: adsenseScript.trim(),
           adsense_enabled: adsenseEnabled,
@@ -669,9 +670,12 @@ export default function HiddenAdminDashboard() {
                   type="text"
                   value={gscTag}
                   onChange={(e) => setGscTag(e.target.value)}
-                  placeholder="google-site-verification=trafiloop-official-gsc-auth-key-2026"
+                  placeholder="d5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI (or full <meta...> tag)"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:border-brand"
                 />
+                <p className="text-[11px] text-slate-500">
+                  Accepts either the raw token or the complete <code className="font-mono text-[10px]">&lt;meta name=&quot;google-site-verification&quot; content=&quot;...&quot; /&gt;</code> tag. It will be cleanly parsed automatically.
+                </p>
               </div>
 
               <div className="pt-4 border-t border-slate-100 dark:border-white/5 space-y-4">

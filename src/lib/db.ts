@@ -23,6 +23,7 @@ import {
 import { APP_CONFIG, STREAK_REWARDS } from './constants';
 import { isUrlAllowedForRegisteredWebsite } from './domain-validator';
 import { normalizeEmail } from './email-normalization';
+import { cleanGscToken } from './utils';
 
 interface DBState {
   profiles: Profile[];
@@ -297,7 +298,7 @@ const INITIAL_STATE: DBState = {
   notifications: [],
   siteIntegrations: {
     id: 1,
-    google_site_verification_tag: 'google-site-verification=trafiloop-official-gsc-auth-key-2026',
+    google_site_verification_tag: 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI',
     google_adsense_publisher_id: 'ca-pub-9876543210987654',
     google_adsense_head_script: '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9876543210987654" crossorigin="anonymous"></script>',
     adsense_enabled: true,
@@ -364,9 +365,17 @@ class DatabaseManager {
       parsed.wallets.push(INITIAL_STATE.wallets[1]);
     }
 
-    if (parsed.siteIntegrations && parsed.siteIntegrations.platform_liquidity_enabled === undefined) {
-      parsed.siteIntegrations.platform_liquidity_enabled = true;
-    } else if (!parsed.siteIntegrations) {
+    if (parsed.siteIntegrations) {
+      if (parsed.siteIntegrations.platform_liquidity_enabled === undefined) {
+        parsed.siteIntegrations.platform_liquidity_enabled = true;
+      }
+      const currentGsc = parsed.siteIntegrations.google_site_verification_tag || '';
+      if (!currentGsc || currentGsc.includes('trafiloop-official-gsc-auth-key-2026')) {
+        parsed.siteIntegrations.google_site_verification_tag = 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI';
+      } else {
+        parsed.siteIntegrations.google_site_verification_tag = cleanGscToken(currentGsc) || 'd5c7_5AYzJz25ZLyR0sx-QmuK7Ju8kxVZJladZ1SaYI';
+      }
+    } else {
       parsed.siteIntegrations = INITIAL_STATE.siteIntegrations;
     }
 
@@ -1685,14 +1694,19 @@ class DatabaseManager {
   }
 
   updateSiteIntegrations(adminId: string, updates: Partial<SiteIntegrations>): SiteIntegrations {
+    const sanitizedUpdates = { ...updates };
+    if (sanitizedUpdates.google_site_verification_tag !== undefined) {
+      sanitizedUpdates.google_site_verification_tag = cleanGscToken(sanitizedUpdates.google_site_verification_tag);
+    }
+
     this.state.siteIntegrations = {
       ...this.state.siteIntegrations,
-      ...updates,
+      ...sanitizedUpdates,
       updated_by: adminId,
       updated_at: new Date().toISOString(),
     };
 
-    this.logAdminAction(adminId, 'UPDATE_SITE_INTEGRATIONS', 'site_integrations', updates);
+    this.logAdminAction(adminId, 'UPDATE_SITE_INTEGRATIONS', 'site_integrations', sanitizedUpdates);
     this.persist();
     return { ...this.state.siteIntegrations };
   }
