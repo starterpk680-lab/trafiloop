@@ -17,6 +17,7 @@ function getTransporter(): Transporter | null {
 
   if (!transporter) {
     transporter = nodemailer.createTransport({
+      name: 'trafiloop.org', // Sets canonical EHLO/HELO hostname to eliminate HELO_LOCALHOST spam penalty
       host: SMTP_HOST,
       port: SMTP_PORT,
       secure: SMTP_PORT === 465, // true for 465, false for 587
@@ -191,10 +192,9 @@ export async function sendVerificationEmail({ to, username, code, token }: SendV
       from: `"TrafiLoop" <${SMTP_USER}>`,
       to,
       replyTo: 'info@trafiloop.org',
-      subject: `TrafiLoop Verification Code: ${code}`,
+      subject: `Your TrafiLoop verification code is ${code}`,
       text: textContent,
       html: htmlContent,
-      messageId: `<verify-${code}-${Date.now()}@trafiloop.org>`,
       headers: {
         'X-Entity-Ref-ID': `trafiloop-verify-${code}`,
         'List-Unsubscribe': `<mailto:info@trafiloop.org?subject=Unsubscribe>`,
