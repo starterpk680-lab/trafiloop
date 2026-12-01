@@ -38,13 +38,13 @@ export function Footer() {
         </div>
 
         <div>
-          <h4 className="text-slate-900 dark:text-slate-200 font-black mb-3 tracking-wide">SEO &amp; Growth Guides</h4>
+          <h4 className="text-slate-900 dark:text-slate-200 font-black mb-3 tracking-wide">Free Tools &amp; Guides</h4>
           <ul className="space-y-2 font-medium">
+            <li><Link href="/tools" className="hover:text-slate-900 dark:hover:text-white transition-colors">Free Marketing Tools</Link></li>
+            <li><Link href="/tools/utm-link-builder" className="hover:text-slate-900 dark:hover:text-white transition-colors">UTM Link Builder</Link></li>
+            <li><Link href="/tools/cpm-cpc-ctr-calculator" className="hover:text-slate-900 dark:hover:text-white transition-colors">CPM, CPC &amp; CTR Calculators</Link></li>
+            <li><Link href="/tools/website-traffic-calculator" className="hover:text-slate-900 dark:hover:text-white transition-colors">Website Traffic Calculator</Link></li>
             <li><Link href="/blog" className="hover:text-slate-900 dark:hover:text-white transition-colors">Traffic &amp; SEO Blog</Link></li>
-            <li><Link href="/blog/best-free-traffic-exchange-sites-for-beginners" className="hover:text-slate-900 dark:hover:text-white transition-colors">Best Traffic Exchange Sites</Link></li>
-            <li><Link href="/blog/how-to-get-more-website-traffic-without-advertising" className="hover:text-slate-900 dark:hover:text-white transition-colors">Get Free Website Visitors</Link></li>
-            <li><Link href="/blog/how-to-promote-a-website-for-free" className="hover:text-slate-900 dark:hover:text-white transition-colors">Promote Website For Free</Link></li>
-            <li><Link href="/free-credits" className="hover:text-slate-900 dark:hover:text-white transition-colors">100 Starter Credits</Link></li>
           </ul>
         </div>
 

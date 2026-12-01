@@ -16,6 +16,7 @@ import {
   Layers,
   Sparkles,
   BookOpen,
+  Wrench,
 } from 'lucide-react';
 
 export function Navbar() {
@@ -26,8 +27,8 @@ export function Navbar() {
   const navLinks = [
     { href: '/website-traffic-exchange', label: 'Traffic Exchange', icon: Globe, color: 'text-sky-600 dark:text-sky-400' },
     { href: '/free-website-traffic', label: 'Free Traffic', icon: Sparkles, color: 'text-emerald-600 dark:text-emerald-400' },
-    { href: '/how-it-works', label: 'How It Works', icon: Repeat, color: 'text-indigo-600 dark:text-indigo-400' },
-    { href: '/blog', label: 'SEO & Growth Blog', icon: BookOpen, color: 'text-brand' },
+    { href: '/tools', label: 'Free SEO Tools', icon: Wrench, color: 'text-indigo-600 dark:text-indigo-400' },
+    { href: '/blog', label: 'Growth Blog', icon: BookOpen, color: 'text-brand' },
     { href: '/free-credits', label: 'Free Credits', icon: Gift, color: 'text-amber-500' },
   ];
 
