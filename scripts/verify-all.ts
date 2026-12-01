@@ -278,8 +278,8 @@ async function runTests() {
   const verifyResUnverified = db.verifyEmail(unverifiedUserId, unverifiedCode);
   assert(verifyResUnverified.success === true, 'Email successfully verified');
 
-  // 3. User launches campaign with verified email, but UNVERIFIED site -> MUST succeed (Site verification is optional)
-  const allowedCamp = db.createCampaign(
+  // 3. First-time user launches campaign -> MUST enter 'pending_review' (one-time admin approval gate)
+  const firstCamp = db.createCampaign(
     unverifiedUserId,
     'website',
     'reciprocal_1to1',
@@ -290,8 +290,64 @@ async function runTests() {
     50,
     0
   );
-  assert(allowedCamp.success === true, 'Campaign launched successfully for unverified website once email is confirmed');
-  assert(allowedCamp.campaign?.status === 'active', 'Campaign is active in the queue');
+  assert(firstCamp.success === true, 'First campaign launched successfully for unverified website once email is confirmed');
+  assert(firstCamp.campaign?.status === 'pending_review', 'First campaign is held in pending_review for one-time admin email inspection');
+
+  // 4. Admin approves first campaign & sets one-time trust -> campaign goes active
+  const soleAdmin = db.getProfileByEmail('admin@trafiloop.org')!;
+  const approveRes = db.approveUserFirstCampaign(firstCamp.campaign!.id, soleAdmin.id);
+  assert(approveRes.success === true, 'Admin approves first campaign');
+  assert(db.getCampaignById(firstCamp.campaign!.id)?.status === 'active', 'Approved campaign becomes active in queue');
+  assert(db.getProfileById(unverifiedUserId)?.campaign_trusted === true, 'Creator account marked campaign_trusted after one-time approval');
+
+  // 5. Same creator launches a second campaign -> launches immediately as 'active' with NO review
+  const secondCamp = db.createCampaign(
+    unverifiedUserId,
+    'website',
+    'reciprocal_1to1',
+    'view',
+    'Second Instant Campaign',
+    'https://my-unverified-site.com/page-2',
+    30,
+    25,
+    0
+  );
+  assert(secondCamp.success === true && secondCamp.campaign?.status === 'active', 'Second campaign skips review and goes active immediately');
+
+  // 6. Notification summary detects active unseen campaigns for another viewer
+  const notifSummary = db.getUnseenCampaignSummary(testUserId, new Date(Date.now() - 60000).toISOString());
+  assert(notifSummary.totalNewCount >= 2, 'Notification counter detects newly approved/launched campaigns');
+
+  // 7. Spam-looking email user rejection refunds escrow and blocks future launches
+  const spamUserId = `spam-user-${Date.now()}`;
+  db.createProfile({
+    id: spamUserId,
+    username: `spam_${Date.now()}`,
+    display_name: 'Spammy Email Tester',
+    bio: '',
+    avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb',
+    email: `botfarm9999x.${Date.now()}@example.com`,
+    canonical_email: `botfarm9999x.${Date.now()}@example.com`,
+    email_verified: true,
+    referral_code: `SPAM_${Date.now()}`,
+    referred_by: null,
+    welcome_bonus_claimed: true,
+    trust_score: 100,
+    streak_count: 0,
+    last_streak_at: null,
+    is_suspended: false,
+    role: 'user',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }, 100);
+  const spamCamp = db.createCampaign(spamUserId, 'website', 'credit_paid', 'view', 'Spam Camp', 'https://spam-site-test.com', 30, 5, 15);
+  assert(spamCamp.campaign?.status === 'pending_review', 'Spammer first campaign enters pending_review');
+  const rejectRes = db.rejectCampaignForSpamEmail(spamCamp.campaign!.id, soleAdmin.id);
+  assert(rejectRes.success === true, 'Admin rejects campaign due to spam email');
+  assert(db.getCampaignById(spamCamp.campaign!.id)?.status === 'rejected', 'Rejected campaign marked rejected');
+  assert(db.getWallet(spamUserId)?.coin_balance === 100, 'Escrowed coins refunded back to creator wallet on rejection');
+  const blockedRetry = db.createCampaign(spamUserId, 'website', 'reciprocal_1to1', 'view', 'Retry Camp', 'https://spam-site-test.com/2', 30, 10, 0);
+  assert(blockedRetry.success === false && Boolean(blockedRetry.error?.includes('spam email')), 'Rejected spam-email user blocked from launching future campaigns');
 
   console.log('\n====================================================');
   console.log(`Test Results: ${passed} Passed, ${failed} Failed`);

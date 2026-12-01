@@ -8,9 +8,9 @@ import { useToast } from '@/lib/toast-context';
 import { isDisposableEmail } from '@/lib/disposable-emails';
 import { InlineError } from '@/components/ui/InlineError';
 import { AuthHeader } from '@/components/ui/AuthHeader';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import {
   Mail,
-  Lock,
   User,
   Gift,
   Sparkles,
@@ -427,23 +427,15 @@ function RegisterForm() {
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">Password</label>
               <span className="text-[10px] text-slate-500 font-medium">Min 8 characters</span>
             </div>
-            <div className="relative">
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  clearFieldError('password');
-                }}
-                placeholder="••••••••••••"
-                className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none transition-all ${
-                  fieldErrors.password
-                    ? 'border-rose-400 dark:border-rose-500 bg-rose-50/30 dark:bg-rose-950/20 ring-1 ring-rose-400/20'
-                    : 'border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas focus:border-brand'
-                }`}
-              />
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <PasswordInput
+              value={password}
+              hasError={Boolean(fieldErrors.password)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                clearFieldError('password');
+              }}
+              placeholder="••••••••••••"
+            />
             {fieldErrors.password && (
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-600 dark:text-rose-400 pt-0.5 animate-fadeIn">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />

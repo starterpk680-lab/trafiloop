@@ -24,9 +24,16 @@ import {
 interface SidebarProps {
   className?: string;
   onNavigate?: () => void;
+  newCreditCount?: number;
+  newReciprocalCount?: number;
 }
 
-export function Sidebar({ className = '', onNavigate }: SidebarProps) {
+export function Sidebar({
+  className = '',
+  onNavigate,
+  newCreditCount = 0,
+  newReciprocalCount = 0,
+}: SidebarProps) {
   const pathname = usePathname();
   const { user, wallet, logout } = useAuth();
 
@@ -115,15 +122,27 @@ export function Sidebar({ className = '', onNavigate }: SidebarProps) {
                 </div>
 
                 {item.badge && (
-                  <span
-                    className={`text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider ${
-                      active
-                        ? 'bg-white/20 text-white'
-                        : 'bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
+                  <div className="flex items-center gap-1">
+                    {item.href === '/app/watch' && newCreditCount > 0 && (
+                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+                        {newCreditCount > 99 ? '99+' : newCreditCount}
+                      </span>
+                    )}
+                    {item.href === '/app/views-for-views' && newReciprocalCount > 0 && (
+                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+                        {newReciprocalCount > 99 ? '99+' : newReciprocalCount}
+                      </span>
+                    )}
+                    <span
+                      className={`text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider ${
+                        active
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  </div>
                 )}
               </Link>
             );

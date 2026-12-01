@@ -52,6 +52,14 @@ export default function WatchToEarnPage() {
 
   useEffect(() => {
     fetchCampaigns();
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('trafiloop_seen_campaigns_at', new Date().toISOString());
+        window.dispatchEvent(new Event('trafiloop:campaigns-seen'));
+      } catch {
+        // silent
+      }
+    }
   }, [sortBy]);
 
   const handleStartSession = async (campaign: Campaign) => {

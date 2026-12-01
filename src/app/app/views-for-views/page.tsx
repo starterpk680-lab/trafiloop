@@ -50,6 +50,14 @@ export default function ViewsForViewsPage() {
 
   useEffect(() => {
     fetchCampaigns();
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('trafiloop_seen_campaigns_at', new Date().toISOString());
+        window.dispatchEvent(new Event('trafiloop:campaigns-seen'));
+      } catch {
+        // silent
+      }
+    }
   }, []);
 
   const handleStartSession = async (campaign: Campaign) => {

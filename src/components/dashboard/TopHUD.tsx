@@ -12,14 +12,25 @@ import {
   ShieldAlert,
   Menu,
   Globe,
+  Bell,
 } from 'lucide-react';
 
 interface TopHUDProps {
   onToggleSidebar?: () => void;
+  newCampaignCount?: number;
+  newCreditCount?: number;
+  newReciprocalCount?: number;
 }
 
-export function TopHUD({ onToggleSidebar }: TopHUDProps) {
+export function TopHUD({
+  onToggleSidebar,
+  newCampaignCount = 0,
+  newCreditCount = 0,
+  newReciprocalCount = 0,
+}: TopHUDProps) {
   const { user, wallet } = useAuth();
+  const notifTargetHref =
+    newCreditCount > 0 ? '/app/watch' : newReciprocalCount > 0 ? '/app/views-for-views' : '/app/watch';
 
   return (
     <header className="sticky top-0 z-30 w-full h-14 sm:h-16 border-b border-slate-200 dark:border-obsidian-border bg-white/95 dark:bg-obsidian-canvas/95 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between gap-2 transition-colors shadow-xs">
@@ -53,6 +64,25 @@ export function TopHUD({ onToggleSidebar }: TopHUDProps) {
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        {/* New Campaign Notification Indicator: Red dot counter on mobile, sleek pill on desktop */}
+        {newCampaignCount > 0 && (
+          <Link
+            href={notifTargetHref}
+            title={`${newCampaignCount} new campaign(s) available to view`}
+            className="relative flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-[11px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25 hover:bg-rose-500/20 transition-all touch-manipulation"
+          >
+            <div className="relative">
+              <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500" />
+              <span className="lg:hidden absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white dark:ring-obsidian-canvas animate-pulse">
+                {newCampaignCount > 99 ? '99+' : newCampaignCount}
+              </span>
+            </div>
+            <span className="hidden lg:inline">
+              {newCampaignCount} New Campaign{newCampaignCount > 1 ? 's' : ''}
+            </span>
+          </Link>
+        )}
+
         {/* Email verification gate pill if unverified */}
         {user && !user.email_verified && (
           <Link

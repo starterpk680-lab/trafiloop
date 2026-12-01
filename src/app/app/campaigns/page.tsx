@@ -21,6 +21,8 @@ import {
   X,
   Mail,
   AlertCircle,
+  Ban,
+  CheckCircle2,
 } from 'lucide-react';
 
 export default function MyCampaignsPage() {
@@ -107,6 +109,14 @@ export default function MyCampaignsPage() {
       return;
     }
 
+    if (user?.campaign_approval_status === 'rejected_spam') {
+      setFormError(
+        user.campaign_review_note ||
+          'You cannot run this campaign due to spam email. Please use an actual permanent email address to run campaigns.'
+      );
+      return;
+    }
+
     if (!title.trim() || !targetUrl.trim()) {
       setFormError('Title and Target Web URL are required');
       return;
@@ -154,7 +164,14 @@ export default function MyCampaignsPage() {
         return;
       }
 
-      success('Website Campaign Launched!', 'Your site is now live in the active exchange pool.');
+      if (data.requiresAdminReview) {
+        success(
+          'Submitted for One-Time Review!',
+          'Your first campaign is under admin review. Once approved, this campaign goes live and all future campaigns launch instantly!'
+        );
+      } else {
+        success('Website Campaign Launched!', 'Your site is now live in the active exchange pool.');
+      }
       setModalOpen(false);
       setTitle('');
       setTargetUrl('');
@@ -220,6 +237,53 @@ export default function MyCampaignsPage() {
             <span>Verify Email Now</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
+        </div>
+      )}
+
+      {/* Admin Campaign Approval / Spam Email Review Status Banners */}
+      {user?.campaign_approval_status === 'rejected_spam' && (
+        <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 sm:p-5 flex items-start gap-3 shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <Ban className="w-5 h-5" />
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-black text-rose-700 dark:text-rose-300 block">
+              Campaign Launch Blocked — Spam Email Detected During Admin Review
+            </span>
+            <p className="text-xs text-slate-700 dark:text-slate-200 font-medium">
+              {user.campaign_review_note ||
+                'You cannot run this campaign due to spam email. Please use an actual permanent email address to run campaigns.'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {user?.email_verified && !user?.campaign_trusted && user?.campaign_approval_status !== 'rejected_spam' && (
+        <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-4 sm:p-5 flex items-start gap-3 shadow-sm">
+          <div className="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <Clock className="w-5 h-5" />
+          </div>
+          <div className="space-y-0.5">
+            <span className="text-xs font-black text-slate-900 dark:text-white block">
+              {user?.campaign_approval_status === 'pending'
+                ? 'First Campaign Under One-Time Admin Review'
+                : 'One-Time First Campaign Approval Applies'}
+            </span>
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
+              {user?.campaign_approval_status === 'pending'
+                ? 'An administrator is reviewing your registration email to keep our exchange spam-free. Once approved, your campaign activates automatically and future campaigns never wait for review.'
+                : 'Your very first campaign goes through a quick one-time admin email review. After you are approved, all future campaigns launch instantly without approval!'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {user?.campaign_trusted && (
+        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 flex items-center gap-2.5 text-xs">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span className="font-bold text-emerald-800 dark:text-emerald-300">
+            Publisher Account Approved — Your campaigns launch immediately without waiting for admin review.
+          </span>
         </div>
       )}
 

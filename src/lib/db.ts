@@ -127,6 +127,8 @@ const INITIAL_STATE: DBState = {
       streak_count: 30,
       last_streak_at: new Date().toISOString(),
       is_suspended: false,
+      campaign_trusted: true,
+      campaign_approval_status: 'approved',
       role: 'admin',
       created_at: new Date('2026-01-01').toISOString(),
       updated_at: new Date().toISOString(),
@@ -146,6 +148,8 @@ const INITIAL_STATE: DBState = {
       streak_count: 7,
       last_streak_at: new Date().toISOString(),
       is_suspended: false,
+      campaign_trusted: true,
+      campaign_approval_status: 'approved',
       role: 'user',
       created_at: new Date('2026-01-01').toISOString(),
       updated_at: new Date().toISOString(),
@@ -403,6 +407,11 @@ class DatabaseManager {
         p.email_verified = true;
         p.is_suspended = false;
         p.is_banned = false;
+        p.campaign_trusted = true;
+        p.campaign_approval_status = 'approved';
+      } else if (p.id === SEED_CREATOR_ID) {
+        p.campaign_trusted = true;
+        p.campaign_approval_status = 'approved';
       } else if (p.role === 'admin') {
         // Demote ANY other admin back to normal user
         p.role = 'user';
@@ -1282,6 +1291,16 @@ class DatabaseManager {
       };
     }
 
+    // Block users whose account email was flagged as spam by admin review
+    if (creator.campaign_approval_status === 'rejected_spam') {
+      return {
+        success: false,
+        error:
+          creator.campaign_review_note ||
+          'You cannot run this campaign due to spam email. Please use an actual permanent email address to run campaigns.',
+      };
+    }
+
     // 1. Domain Blocklist Check: Block opted-out domains immediately
     if (this.isDomainBlocked(targetUrl)) {
       return {
@@ -1308,6 +1327,13 @@ class DatabaseManager {
       wallet.updated_at = new Date().toISOString();
     }
 
+    // First-Time Creator Gate: requires one-time human admin approval before going live
+    const requiresFirstTimeReview = !creator.campaign_trusted && creator.role !== 'admin';
+    if (requiresFirstTimeReview) {
+      creator.campaign_approval_status = 'pending';
+      creator.updated_at = new Date().toISOString();
+    }
+
     const newCampaign: Campaign = {
       id: crypto.randomUUID(),
       creator_id: creatorId,
@@ -1323,7 +1349,10 @@ class DatabaseManager {
       completed_quantity: 0,
       cost_per_action: mode === 'credit_paid' ? costPerAction : 0,
       escrow_remaining: totalEscrow,
-      status: 'active',
+      status: requiresFirstTimeReview ? 'pending_review' : 'active',
+      review_note: requiresFirstTimeReview
+        ? 'Pending one-time admin review of your account email before going live.'
+        : null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -1351,6 +1380,20 @@ class DatabaseManager {
     const campaign = this.getCampaignById(id);
     if (!campaign) return { success: false, error: 'Campaign not found' };
     if (campaign.creator_id !== userId) return { success: false, error: 'Unauthorized' };
+    if (campaign.status === 'pending_review') {
+      return {
+        success: false,
+        error: 'This campaign is under one-time admin review and will activate automatically once approved.',
+      };
+    }
+    if (campaign.status === 'rejected') {
+      return {
+        success: false,
+        error:
+          campaign.review_note ||
+          'This campaign was rejected during admin review due to a spam email address.',
+      };
+    }
     if (campaign.status === 'flagged_under_review') {
       return { success: false, error: 'This campaign is flagged under review and cannot be modified' };
     }
@@ -3075,6 +3118,266 @@ class DatabaseManager {
     });
 
     return topList;
+  }
+
+  // --- First-Time Campaign Review & One-Time Admin Approval ---
+  getCampaignReviewQueue(): {
+    pending: Array<{
+      campaign: Campaign;
+      creator: {
+        id: string;
+        username: string;
+        display_name: string;
+        email: string;
+        canonical_email?: string;
+        website_domain?: string;
+        trust_score: number;
+        created_at: string;
+        campaign_trusted?: boolean;
+        campaign_approval_status?: string;
+      } | null;
+    }>;
+    reviewed: Array<{
+      campaign: Campaign;
+      creator: {
+        id: string;
+        username: string;
+        email: string;
+        canonical_email?: string;
+      } | null;
+    }>;
+  } {
+    const enrichCreator = (creatorId: string) => {
+      const p = this.getProfileById(creatorId);
+      if (!p) return null;
+      return {
+        id: p.id,
+        username: p.username,
+        display_name: p.display_name,
+        email: p.email,
+        canonical_email: p.canonical_email,
+        website_domain: p.website_domain,
+        trust_score: p.trust_score,
+        created_at: p.created_at,
+        campaign_trusted: p.campaign_trusted,
+        campaign_approval_status: p.campaign_approval_status,
+      };
+    };
+
+    const pending = this.state.campaigns
+      .filter((c) => c.status === 'pending_review')
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+      .map((campaign) => ({
+        campaign,
+        creator: enrichCreator(campaign.creator_id),
+      }));
+
+    const reviewed = this.state.campaigns
+      .filter((c) => Boolean(c.reviewed_at) && c.status !== 'pending_review')
+      .sort((a, b) => new Date(b.reviewed_at || b.updated_at).getTime() - new Date(a.reviewed_at || a.updated_at).getTime())
+      .slice(0, 25)
+      .map((campaign) => {
+        const p = this.getProfileById(campaign.creator_id);
+        return {
+          campaign,
+          creator: p
+            ? {
+                id: p.id,
+                username: p.username,
+                email: p.email,
+                canonical_email: p.canonical_email,
+              }
+            : null,
+        };
+      });
+
+    return { pending, reviewed };
+  }
+
+  approveUserFirstCampaign(
+    campaignId: string,
+    adminId: string
+  ): { success: boolean; error?: string; campaign?: Campaign; creator?: Profile } {
+    const admin = this.getProfileById(adminId);
+    if (!admin || admin.role !== 'admin') {
+      return { success: false, error: 'Unauthorized: Admin privileges required' };
+    }
+
+    const campaign = this.getCampaignById(campaignId);
+    if (!campaign) return { success: false, error: 'Campaign not found' };
+
+    const creator = this.getProfileById(campaign.creator_id);
+    if (!creator) return { success: false, error: 'Creator account not found' };
+
+    const now = new Date().toISOString();
+
+    // One-time account approval: creator will never need review again on future campaigns
+    creator.campaign_trusted = true;
+    creator.campaign_approval_status = 'approved';
+    creator.campaign_review_note =
+      'Approved by admin! All future campaigns you launch will go live immediately without waiting for review.';
+    creator.updated_at = now;
+
+    // Activate this campaign AND any other pending campaigns from the same creator
+    this.state.campaigns.forEach((c) => {
+      if (c.creator_id === creator.id && c.status === 'pending_review') {
+        c.status = 'active';
+        c.reviewed_at = now;
+        c.reviewed_by = adminId;
+        c.review_note = 'Approved by administrator — publisher email verified.';
+        c.updated_at = now;
+      }
+    });
+
+    this.addNotification(creator.id, {
+      title: 'Campaign Approved! Instant Launch Unlocked',
+      message:
+        'Your account email has been approved by administration. Your campaign is now live, and future campaigns will launch automatically without review.',
+      type: 'success',
+      link: '/app/campaigns',
+    });
+
+    this.logAdminAction(adminId, 'APPROVE_FIRST_CAMPAIGN', campaignId, {
+      creator_id: creator.id,
+      creator_email: creator.email,
+      campaign_title: campaign.title,
+    });
+
+    this.persist();
+    return { success: true, campaign, creator };
+  }
+
+  rejectCampaignForSpamEmail(
+    campaignId: string,
+    adminId: string,
+    customReason?: string
+  ): { success: boolean; error?: string; campaign?: Campaign } {
+    const admin = this.getProfileById(adminId);
+    if (!admin || admin.role !== 'admin') {
+      return { success: false, error: 'Unauthorized: Admin privileges required' };
+    }
+
+    const campaign = this.getCampaignById(campaignId);
+    if (!campaign) return { success: false, error: 'Campaign not found' };
+
+    const creator = this.getProfileById(campaign.creator_id);
+    if (!creator) return { success: false, error: 'Creator account not found' };
+
+    const now = new Date().toISOString();
+    const note =
+      (customReason || '').trim() ||
+      'You cannot run this campaign due to spam email. Please use an actual permanent email address to run campaigns.';
+
+    campaign.status = 'rejected';
+    campaign.reviewed_at = now;
+    campaign.reviewed_by = adminId;
+    campaign.review_note = note;
+    campaign.updated_at = now;
+
+    // Refund locked escrow cleanly if credit-paid
+    if (campaign.escrow_remaining > 0) {
+      const wallet = this.getWallet(creator.id);
+      if (wallet) {
+        const refundAmt = campaign.escrow_remaining;
+        wallet.escrow_balance = Math.max(0, wallet.escrow_balance - refundAmt);
+        wallet.coin_balance += refundAmt;
+        wallet.updated_at = now;
+        campaign.escrow_remaining = 0;
+
+        this.state.ledger.unshift({
+          id: 'led-' + crypto.randomUUID(),
+          user_id: creator.id,
+          campaign_id: campaign.id,
+          transaction_type: 'escrow_refund',
+          amount: refundAmt,
+          balance_after: wallet.coin_balance,
+          metadata: { reason: 'admin_spam_email_rejection', note },
+          created_at: now,
+        });
+      }
+    }
+
+    creator.campaign_trusted = false;
+    creator.campaign_approval_status = 'rejected_spam';
+    creator.campaign_review_note = note;
+    creator.updated_at = now;
+
+    this.addNotification(creator.id, {
+      title: 'Campaign Rejected: Spam Email Flagged',
+      message: note,
+      type: 'alert',
+      link: '/app/campaigns',
+    });
+
+    this.logAdminAction(adminId, 'REJECT_SPAM_EMAIL_CAMPAIGN', campaignId, {
+      creator_id: creator.id,
+      creator_email: creator.email,
+      reason: note,
+    });
+
+    this.persist();
+    return { success: true, campaign };
+  }
+
+  // --- Unseen Live Campaign Notifications ---
+  getUnseenCampaignSummary(
+    userId: string,
+    sinceIso?: string | null
+  ): {
+    totalAvailable: number;
+    newCreditPaidCount: number;
+    newReciprocalCount: number;
+    totalNewCount: number;
+    latestCampaignTitle: string | null;
+    latestCampaignAt: string | null;
+  } {
+    const integrations = this.getSiteIntegrations();
+    const liquidityEnabled = integrations.platform_liquidity_enabled ?? true;
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+    const completedRecentlyIds = new Set(
+      this.state.sessions
+        .filter(
+          (s) =>
+            s.viewer_id === userId &&
+            s.status === 'completed' &&
+            (s.completed_at || s.started_at) > twentyFourHoursAgo
+        )
+        .map((s) => s.campaign_id)
+    );
+
+    const eligibleActive = this.state.campaigns.filter((c) => {
+      if (c.status !== 'active') return false;
+      if (c.platform !== 'website') return false;
+      if (c.creator_id === userId) return false;
+      if (c.is_platform_sponsored && !liquidityEnabled) return false;
+      if (completedRecentlyIds.has(c.id)) return false;
+      return true;
+    });
+
+    const sinceTs = sinceIso ? new Date(sinceIso).getTime() : 0;
+    const validSince = Number.isFinite(sinceTs) && sinceTs > 0 ? sinceTs : 0;
+
+    const unseenCampaigns = eligibleActive.filter((c) => {
+      if (validSince === 0) return true;
+      const effectiveTime = new Date(c.reviewed_at || c.created_at).getTime();
+      return effectiveTime > validSince;
+    });
+
+    const sortedLatest = [...eligibleActive].sort(
+      (a, b) =>
+        new Date(b.reviewed_at || b.created_at).getTime() -
+        new Date(a.reviewed_at || a.created_at).getTime()
+    );
+
+    return {
+      totalAvailable: eligibleActive.length,
+      newCreditPaidCount: unseenCampaigns.filter((c) => c.mode === 'credit_paid').length,
+      newReciprocalCount: unseenCampaigns.filter((c) => c.mode === 'reciprocal_1to1').length,
+      totalNewCount: unseenCampaigns.length,
+      latestCampaignTitle: sortedLatest[0]?.title || null,
+      latestCampaignAt: sortedLatest[0] ? (sortedLatest[0].reviewed_at || sortedLatest[0].created_at) : null,
+    };
   }
 }
 

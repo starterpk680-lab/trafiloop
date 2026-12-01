@@ -4,7 +4,13 @@ export type CampaignMode = 'reciprocal_1to1' | 'credit_paid';
 
 export type ActionType = 'view' | 'watch_like' | 'watch_subscribe';
 
-export type CampaignStatus = 'active' | 'paused' | 'completed' | 'flagged_under_review';
+export type CampaignStatus =
+  | 'active'
+  | 'paused'
+  | 'completed'
+  | 'flagged_under_review'
+  | 'pending_review'
+  | 'rejected';
 
 export type TransactionType =
   | 'welcome_bonus'
@@ -63,6 +69,9 @@ export interface Profile {
   appeal_status?: 'none' | 'pending' | 'rejected' | 'approved';
   appeal_message?: string | null;
   appeal_submitted_at?: string | null;
+  campaign_trusted?: boolean;
+  campaign_approval_status?: 'none' | 'pending' | 'approved' | 'rejected_spam';
+  campaign_review_note?: string | null;
   role: 'user' | 'admin';
   created_at: string;
   updated_at: string;
@@ -109,6 +118,9 @@ export interface Campaign {
   last_quarantined_at?: string;
   quarantine_reason?: string;
   failed_load_count?: number;
+  review_note?: string | null;
+  reviewed_at?: string | null;
+  reviewed_by?: string | null;
   created_at: string;
   updated_at: string;
 }

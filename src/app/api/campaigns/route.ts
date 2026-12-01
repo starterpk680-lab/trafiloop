@@ -103,11 +103,15 @@ export async function POST(req: NextRequest) {
     }
 
     const wallet = db.getWallet(userId);
+    const requiresAdminReview = result.campaign?.status === 'pending_review';
     return NextResponse.json({
       success: true,
+      requiresAdminReview,
       campaign: result.campaign,
       wallet,
-      message: 'Campaign launched successfully!',
+      message: requiresAdminReview
+        ? 'Campaign submitted for one-time admin review! Once your email is approved, this campaign goes live and future campaigns launch instantly.'
+        : 'Campaign launched successfully!',
     });
   } catch (err) {
     console.error('Create campaign error:', err);

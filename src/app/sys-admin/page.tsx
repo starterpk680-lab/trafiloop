@@ -61,11 +61,21 @@ export default function HiddenAdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const { success, error: toastError } = useToast();
 
-  const [activeTab, setActiveTab] = useState<'integrations' | 'liquidity' | 'fraud' | 'users' | 'audit' | 'database'>('integrations');
+  const [activeTab, setActiveTab] = useState<'integrations' | 'reviews' | 'liquidity' | 'fraud' | 'users' | 'audit' | 'database'>('integrations');
   const [dbInfo, setDbInfo] = useState<any>(null);
   const [mysqlInfo, setMysqlInfo] = useState<any>(null);
   const [loadingDb, setLoadingDb] = useState(false);
   const [syncingMySQL, setSyncingMySQL] = useState(false);
+
+  // First-Time Campaign Reviews state
+  const [pendingReviews, setPendingReviews] = useState<any[]>([]);
+  const [reviewedHistory, setReviewedHistory] = useState<any[]>([]);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+  const [processingReviewId, setProcessingReviewId] = useState<string | null>(null);
+  const [rejectModalCampaign, setRejectModalCampaign] = useState<any | null>(null);
+  const [rejectSpamReason, setRejectSpamReason] = useState(
+    'You cannot run this campaign due to spam email. Please use an actual permanent email address to run campaigns.'
+  );
 
   // Integrations state
   const [integrations, setIntegrations] = useState<SiteIntegrations | null>(null);
@@ -133,6 +143,7 @@ export default function HiddenAdminDashboard() {
   useEffect(() => {
     if (user?.role === 'admin') {
       fetchIntegrations();
+      fetchCampaignReviews();
       fetchLiquidity();
       fetchReports();
       fetchAuditLogs();
@@ -153,6 +164,75 @@ export default function HiddenAdminDashboard() {
       return () => clearTimeout(timer);
     }
   }, [userSearch]);
+
+  const fetchCampaignReviews = async () => {
+    try {
+      setLoadingReviews(true);
+      const res = await fetch('/api/admin/campaign-reviews');
+      if (res.ok) {
+        const data = await res.json();
+        setPendingReviews(data.pending || []);
+        setReviewedHistory(data.reviewed || []);
+      }
+    } catch {
+      // silent
+    } finally {
+      setLoadingReviews(false);
+    }
+  };
+
+  const handleApproveFirstCampaign = async (campaignId: string) => {
+    setProcessingReviewId(campaignId);
+    try {
+      const res = await fetch('/api/admin/campaign-reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'approve', campaignId }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        success('Campaign Approved!', data.message || 'User is now trusted for instant future launches.');
+        await fetchCampaignReviews();
+        await fetchAuditLogs();
+      } else {
+        toastError('Approval Failed', data.error || 'Could not approve campaign');
+      }
+    } catch {
+      toastError('Network Error', 'Failed to approve campaign');
+    } finally {
+      setProcessingReviewId(null);
+    }
+  };
+
+  const handleRejectSpamCampaign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectModalCampaign) return;
+    setProcessingReviewId(rejectModalCampaign.campaign.id);
+    try {
+      const res = await fetch('/api/admin/campaign-reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reject_spam',
+          campaignId: rejectModalCampaign.campaign.id,
+          reason: rejectSpamReason.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        success('Rejected as Spam Email', data.message || 'Campaign blocked and escrow refunded.');
+        setRejectModalCampaign(null);
+        await fetchCampaignReviews();
+        await fetchAuditLogs();
+      } else {
+        toastError('Rejection Failed', data.error || 'Could not reject campaign');
+      }
+    } catch {
+      toastError('Network Error', 'Failed to reject campaign');
+    } finally {
+      setProcessingReviewId(null);
+    }
+  };
 
   const fetchIntegrations = async () => {
     try {
@@ -625,6 +705,25 @@ export default function HiddenAdminDashboard() {
               <span>GSC & AdSense</span>
             </button>
             <button
+              onClick={() => {
+                setActiveTab('reviews');
+                fetchCampaignReviews();
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'reviews'
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Campaign Reviews</span>
+              {pendingReviews.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white">
+                  {pendingReviews.length}
+                </span>
+              )}
+            </button>
+            <button
               onClick={() => setActiveTab('liquidity')}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
                 activeTab === 'liquidity'
@@ -1084,6 +1183,249 @@ export default function HiddenAdminDashboard() {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB 1B: FIRST-TIME CAMPAIGN EMAIL & QUALITY REVIEWS */}
+      {/* ==================================================================== */}
+      {activeTab === 'reviews' && (
+        <div className="space-y-6">
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-brand" />
+                <span>First-Time Campaign Review Queue ({pendingReviews.length})</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-medium">
+                Every user&apos;s first campaign waits here for human email inspection. Approve legitimate publishers once so their future campaigns launch automatically; reject spam-looking emails with clear feedback.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchCampaignReviews}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-800 dark:text-white flex items-center gap-1.5 shrink-0"
+            >
+              <RotateCw className={`w-3.5 h-3.5 ${loadingReviews ? 'animate-spin' : ''}`} />
+              <span>Refresh Queue</span>
+            </button>
+          </div>
+
+          {/* Pending Reviews */}
+          <div className="space-y-3">
+            {pendingReviews.length === 0 ? (
+              <div className="rounded-3xl border border-slate-200 dark:border-white/5 bg-white dark:bg-obsidian-card p-12 text-center text-xs text-slate-500 font-bold">
+                No first-time campaigns waiting for review. All pending creators are caught up!
+              </div>
+            ) : (
+              pendingReviews.map((item) => {
+                const camp = item.campaign;
+                const creator = item.creator;
+                const busy = processingReviewId === camp.id;
+                return (
+                  <div
+                    key={camp.id}
+                    className="rounded-2xl border border-amber-300 dark:border-amber-500/30 bg-white dark:bg-obsidian-card p-5 space-y-4 shadow-sm"
+                  >
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div className="space-y-2 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                            Pending One-Time Approval
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-500">
+                            {new Date(camp.created_at).toLocaleString()}
+                          </span>
+                        </div>
+
+                        <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                          {camp.title}
+                        </h4>
+
+                        <a
+                          href={camp.target_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-mono text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1 break-all"
+                        >
+                          <span>{camp.target_url}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                        </a>
+
+                        {/* Creator Email Inspection Box */}
+                        <div className="mt-2 p-3 rounded-xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                          <div>
+                            <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                              Account Email (Inspect Closely)
+                            </span>
+                            <span className="font-mono font-black text-slate-900 dark:text-white flex items-center gap-1 break-all">
+                              <Mail className="w-3.5 h-3.5 text-brand shrink-0" />
+                              {creator?.email || 'Unknown'}
+                            </span>
+                            {creator?.canonical_email && creator.canonical_email !== creator.email && (
+                              <span className="text-[10px] font-mono text-amber-600 block">
+                                Canonical: {creator.canonical_email}
+                              </span>
+                            )}
+                          </div>
+                          <div>
+                            <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                              Creator Username &amp; Site
+                            </span>
+                            <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                              @{creator?.username || camp.creator_username}
+                            </span>
+                            <span className="text-[11px] font-mono text-slate-500 block truncate">
+                              {creator?.website_domain || 'No domain'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                              Campaign Terms
+                            </span>
+                            <span className="font-bold text-slate-800 dark:text-slate-200 block">
+                              {camp.mode === 'credit_paid' ? `${camp.cost_per_action} coins/view` : '1:1 Reciprocal'} • {camp.required_duration_sec}s
+                            </span>
+                            <span className="text-[11px] text-slate-500 block">
+                              Target: {camp.target_quantity} views
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Approve / Reject Controls */}
+                      <div className="flex flex-col sm:flex-row lg:flex-col gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleApproveFirstCampaign(camp.id)}
+                          className="px-4 py-2.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white shadow-md shadow-emerald-600/20 flex items-center justify-center gap-1.5 transition-all"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>{busy ? 'Processing...' : 'Approve & Trust (1-Time)'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setRejectModalCampaign(item);
+                            setRejectSpamReason(
+                              'You cannot run this campaign due to spam email. Please use an actual permanent email address to run campaigns.'
+                            );
+                          }}
+                          className="px-4 py-2.5 rounded-xl text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/30 flex items-center justify-center gap-1.5 transition-all"
+                        >
+                          <Ban className="w-4 h-4" />
+                          <span>Reject: Spam Email</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Recently Reviewed History */}
+          {reviewedHistory.length > 0 && (
+            <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 space-y-3 shadow-sm">
+              <h4 className="font-black text-sm text-slate-900 dark:text-white">
+                Recent Campaign Approval Decisions
+              </h4>
+              <div className="space-y-2 text-xs">
+                {reviewedHistory.map((item) => (
+                  <div
+                    key={item.campaign.id}
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-slate-900 dark:text-white block truncate">
+                        {item.campaign.title}
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-500">
+                        @{item.creator?.username} ({item.creator?.email})
+                      </span>
+                      {item.campaign.review_note && (
+                        <span className="text-[11px] text-slate-600 dark:text-slate-400 block mt-0.5">
+                          Note: {item.campaign.review_note}
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase shrink-0 ${
+                        item.campaign.status === 'rejected'
+                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                      }`}
+                    >
+                      {item.campaign.status === 'rejected' ? 'Rejected (Spam Email)' : 'Approved'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Reject Spam Email Modal */}
+      {rejectModalCampaign && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-white/5">
+              <h3 className="font-black text-sm text-rose-600 dark:text-rose-400 flex items-center gap-2">
+                <Ban className="w-4 h-4" />
+                <span>Reject Campaign: Spam Email Review</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRejectModalCampaign(null)}
+                className="p-1 text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/10 text-xs space-y-1">
+              <div className="text-slate-500">Creator Email:</div>
+              <div className="font-mono font-bold text-slate-900 dark:text-white">
+                {rejectModalCampaign.creator?.email}
+              </div>
+            </div>
+
+            <form onSubmit={handleRejectSpamCampaign} className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700 dark:text-slate-300">
+                  Review Notice Shown to User
+                </label>
+                <textarea
+                  rows={3}
+                  value={rejectSpamReason}
+                  onChange={(e) => setRejectSpamReason(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white focus:outline-none focus:border-rose-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectModalCampaign(null)}
+                  className="px-4 py-2 rounded-xl font-bold text-slate-600 dark:text-slate-400"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={Boolean(processingReviewId)}
+                  className="px-5 py-2 rounded-xl font-black bg-rose-600 hover:bg-rose-700 text-white shadow-md"
+                >
+                  {processingReviewId ? 'Rejecting...' : 'Reject & Refund Escrow'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

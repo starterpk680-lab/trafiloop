@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
+import { useToast } from '@/lib/toast-context';
 import { Sidebar } from '@/components/dashboard/Sidebar';
 import { TopHUD } from '@/components/dashboard/TopHUD';
 import { WorkspaceSkeleton } from '@/components/ui/ShimmerSkeleton';
@@ -17,14 +18,93 @@ import {
   Gift,
 } from 'lucide-react';
 
+interface CampaignNotifSummary {
+  totalNewCount: number;
+  newCreditPaidCount: number;
+  newReciprocalCount: number;
+  latestCampaignTitle: string | null;
+  latestCampaignAt: string | null;
+}
+
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
+  const { info } = useToast();
   const router = useRouter();
   const pathname = usePathname();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [loadTimedOut, setLoadTimedOut] = useState(false);
+  const [notifSummary, setNotifSummary] = useState<CampaignNotifSummary>({
+    totalNewCount: 0,
+    newCreditPaidCount: 0,
+    newReciprocalCount: 0,
+    latestCampaignTitle: null,
+    latestCampaignAt: null,
+  });
 
   const isViewerRoute = pathname?.startsWith('/app/viewer');
+
+  const fetchCampaignNotifications = useCallback(async () => {
+    if (!user) return;
+    try {
+      const since =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('trafiloop_seen_campaigns_at') || ''
+          : '';
+      const url = since
+        ? `/api/campaigns/notifications?since=${encodeURIComponent(since)}`
+        : '/api/campaigns/notifications';
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const data = await res.json();
+      setNotifSummary({
+        totalNewCount: data.totalNewCount || 0,
+        newCreditPaidCount: data.newCreditPaidCount || 0,
+        newReciprocalCount: data.newReciprocalCount || 0,
+        latestCampaignTitle: data.latestCampaignTitle || null,
+        latestCampaignAt: data.latestCampaignAt || null,
+      });
+
+      // On Desktop: show a simple, polite notification once per new campaign arrival
+      if (
+        typeof window !== 'undefined' &&
+        window.innerWidth >= 1024 &&
+        (data.totalNewCount || 0) > 0 &&
+        data.latestCampaignAt
+      ) {
+        const lastToastAt = sessionStorage.getItem('trafiloop_desktop_toast_at');
+        if (lastToastAt !== data.latestCampaignAt) {
+          sessionStorage.setItem('trafiloop_desktop_toast_at', data.latestCampaignAt);
+          info(
+            `${data.totalNewCount} New Campaign${data.totalNewCount > 1 ? 's' : ''} to View!`,
+            data.latestCampaignTitle
+              ? `New listing available: "${data.latestCampaignTitle}". Visit Earn Queue to watch & earn credits.`
+              : 'You have new campaigns waiting in Visit to Earn & 1:1 Loop.'
+          );
+        }
+      }
+    } catch {
+      // silent
+    }
+  }, [user, info]);
+
+  useEffect(() => {
+    if (!user) return;
+    fetchCampaignNotifications();
+    const interval = setInterval(fetchCampaignNotifications, 25000);
+    const handleSeen = () => {
+      setNotifSummary((prev) => ({
+        ...prev,
+        totalNewCount: 0,
+        newCreditPaidCount: 0,
+        newReciprocalCount: 0,
+      }));
+    };
+    window.addEventListener('trafiloop:campaigns-seen', handleSeen);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('trafiloop:campaigns-seen', handleSeen);
+    };
+  }, [user, fetchCampaignNotifications]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -78,17 +158,21 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   }
 
   const mobileNavItems = [
-    { href: '/app', label: 'Home', icon: LayoutDashboard },
-    { href: '/app/watch', label: 'Earn', icon: Globe },
-    { href: '/app/views-for-views', label: '1:1 Loop', icon: Repeat },
-    { href: '/app/campaigns', label: 'Campaigns', icon: Layers },
-    { href: '/app/rewards', label: 'Rewards', icon: Gift },
+    { href: '/app', label: 'Home', icon: LayoutDashboard, badgeCount: 0 },
+    { href: '/app/watch', label: 'Earn', icon: Globe, badgeCount: notifSummary.newCreditPaidCount },
+    { href: '/app/views-for-views', label: '1:1 Loop', icon: Repeat, badgeCount: notifSummary.newReciprocalCount },
+    { href: '/app/campaigns', label: 'Campaigns', icon: Layers, badgeCount: 0 },
+    { href: '/app/rewards', label: 'Rewards', icon: Gift, badgeCount: 0 },
   ];
 
   return (
     <div className="min-h-dvh flex bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white transition-colors">
       {/* Desktop Sticky Sidebar */}
-      <Sidebar className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto" />
+      <Sidebar
+        className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto"
+        newCreditCount={notifSummary.newCreditPaidCount}
+        newReciprocalCount={notifSummary.newReciprocalCount}
+      />
 
       {/* Mobile Drawer */}
       {mobileSidebarOpen && (
@@ -98,14 +182,24 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileSidebarOpen(false)}
           />
           <div className="relative z-10 w-72 max-w-[85vw] h-full flex overflow-y-auto">
-            <Sidebar className="w-full min-h-full" onNavigate={() => setMobileSidebarOpen(false)} />
+            <Sidebar
+              className="w-full min-h-full"
+              onNavigate={() => setMobileSidebarOpen(false)}
+              newCreditCount={notifSummary.newCreditPaidCount}
+              newReciprocalCount={notifSummary.newReciprocalCount}
+            />
           </div>
         </div>
       )}
 
       {/* Main Content Area - Natural Document Scroll on Mobile */}
       <div className="flex-1 flex flex-col min-w-0 min-h-dvh">
-        <TopHUD onToggleSidebar={() => setMobileSidebarOpen(!mobileSidebarOpen)} />
+        <TopHUD
+          onToggleSidebar={() => setMobileSidebarOpen(!mobileSidebarOpen)}
+          newCampaignCount={notifSummary.totalNewCount}
+          newCreditCount={notifSummary.newCreditPaidCount}
+          newReciprocalCount={notifSummary.newReciprocalCount}
+        />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto space-y-6 sm:space-y-8">
           {children}
         </main>
@@ -124,13 +218,20 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-colors touch-manipulation min-w-[56px] ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-colors touch-manipulation min-w-[56px] ${
                   active
                     ? 'text-brand bg-brand/10'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Icon className={`w-4 h-4 ${active ? 'text-brand' : ''}`} />
+                <div className="relative">
+                  <Icon className={`w-4 h-4 ${active ? 'text-brand' : ''}`} />
+                  {item.badgeCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-obsidian-card animate-pulse">
+                      {item.badgeCount > 99 ? '99+' : item.badgeCount}
+                    </span>
+                  )}
+                </div>
                 <span>{item.label}</span>
               </Link>
             );

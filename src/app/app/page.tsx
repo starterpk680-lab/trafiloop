@@ -91,6 +91,36 @@ export default function DashboardOverviewPage() {
         </div>
       )}
 
+      {/* Admin Approval / Spam Email Rejection Status on Dashboard */}
+      {user?.campaign_approval_status === 'rejected_spam' && (
+        <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 flex items-start gap-3 shadow-sm">
+          <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+          <div className="text-xs space-y-0.5">
+            <strong className="font-black text-rose-700 dark:text-rose-300 block">
+              Campaign Blocked: Spam Email Review
+            </strong>
+            <p className="text-slate-700 dark:text-slate-200 font-medium">
+              {user.campaign_review_note ||
+                'You cannot run this campaign due to spam email. Please use an actual permanent email address to run campaigns.'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {user?.email_verified && user?.campaign_trusted && (
+        <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="font-bold text-emerald-800 dark:text-emerald-300">
+              Account Approved for Instant Campaign Publishing — No further admin approvals required.
+            </span>
+          </div>
+          <Link href="/app/campaigns" className="font-black text-brand hover:underline shrink-0">
+            Launch &rarr;
+          </Link>
+        </div>
+      )}
+
       {/* Optional Website Verification Incentive Banner (+30 Points) */}
       {!user?.website_verified && (
         <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-brand/10 to-transparent p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
