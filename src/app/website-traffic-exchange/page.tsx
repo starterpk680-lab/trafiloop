@@ -28,20 +28,26 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Website Traffic Exchange — Dwell-Time Verified Organic Visitors | TrafiLoop.org',
+  title: 'Website Traffic Exchange — Free Visitor & Hits Exchange Platform | TrafiLoop.org',
   description:
-    'Exchange real human website traffic with enforced stay durations (15s–180s), active-tab focus monitoring, and anti-bounce protection. 100% safe for Google AdSense, Blogger, WordPress, and custom domains.',
+    'Exchange real human website traffic on TrafiLoop.org — the beginner-friendly free traffic exchange platform with enforced 15s–180s stay durations, 1:1 visitor exchange, and zero instant-bounce bots.',
   keywords: [
     'website traffic exchange',
+    'free traffic exchange',
+    'traffic exchange websites',
+    'exchange website visitors',
+    'traffic exchange platform',
+    'website visitor exchange',
+    'automatic traffic exchange',
+    'free hits exchange',
+    'traffic exchange service',
+    'get free website hits',
+    'increase website visitors free',
+    'website traffic exchange for beginners',
     'dwell time traffic exchange',
     'views for views website',
-    'free website visitors',
-    'blog traffic exchange',
-    'high retention website visitors',
     'google adsense safe traffic exchange',
-    'organic website traffic network',
     'reduce bounce rate',
-    'increase average session duration',
   ],
   alternates: {
     canonical: 'https://trafiloop.org/website-traffic-exchange',

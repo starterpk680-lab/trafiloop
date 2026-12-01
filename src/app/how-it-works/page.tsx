@@ -30,10 +30,12 @@ export const metadata: Metadata = {
     "Learn how TrafiLoop's anti-bounce traffic exchange works: submit your URL, select 1:1 reciprocal or credit mode, verify real human dwell time (15s–180s), and safely grow Google AdSense impressions.",
   keywords: [
     'how website traffic exchange works',
+    'free traffic exchange for beginners',
     'traffic exchange tutorial',
     '1:1 reciprocal loop',
     'dwell time verification',
     'anti-bounce traffic exchange',
+    'how to promote a website for free',
     'safe google adsense traffic',
     'views for views guide',
     'increase session duration',

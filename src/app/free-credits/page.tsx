@@ -9,14 +9,20 @@ import { Gift, Flame, Users2, ShieldCheck, ArrowRight, Sparkles, CheckCircle2 } 
 export const metadata: Metadata = {
   title: 'Free Traffic Credits, Daily Streaks & Referral Rewards — TrafiLoop',
   description:
-    'Claim 100 free starter credits upon real-email verification, escalating daily login streaks up to +75 coins, and two-stage verified referral bonuses.',
+    'Claim 100 free starter credits upon email verification to get free website hits, escalating daily login streaks up to +75 coins, and two-stage referral bonuses.',
   keywords: [
     'free traffic credits',
     'free website visitors coins',
+    'get free website hits',
+    'increase website visitors free',
+    'free website traffic',
     'daily streak rewards traffic exchange',
     'referral traffic exchange',
     'trafiloop free credits',
   ],
+  alternates: {
+    canonical: 'https://trafiloop.org/free-credits',
+  },
 };
 
 export default function FreeCreditsPillarPage() {

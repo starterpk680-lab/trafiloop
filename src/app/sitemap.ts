@@ -1,11 +1,12 @@
 import { MetadataRoute } from 'next';
 import { APP_CONFIG } from '@/lib/constants';
+import { BLOG_POSTS } from '@/lib/blog-posts';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = APP_CONFIG.domain;
   const now = new Date();
 
-  const routes = [
+  const staticRoutes = [
     {
       url: `${baseUrl}/`,
       lastModified: now,
@@ -16,13 +17,25 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${baseUrl}/website-traffic-exchange`,
       lastModified: now,
       changeFrequency: 'daily' as const,
+      priority: 0.95,
+    },
+    {
+      url: `${baseUrl}/free-website-traffic`,
+      lastModified: now,
+      changeFrequency: 'daily' as const,
+      priority: 0.95,
+    },
+    {
+      url: `${baseUrl}/blog`,
+      lastModified: now,
+      changeFrequency: 'daily' as const,
       priority: 0.9,
     },
     {
       url: `${baseUrl}/youtube-watch-exchange`,
       lastModified: now,
       changeFrequency: 'daily' as const,
-      priority: 0.9,
+      priority: 0.85,
     },
     {
       url: `${baseUrl}/how-it-works`,
@@ -34,13 +47,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${baseUrl}/dwell-time-protection`,
       lastModified: now,
       changeFrequency: 'daily' as const,
-      priority: 0.8,
+      priority: 0.85,
     },
     {
       url: `${baseUrl}/free-credits`,
       lastModified: now,
       changeFrequency: 'weekly' as const,
-      priority: 0.8,
+      priority: 0.85,
     },
     {
       url: `${baseUrl}/block-domain`,
@@ -74,5 +87,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ];
 
-  return routes;
+  const blogRoutes = BLOG_POSTS.map((post) => ({
+    url: `${baseUrl}/blog/${post.slug}`,
+    lastModified: new Date(post.updatedAt),
+    changeFrequency: 'weekly' as const,
+    priority: 0.85,
+  }));
+
+  return [...staticRoutes, ...blogRoutes];
 }

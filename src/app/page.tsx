@@ -1,9 +1,11 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Navbar } from '@/components/ui/Navbar';
 import { Footer } from '@/components/ui/Footer';
 import { ViewerSimulator } from '@/components/ui/ViewerSimulator';
 import { VerifiedPublishersShowcase } from '@/components/home/VerifiedPublishersShowcase';
+import { BLOG_POSTS } from '@/lib/blog-posts';
 import {
   Globe,
   ShieldCheck,
@@ -22,7 +24,32 @@ import {
   Eye,
   Check,
   X,
+  BookOpen,
 } from 'lucide-react';
+
+export const metadata: Metadata = {
+  title: 'TrafiLoop — Free Website Traffic Exchange & Visitor Discovery Platform',
+  description:
+    'Get free website traffic on TrafiLoop.org — a dwell-time verified traffic exchange platform. Exchange website visitors, get free website hits, and promote your website for free without bots.',
+  keywords: [
+    'free traffic exchange',
+    'website traffic exchange',
+    'traffic exchange websites',
+    'free website traffic',
+    'exchange website visitors',
+    'traffic exchange platform',
+    'website visitor exchange',
+    'free hits exchange',
+    'get free website hits',
+    'increase website visitors free',
+    'how to get more website traffic',
+    'free website promotion',
+    'best free traffic exchange sites',
+  ],
+  alternates: {
+    canonical: 'https://trafiloop.org/',
+  },
+};
 
 export default function HomePage() {
   return (
@@ -48,7 +75,9 @@ export default function HomePage() {
           </h1>
 
           <p className="max-w-2xl mx-auto text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-            Eliminate high bounce rates and fake automated clicks. TrafiLoop enforces active-tab visibility monitoring and server-backed dwell verification (15s to 180s) so real visitors actually read your site. Fully compatible with Google AdSense, Blogger, WordPress, and custom domains.
+            Looking for how to get more website traffic without paying for ads? TrafiLoop is a modern{' '}
+            <strong className="font-semibold text-slate-800 dark:text-slate-100">free traffic exchange platform</strong>{' '}
+            enforcing active-tab visibility monitoring and 15s–180s dwell verification so real visitors actually read your site—safe for Google AdSense, Blogger, WordPress, and custom domains.
           </p>
 
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -415,6 +444,58 @@ export default function HomePage() {
                 Every newly registered user with a verified email automatically receives 100 Free Starter Credits instantly added to their balance. You can also claim daily login streak rewards and earn 50 bonus credits per referred creator.
               </p>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Growth, SEO & Free Traffic Resource Hub */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-canvas/60">
+        <div className="max-w-6xl mx-auto space-y-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="space-y-2 max-w-2xl">
+              <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Free Traffic &amp; SEO Guides</span>
+              </span>
+              <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">
+                Learn How to Drive Traffic &amp; Promote Your Website Free
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium">
+                Practical playbooks covering website traffic exchange for beginners, free traffic sources for bloggers, beginner SEO tips, and free online marketing tools.
+              </p>
+            </div>
+            <Link
+              href="/blog"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-brand hover:underline shrink-0"
+            >
+              <span>Browse All Growth Guides</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {BLOG_POSTS.slice(0, 3).map((post) => (
+              <Link
+                key={post.slug}
+                href={`/blog/${post.slug}`}
+                className="group rounded-2xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-card p-6 flex flex-col justify-between space-y-4 hover:border-brand/50 transition-all shadow-sm dark:shadow-none"
+              >
+                <div className="space-y-2.5">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-brand/10 text-brand border border-brand/20">
+                    {post.category}
+                  </span>
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-white group-hover:text-brand transition-colors leading-snug">
+                    {post.title}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">
+                    {post.excerpt}
+                  </p>
+                </div>
+                <span className="text-xs font-bold text-brand inline-flex items-center gap-1">
+                  Read full guide <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </Link>
+            ))}
           </div>
         </div>
       </section>

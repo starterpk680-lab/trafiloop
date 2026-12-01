@@ -30,19 +30,21 @@ export function Footer() {
           <h4 className="text-slate-900 dark:text-slate-200 font-black mb-3 tracking-wide">Website Exchange</h4>
           <ul className="space-y-2 font-medium">
             <li><Link href="/website-traffic-exchange" className="hover:text-slate-900 dark:hover:text-white transition-colors">Website Traffic Exchange</Link></li>
-            <li><Link href="/website-traffic-exchange" className="hover:text-slate-900 dark:hover:text-white transition-colors">Anti-Bounce Dwell Guard</Link></li>
-            <li><Link href="/block-domain" className="hover:text-slate-900 dark:hover:text-white transition-colors">Domain Opt-Out Blocklist</Link></li>
+            <li><Link href="/free-website-traffic" className="hover:text-slate-900 dark:hover:text-white transition-colors">Free Website Traffic</Link></li>
+            <li><Link href="/dwell-time-protection" className="hover:text-slate-900 dark:hover:text-white transition-colors">Anti-Bounce Dwell Guard</Link></li>
+            <li><Link href="/how-it-works" className="hover:text-slate-900 dark:hover:text-white transition-colors">How It Works</Link></li>
             <li><Link href="/app/views-for-views" className="hover:text-slate-900 dark:hover:text-white transition-colors">1:1 Reciprocal Loop</Link></li>
           </ul>
         </div>
 
         <div>
-          <h4 className="text-slate-900 dark:text-slate-200 font-black mb-3 tracking-wide">Rewards Economy</h4>
+          <h4 className="text-slate-900 dark:text-slate-200 font-black mb-3 tracking-wide">SEO &amp; Growth Guides</h4>
           <ul className="space-y-2 font-medium">
+            <li><Link href="/blog" className="hover:text-slate-900 dark:hover:text-white transition-colors">Traffic &amp; SEO Blog</Link></li>
+            <li><Link href="/blog/best-free-traffic-exchange-sites-for-beginners" className="hover:text-slate-900 dark:hover:text-white transition-colors">Best Traffic Exchange Sites</Link></li>
+            <li><Link href="/blog/how-to-get-more-website-traffic-without-advertising" className="hover:text-slate-900 dark:hover:text-white transition-colors">Get Free Website Visitors</Link></li>
+            <li><Link href="/blog/how-to-promote-a-website-for-free" className="hover:text-slate-900 dark:hover:text-white transition-colors">Promote Website For Free</Link></li>
             <li><Link href="/free-credits" className="hover:text-slate-900 dark:hover:text-white transition-colors">100 Starter Credits</Link></li>
-            <li><Link href="/free-credits" className="hover:text-slate-900 dark:hover:text-white transition-colors">7-Day Streak Multipliers</Link></li>
-            <li><Link href="/free-credits" className="hover:text-slate-900 dark:hover:text-white transition-colors">Two-Stage Referral Program</Link></li>
-            <li><Link href="/app/watch" className="hover:text-slate-900 dark:hover:text-white transition-colors">Visit & Earn Feed</Link></li>
           </ul>
         </div>
 

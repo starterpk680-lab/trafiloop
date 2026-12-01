@@ -32,11 +32,15 @@ export function JsonLd() {
       availableLanguage: ['English'],
     },
     knowsAbout: [
-      'Website Discovery',
+      'Free Traffic Exchange',
       'Website Traffic Exchange',
+      'Free Website Traffic',
+      'Exchange Website Visitors',
+      'Website Visitor Exchange',
+      'Free Website Promotion',
+      'Website Discovery',
       'Search Engine Optimization',
       'Creator Discovery Platform',
-      'Peer-to-Peer Engagement',
       'Active-Tab Dwell Verification',
     ],
     sameAs: [
@@ -108,9 +112,16 @@ export function JsonLd() {
       {
         '@type': 'SiteNavigationElement',
         position: 2,
-        name: 'YouTube Watch Exchange',
-        description: 'Discover verified YouTube video creators with active-tab viewing verification.',
-        url: 'https://trafiloop.org/youtube-watch-exchange',
+        name: 'Free Website Traffic',
+        description: 'Get free website visitors without advertising using 1:1 reciprocal exchange and free starter credits.',
+        url: 'https://trafiloop.org/free-website-traffic',
+      },
+      {
+        '@type': 'SiteNavigationElement',
+        position: 3,
+        name: 'Traffic & SEO Growth Blog',
+        description: 'Guides on free traffic exchange, how to promote a website for free, and beginner SEO tips.',
+        url: 'https://trafiloop.org/blog',
       },
       {
         '@type': 'SiteNavigationElement',
@@ -185,6 +196,22 @@ export function JsonLd() {
         acceptedAnswer: {
           '@type': 'Answer',
           text: 'Newly registered users with verified emails receive 100 Free Starter Credits. You can also earn credits by discovering content, claiming daily login streaks, or inviting fellow creators.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Is TrafiLoop a free traffic exchange for beginners?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Yes. Beginners can launch a website traffic exchange campaign in under 60 seconds with 100 free credits or use the zero-cost 1:1 visitor exchange loop to get free website hits without advertising.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'How is TrafiLoop different from an automatic traffic exchange?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Legacy automatic traffic exchanges use instant 2-second hidden tabs that inflate bounce rates. TrafiLoop enforces real human focus via active-tab monitoring and 15s–180s server heartbeats.',
         },
       },
     ],
