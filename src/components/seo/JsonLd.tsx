@@ -60,14 +60,6 @@ export function JsonLd() {
     publisher: {
       '@id': 'https://trafiloop.org/#organization',
     },
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: {
-        '@type': 'EntryPoint',
-        urlTemplate: 'https://trafiloop.org/website-traffic-exchange?q={search_term_string}',
-      },
-      'query-input': 'required name=search_term_string',
-    },
   };
 
   const softwareApplicationSchema = {

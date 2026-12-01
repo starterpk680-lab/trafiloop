@@ -8,6 +8,9 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Privacy Policy — TrafiLoop.org',
   description: 'Privacy Policy and data protection practices on TrafiLoop.org human traffic exchange network.',
+  alternates: {
+    canonical: 'https://trafiloop.org/privacy',
+  },
 };
 
 export default function PrivacyPage() {

@@ -8,6 +8,9 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Traffic & AdSense Compliance Policy — TrafiLoop.org',
   description: 'Official rules on Google AdSense compliance, Invalid Traffic (IVT) prevention, and permitted URL submissions on TrafiLoop.org.',
+  alternates: {
+    canonical: 'https://trafiloop.org/traffic-policy',
+  },
 };
 
 export default function TrafficPolicyPage() {

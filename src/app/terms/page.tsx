@@ -8,6 +8,9 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Terms of Service — TrafiLoop.org',
   description: 'Terms of Service and legal usage rules for participating in the TrafiLoop.org human traffic exchange network.',
+  alternates: {
+    canonical: 'https://trafiloop.org/terms',
+  },
 };
 
 export default function TermsPage() {

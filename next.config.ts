@@ -13,6 +13,17 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: '/website-traffic-exchange',
+        has: [
+          {
+            type: 'query',
+            key: 'q',
+          },
+        ],
+        destination: '/website-traffic-exchange',
+        permanent: true,
+      },
+      {
         source: '/youtube-watch-exchange',
         destination: '/website-traffic-exchange',
         permanent: true,

@@ -7,7 +7,11 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'DMCA & Abuse Takedown Policy — TrafiLoop.org',
-  description: 'Digital Millennium Copyright Act notice procedures and abuse reporting protocols for TrafiLoop.org.',
+  description:
+    'Digital Millennium Copyright Act (17 U.S.C. § 512) notice procedures, counter-notifications, and malicious URL takedown protocols for TrafiLoop.org.',
+  alternates: {
+    canonical: 'https://trafiloop.org/dmca',
+  },
 };
 
 export default function DmcaPage() {
@@ -68,11 +72,19 @@ export default function DmcaPage() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">4. Malicious URL Quarantine</h2>
+          <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">4. Malicious URL Quarantine &amp; Domain Opt-Out</h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
             If you encounter phishing, malware, or illicit URLs, you can immediately flag them using the &quot;Report Scam&quot; flag
             inside the active viewer window. Our automated circuit-breaker automatically isolates URLs receiving 3+ reports within one hour,
-            instantly freezing the campaign and escalating to our human moderation team.
+            instantly freezing the campaign and escalating to our human moderation team. Website owners who do not wish their domain to appear in the exchange can also submit an immediate opt-out request via our{' '}
+            <Link href="/block-domain" className="text-brand font-bold hover:underline">Domain Opt-Out Blocklist</Link>.
+          </p>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">5. Counter-Notification Process (17 U.S.C. § 512(g))</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+            If you believe a website campaign you submitted was disabled due to mistake or misidentification, you may send a written counter-notification to our designated agent containing your contact details, identification of the removed URL, a statement under penalty of perjury that the removal was mistaken, and consent to federal court jurisdiction.
           </p>
         </section>
 
