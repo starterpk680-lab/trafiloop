@@ -26,6 +26,26 @@ function ViewerContent() {
     async function initSession() {
       try {
         setLoading(true);
+
+        // Fast-path: use pre-initialized session handed off by /app/watch or /app/views-for-views
+        if (typeof window !== 'undefined') {
+          try {
+            const cachedRaw = sessionStorage.getItem(`trafiloop_session_${campaignId}`);
+            if (cachedRaw) {
+              sessionStorage.removeItem(`trafiloop_session_${campaignId}`);
+              const cached = JSON.parse(cachedRaw);
+              if (cached?.campaign && cached?.session && Date.now() - (cached.ts || 0) < 30000) {
+                setCampaign(cached.campaign);
+                setSession(cached.session);
+                setLoading(false);
+                return;
+              }
+            }
+          } catch {
+            // fallback to network call
+          }
+        }
+
         const res = await fetch('/api/exchange/start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -81,14 +101,7 @@ function ViewerContent() {
     );
   }
 
-  return (
-    <>
-      <head>
-        <meta name="robots" content="noindex, nofollow" />
-      </head>
-      <ViewerStage campaign={campaign} initialSession={session} />
-    </>
-  );
+  return <ViewerStage campaign={campaign} initialSession={session} />;
 }
 
 export default function ViewerPage() {

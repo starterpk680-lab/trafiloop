@@ -70,12 +70,20 @@ export function CampaignCard({
 
   return (
     <div
+      role={!isOwner ? 'button' : undefined}
+      tabIndex={!isOwner ? 0 : undefined}
       onClick={() => {
         if (!isOwner && onStartSession && !isStarting) {
           onStartSession(campaign);
         }
       }}
-      className={`group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-5 transition-all hover:border-brand/60 dark:hover:border-brand/60 shadow-sm dark:shadow-none flex flex-col justify-between touch-manipulation ${
+      onKeyDown={(e) => {
+        if (!isOwner && (e.key === 'Enter' || e.key === ' ') && onStartSession && !isStarting) {
+          e.preventDefault();
+          onStartSession(campaign);
+        }
+      }}
+      className={`group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-4 sm:p-5 transition-all hover:border-brand/60 dark:hover:border-brand/60 shadow-sm dark:shadow-none flex flex-col justify-between touch-manipulation select-none ${
         !isOwner ? 'cursor-pointer active:scale-[0.99]' : ''
       }`}
     >
@@ -226,6 +234,7 @@ export function CampaignCard({
         {isOwner ? (
           <div className="flex items-center gap-2 pt-1">
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleStatus?.(campaign.id);
@@ -251,6 +260,7 @@ export function CampaignCard({
           </div>
         ) : (
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               if (onStartSession && !isStarting) {

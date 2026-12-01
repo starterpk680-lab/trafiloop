@@ -96,7 +96,7 @@ export function ReportModal({ campaign, isOpen, onClose, onReportSubmitted }: Re
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-      <div className="relative w-full max-w-lg rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200 transition-colors">
+      <div className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-5 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200 transition-colors">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-semantic-crimson/15 text-semantic-crimson border border-semantic-crimson/30">

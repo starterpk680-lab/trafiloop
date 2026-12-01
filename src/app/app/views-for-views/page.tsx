@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Campaign } from '@/lib/types';
 import { CampaignCard } from '@/components/dashboard/CampaignCard';
@@ -16,6 +17,8 @@ import {
   CheckCircle2,
   Sparkles,
   ArrowRight,
+  Mail,
+  AlertCircle,
 } from 'lucide-react';
 
 export default function ViewsForViewsPage() {
@@ -26,6 +29,7 @@ export default function ViewsForViewsPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [startingCampaignId, setStartingCampaignId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [durationFilter, setDurationFilter] = useState<'all' | '15' | '30' | '60' | '120'>('all');
   const [reportingCampaign, setReportingCampaign] = useState<Campaign | null>(null);
 
@@ -49,6 +53,7 @@ export default function ViewsForViewsPage() {
   }, []);
 
   const handleStartSession = async (campaign: Campaign) => {
+    setActionError(null);
     try {
       setStartingCampaignId(campaign.id);
       const res = await fetch('/api/exchange/start', {
@@ -59,14 +64,28 @@ export default function ViewsForViewsPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        // Stay on same page and display glassy alert!
-        warning('Exchange Restricted', data.error || 'Cannot start this campaign at this time.');
+        const msg = data.error || 'Cannot start this campaign at this time.';
+        setActionError(msg);
+        warning('Exchange Restricted', msg);
         return;
+      }
+
+      if (typeof window !== 'undefined' && data.session && data.campaign) {
+        try {
+          sessionStorage.setItem(
+            `trafiloop_session_${campaign.id}`,
+            JSON.stringify({ campaign: data.campaign, session: data.session, ts: Date.now() })
+          );
+        } catch {
+          // ignore
+        }
       }
 
       router.push(`/app/viewer?campaignId=${campaign.id}`);
     } catch {
-      warning('Connection Error', 'Failed to initialize exchange session. Please try again.');
+      const msg = 'Failed to initialize exchange session. Please check your connection and retry.';
+      setActionError(msg);
+      warning('Connection Error', msg);
     } finally {
       setStartingCampaignId(null);
     }
@@ -127,6 +146,37 @@ export default function ViewsForViewsPage() {
           })}
         </div>
       </div>
+
+      {/* Email Verification Alert Banner */}
+      {user && !user.email_verified && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <Mail className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <strong className="font-black text-slate-900 dark:text-white block">
+                Verify Your Email to Join 1:1 Site Exchange
+              </strong>
+              <span className="text-slate-600 dark:text-slate-300">
+                Confirm your email with your 6-digit code to unlock 1:1 exchange views.
+              </span>
+            </div>
+          </div>
+          <Link
+            href={`/verify-email?email=${encodeURIComponent(user.email || '')}`}
+            className="px-4 py-2 rounded-xl text-xs font-black bg-brand text-white text-center shrink-0 touch-manipulation"
+          >
+            Verify Email &rarr;
+          </Link>
+        </div>
+      )}
+
+      {/* Inline Session Error Alert */}
+      {actionError && (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 flex items-center gap-2.5 text-xs font-bold text-rose-700 dark:text-rose-300">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
 
       {/* Reciprocal Loop Explainer Banner */}
       <div className="rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-r from-indigo-50/60 to-white dark:from-indigo-950/20 dark:to-obsidian-card p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm dark:shadow-none transition-colors">

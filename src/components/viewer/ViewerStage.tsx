@@ -358,17 +358,19 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
   const channelName = ytMeta?.authorName || campaign.creator_username;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-100 dark:bg-obsidian-canvas text-slate-900 dark:text-white overflow-hidden transition-colors">
+    <div className="fixed inset-0 h-dvh z-50 flex flex-col bg-slate-100 dark:bg-obsidian-canvas text-slate-900 dark:text-white overflow-hidden transition-colors">
       {/* ==================================================================== */}
       {/* 1. TOP TRAFILOOP DWELL HUD */}
       {/* ==================================================================== */}
-      <header className="shrink-0 px-4 py-2.5 flex items-center justify-between gap-4 relative z-30 bg-white/95 dark:bg-obsidian-card/95 border-b border-slate-200 dark:border-white/10 shadow-sm backdrop-blur-md">
+      <header className="shrink-0 px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-4 relative z-30 bg-white/95 dark:bg-obsidian-card/95 border-b border-slate-200 dark:border-white/10 shadow-sm backdrop-blur-md">
         {/* Left: Exit button & Destination Info */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
           <button
+            type="button"
             onClick={() => router.push('/app/watch')}
-            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-all shrink-0"
+            className="p-2 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-all shrink-0 touch-manipulation"
             title="Exit viewer"
+            aria-label="Exit viewer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -389,15 +391,15 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
             <span>{platform.name}</span>
           </span>
 
-          <div className="min-w-0">
-            <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate max-w-xs sm:max-w-md">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
               {campaign.title}
             </h2>
-            <div className="flex items-center gap-2 text-[10px] text-slate-600 dark:text-slate-400">
-              <span className="truncate max-w-[180px] sm:max-w-[260px] font-mono font-medium">
+            <div className="flex items-center gap-1.5 text-[10px] text-slate-600 dark:text-slate-400">
+              <span className="truncate max-w-[120px] sm:max-w-[260px] font-mono font-medium">
                 {campaign.target_url}
               </span>
-              <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 shrink-0">
+              <span className="hidden sm:flex text-emerald-700 dark:text-emerald-400 font-bold items-center gap-1 shrink-0">
                 <ShieldCheck className="w-3 h-3 text-emerald-600" /> Focus Locked
               </span>
             </div>
@@ -405,10 +407,11 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
         </div>
 
         {/* Center / Right: Live Dwell Timer & State Controls */}
-        <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Synchronized Monetized Window Button (for Websites) */}
           {campaign.platform === 'website' && (
             <button
+              type="button"
               onClick={handleLaunchMonetizedWindow}
               className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 trackedWindowActive
@@ -437,17 +440,17 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
           )}
 
           {/* Live countdown timer badge */}
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-sm">
+          <div className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-sm">
             <Clock
-              className={`w-4 h-4 ${
+              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
                 isTabFocused ? 'text-emerald-600 dark:text-emerald-400 animate-pulse' : 'text-amber-500'
               }`}
             />
-            <div className="flex items-baseline gap-1">
-              <span className="tabular-nums font-mono font-black text-sm sm:text-base text-slate-900 dark:text-white">
+            <div className="flex items-baseline gap-0.5 sm:gap-1">
+              <span className="tabular-nums font-mono font-black text-xs sm:text-base text-slate-900 dark:text-white">
                 {remainingSec}s
               </span>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono font-semibold">
+              <span className="hidden sm:inline text-[10px] text-slate-500 dark:text-slate-400 font-mono font-semibold">
                 / {requiredDuration}s
               </span>
             </div>
@@ -455,8 +458,8 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
 
           {/* Action gate state */}
           {stage === 'STAGE_1_WATCHING' && (
-            <div className="flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-extrabold">
-              <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            <div className="hidden xs:flex sm:flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/25 text-amber-800 dark:text-amber-300 text-[11px] sm:text-xs font-extrabold">
+              <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-600 dark:text-amber-400" />
               <span className="hidden sm:inline">Dwell Restricting</span>
               <span className="tabular-nums font-mono">{Math.round(progressPercent)}%</span>
             </div>
@@ -464,19 +467,20 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
 
           {stage === 'STAGE_2_ENGAGE_UNLOCKED' && campaign.action_type !== 'view' && (
             <button
+              type="button"
               onClick={() => handleFinalizeCompletion()}
               disabled={completing}
-              className="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-700/20 transition-all flex items-center gap-1.5 animate-bounce"
+              className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-700/20 transition-all flex items-center gap-1.5 touch-manipulation"
             >
               <Unlock className="w-3.5 h-3.5" />
               <span>
-                {campaign.action_type === 'watch_like' ? 'Confirm Like & Claim' : 'Confirm Subscribe & Claim'}
+                {campaign.action_type === 'watch_like' ? 'Confirm Like' : 'Confirm Sub'}
               </span>
             </button>
           )}
 
           {stage === 'STAGE_3_VERIFIED_PAYOUT' && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-black">
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-black">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <span>
                 {campaign.mode === 'credit_paid'
@@ -486,13 +490,17 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
             </div>
           )}
 
-          <ThemeToggle />
+          <div className="hidden sm:block">
+            <ThemeToggle />
+          </div>
 
           {/* Report Scam */}
           <button
+            type="button"
             onClick={() => setReportModalOpen(true)}
-            className="p-2 rounded-xl text-slate-500 hover:text-semantic-crimson hover:bg-slate-100 dark:hover:bg-white/5 transition-all"
+            className="p-2 rounded-xl text-slate-500 hover:text-semantic-crimson hover:bg-slate-100 dark:hover:bg-white/5 transition-all touch-manipulation shrink-0"
             title="Report scam or broken URL"
+            aria-label="Report campaign"
           >
             <AlertTriangle className="w-4 h-4" />
           </button>
@@ -511,21 +519,21 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
       {/* 2. FOCUS LOSS WARNING BANNER (Freezes Timer) */}
       {/* ==================================================================== */}
       {!isTabFocused && stage !== 'STAGE_3_VERIFIED_PAYOUT' && (
-        <div className="bg-amber-500 text-slate-950 px-4 py-2.5 flex items-center justify-center gap-2 text-xs font-black tracking-wide z-40 shadow-md">
-          <Pause className="w-4 h-4 fill-current animate-pulse" />
-          <span>Timer Paused — Return to this tab (or your active companion window) to resume countdown.</span>
+        <div className="shrink-0 bg-amber-500 text-slate-950 px-3 sm:px-4 py-2 flex items-center justify-center gap-2 text-[11px] sm:text-xs font-black tracking-wide z-40 shadow-md text-center">
+          <Pause className="w-4 h-4 fill-current animate-pulse shrink-0" />
+          <span>Timer Paused — Stay on this screen to complete dwell countdown.</span>
         </div>
       )}
 
       {/* ==================================================================== */}
       {/* 3. MAIN VIEWER STAGE */}
       {/* ==================================================================== */}
-      <main className="flex-1 relative w-full h-full bg-white dark:bg-[#0f0f0f] text-slate-900 dark:text-white overflow-y-auto">
+      <main className="flex-1 min-h-0 relative w-full bg-white dark:bg-[#0f0f0f] text-slate-900 dark:text-white flex flex-col overflow-hidden">
         {/* ================================================================== */}
         {/* CASE A: YOUTUBE FULL WATCH PAGE REPLICA (Matches User Screenshots) */}
         {/* ================================================================== */}
         {isYouTube ? (
-          <div className="w-full min-h-full bg-white dark:bg-[#0f0f0f]">
+          <div className="flex-1 min-h-0 overflow-y-auto w-full bg-white dark:bg-[#0f0f0f]">
             {/* YouTube Simulated Top Navigation Bar */}
             <div className="sticky top-0 z-20 w-full px-4 sm:px-6 py-2.5 bg-white/95 dark:bg-[#0f0f0f]/95 border-b border-slate-200 dark:border-white/10 backdrop-blur-md flex items-center justify-between gap-4">
               {/* Brand Logo */}
@@ -791,21 +799,22 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
           </div>
         ) : (
           /* ================================================================ */
-          /* CASE B: WEBSITE TRAFFIC STAGE (Clean Unrestricted Embed + Ads Window) */
+          /* CASE B: WEBSITE TRAFFIC STAGE (Mobile-Safe Scroll + Docked Bar) */
           /* ================================================================ */
-          <div className="relative w-full h-full">
+          <div className="relative flex-1 min-h-0 w-full overflow-hidden">
             {/* Monetized Ads Notification Pill */}
             {isMonetizedSite && !trackedWindowActive && (
-              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-2xl bg-white/95 dark:bg-obsidian-card/95 border border-emerald-500/30 shadow-xl backdrop-blur-md flex items-center gap-3 text-xs">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
+              <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 w-[94%] sm:w-auto max-w-md px-3 sm:px-4 py-2 rounded-2xl bg-white/95 dark:bg-obsidian-card/95 border border-emerald-500/30 shadow-xl backdrop-blur-md flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-[11px] sm:text-xs">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" />
                 <span className="text-slate-800 dark:text-slate-200 font-medium">
-                  <strong>Monetized Site:</strong> Google Ads show on top-level visits.
+                  <strong>Monetized Site:</strong> Ads load on top-level visits.
                 </span>
                 <button
+                  type="button"
                   onClick={handleLaunchMonetizedWindow}
-                  className="px-3 py-1 rounded-xl text-xs font-black bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-xl text-[11px] font-black bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/20 transition-all flex items-center gap-1 touch-manipulation"
                 >
-                  <span>Launch Real Ads Window</span>
+                  <span>Open Top-Level</span>
                   <ExternalLink className="w-3 h-3" />
                 </button>
               </div>
@@ -815,7 +824,7 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
             <iframe
               src={embedSrc}
               title={campaign.title}
-              className="w-full h-full border-0 absolute inset-0 z-0 bg-white"
+              className="w-full h-full border-0 block bg-white"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               referrerPolicy="no-referrer-when-downgrade"
               onError={() => {
@@ -828,49 +837,59 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
         )}
 
         {/* ==================================================================== */}
-        {/* 4. ANIMATED DWELL RESTRICTION OVERLAY IN MID */}
+        {/* 4. DWELL RESTRICTION BAR (Docked below iframe on mobile; floating on desktop) */}
         {/* ==================================================================== */}
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none max-w-lg w-[92%] sm:w-auto">
-          <div className="pointer-events-auto rounded-3xl bg-white/95 dark:bg-obsidian-card/95 border-2 border-slate-200 dark:border-white/15 p-4 sm:p-5 shadow-2xl backdrop-blur-xl flex flex-col sm:flex-row items-center gap-4 transition-all">
+        <div className="shrink-0 z-30 border-t sm:border-t-0 border-slate-200 dark:border-white/10 bg-white dark:bg-obsidian-card sm:bg-transparent sm:dark:bg-transparent sm:fixed sm:bottom-6 sm:left-1/2 sm:-translate-x-1/2 sm:pointer-events-none sm:max-w-lg sm:w-auto">
+          <div className="sm:pointer-events-auto sm:rounded-3xl bg-white/95 dark:bg-obsidian-card/95 sm:border-2 border-slate-200 dark:border-white/15 px-3 py-2.5 sm:p-5 sm:shadow-2xl backdrop-blur-xl flex flex-row items-center gap-3 sm:gap-4 transition-all">
             {/* Circular Progress Ring Animation */}
             <div className="shrink-0 flex items-center justify-center">
-              <EngagementLockRing
-                progress={progressPercent}
-                size={64}
-                strokeWidth={6}
-                locked={remainingSec > 0}
-              />
+              <div className="sm:hidden">
+                <EngagementLockRing
+                  progress={progressPercent}
+                  size={44}
+                  strokeWidth={4}
+                  locked={remainingSec > 0}
+                />
+              </div>
+              <div className="hidden sm:block">
+                <EngagementLockRing
+                  progress={progressPercent}
+                  size={64}
+                  strokeWidth={6}
+                  locked={remainingSec > 0}
+                />
+              </div>
             </div>
 
             {/* Dwell Status Details */}
-            <div className="flex-1 text-center sm:text-left space-y-1 min-w-[200px]">
-              <div className="flex items-center justify-center sm:justify-start gap-2">
-                <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
-                  {remainingSec > 0 ? 'Dwell-Time Verification Active' : 'Target Stay Verified!'}
+            <div className="flex-1 text-left space-y-0.5 sm:space-y-1 min-w-0 sm:min-w-[200px]">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+                  {remainingSec > 0 ? 'Dwell Verification Active' : 'Target Stay Verified!'}
                 </span>
                 {remainingSec > 0 ? (
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" />
                 ) : (
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                 )}
               </div>
 
-              <p className="text-xs text-slate-600 dark:text-slate-300 font-mono font-medium">
+              <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 font-mono font-medium truncate">
                 {remainingSec > 0 ? (
                   <>
-                    <strong className="text-brand font-black text-sm">{remainingSec}s</strong> remaining of{' '}
-                    <span className="font-bold">{requiredDuration}s</span> stay requirement
+                    <strong className="text-brand font-black text-xs sm:text-sm">{remainingSec}s</strong> left of{' '}
+                    <span className="font-bold">{requiredDuration}s</span>
                   </>
                 ) : (
                   <span className="text-emerald-700 dark:text-emerald-400 font-black">
                     {campaign.mode === 'credit_paid'
-                      ? `+${campaign.cost_per_action} Credits Released to Wallet`
-                      : '1:1 Reciprocal View Confirmed'}
+                      ? `+${campaign.cost_per_action} Credits Released`
+                      : '1:1 Reciprocal Confirmed'}
                   </span>
                 )}
               </p>
 
-              <div className="flex items-center justify-center sm:justify-start gap-3 pt-1">
+              <div className="hidden sm:flex items-center gap-3 pt-1">
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1 font-semibold">
                   <ShieldCheck className="w-3 h-3 text-emerald-600" /> Real View Anti-Bounce
                 </span>
@@ -886,14 +905,25 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
               </div>
             </div>
 
-            {/* Completion Next Action Button */}
-            {stage === 'STAGE_3_VERIFIED_PAYOUT' && (
+            {/* Completion Next Action Button OR Mobile Open Target Button */}
+            {stage === 'STAGE_3_VERIFIED_PAYOUT' ? (
               <button
+                type="button"
                 onClick={() => router.push('/app/watch')}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-2xl text-xs font-black bg-brand hover:bg-brand-hover text-white shadow-lg shadow-brand/25 transition-all flex items-center justify-center gap-1.5 shrink-0"
+                className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-black bg-brand hover:bg-brand-hover text-white shadow-lg shadow-brand/25 transition-all flex items-center justify-center gap-1.5 shrink-0 touch-manipulation"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>Next Campaign</span>
+                <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Next</span>
+                <span className="hidden sm:inline">Campaign</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleLaunchMonetizedWindow}
+                className="sm:hidden px-3 py-2 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-white border border-slate-200 dark:border-white/10 shrink-0 flex items-center gap-1 touch-manipulation"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>Open</span>
               </button>
             )}
           </div>

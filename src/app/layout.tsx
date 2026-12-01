@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { db } from '@/lib/db';
 import { APP_CONFIG } from '@/lib/constants';
@@ -8,6 +8,13 @@ import { AuthProvider } from '@/lib/auth-context';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { AdSenseScript } from '@/components/seo/AdSenseScript';
 import { cleanGscToken } from '@/lib/utils';
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: 'cover',
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const integrations = db.getSiteIntegrations();
