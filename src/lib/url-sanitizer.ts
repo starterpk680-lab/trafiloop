@@ -95,12 +95,19 @@ export interface UrlSanitizeResult {
   isShortener?: boolean;
 }
 
-export function sanitizeTargetUrl(rawUrl: string): UrlSanitizeResult {
+export interface UrlSanitizeOptions {
+  allowPlatformHost?: boolean;
+}
+
+export function sanitizeTargetUrl(
+  rawUrl: string,
+  options?: UrlSanitizeOptions
+): UrlSanitizeResult {
   if (!rawUrl || typeof rawUrl !== 'string') {
     return { valid: false, error: 'Target URL is required.' };
   }
 
-  const trimmed = rawUrl.trim();
+  let trimmed = rawUrl.trim().replace(/^[@"'\s]+|["'\s]+$/g, '');
 
   // 1. Check for prohibited pseudo-protocols (case-insensitive)
   const lower = trimmed.toLowerCase();
@@ -113,6 +120,18 @@ export function sanitizeTargetUrl(rawUrl: string): UrlSanitizeResult {
     }
   }
 
+  // Dynamically accept bare domains (e.g. myblog.com or www.myblog.com/post) by adding https://
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) {
+    // Reject non-HTTP colons like unknown-scheme:foo
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+      return {
+        valid: false,
+        error: 'Only standard http://, https://, or domain links are supported.',
+      };
+    }
+    trimmed = `https://${trimmed}`;
+  }
+
   // 2. Parse URL with standard WHATWG parser
   let parsed: URL;
   try {
@@ -120,7 +139,7 @@ export function sanitizeTargetUrl(rawUrl: string): UrlSanitizeResult {
   } catch {
     return {
       valid: false,
-      error: 'Invalid URL format. Please provide a well-formed address starting with https:// or http://.',
+      error: 'Invalid website link format. Please enter a valid link from your registered website.',
     };
   }
 
@@ -133,6 +152,20 @@ export function sanitizeTargetUrl(rawUrl: string): UrlSanitizeResult {
   }
 
   const hostname = parsed.hostname.toLowerCase();
+  if (!hostname || !hostname.includes('.') || /\s/.test(hostname)) {
+    return {
+      valid: false,
+      error: 'Please enter a complete website domain or page URL from your registered site.',
+    };
+  }
+
+  // Prevent members from submitting TrafiLoop's own platform domain
+  if (!options?.allowPlatformHost && (hostname === 'trafiloop.org' || hostname.endsWith('.trafiloop.org'))) {
+    return {
+      valid: false,
+      error: 'You cannot submit TrafiLoop.org itself. Please submit a link belonging to your own registered website.',
+    };
+  }
 
   // 4. SSRF & Internal IP protections
   if (

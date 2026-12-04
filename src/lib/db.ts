@@ -1376,8 +1376,10 @@ class DatabaseManager {
       };
     }
 
-    // Block prohibited URL schemes, shorteners, Telegram/messaging bots, and spam links
-    const urlSafety = sanitizeTargetUrl(targetUrl);
+    // Block prohibited URL schemes, shorteners, Telegram/messaging bots, self-domain, and spam links
+    const urlSafety = sanitizeTargetUrl(targetUrl, {
+      allowPlatformHost: creator.role === 'admin' || creatorId === SEED_CREATOR_ID,
+    });
     if (!urlSafety.valid || !urlSafety.cleanUrl) {
       return {
         success: false,
@@ -1661,7 +1663,7 @@ class DatabaseManager {
       requiredSec = campaign.required_duration_sec;
     }
 
-    const delta = Math.min(Math.max(1, elapsedDelta), 7); // Prevent spoofing
+    const delta = Math.min(Math.max(1, Math.round(elapsedDelta)), 10); // Prevent spoofing while allowing catch-up flush
     session.accumulated_active_sec += delta;
     session.last_heartbeat_at = new Date().toISOString();
 
@@ -1975,20 +1977,30 @@ class DatabaseManager {
       return { success: false, error: 'Please complete the required dwell verification first.' };
     }
 
-    const urlCheck = sanitizeTargetUrl(rawUrl);
+    const urlCheck = sanitizeTargetUrl(rawUrl, {
+      allowPlatformHost: viewer.role === 'admin',
+    });
     if (!urlCheck.valid || !urlCheck.cleanUrl) {
       return { success: false, error: urlCheck.error || 'Please enter a valid public website URL.' };
     }
     const cleanUrl = urlCheck.cleanUrl;
 
-    if (viewer.website_domain && viewer.role !== 'admin') {
-      const domainCheck = isUrlAllowedForRegisteredWebsite(cleanUrl, viewer.website_domain);
+    // Strictly verify URL matches viewer's registered or verified website domain(s)
+    if (viewer.role !== 'admin') {
+      const verifiedDomains = this.getVerifiedAssets(viewerId)
+        .filter((a) => a.asset_type === 'website' && a.status === 'verified')
+        .map((a) => a.identifier);
+      const allowedDomains = [
+        ...(viewer.website_domain ? [viewer.website_domain] : []),
+        ...verifiedDomains,
+      ];
+      const domainCheck = isUrlAllowedForRegisteredWebsite(cleanUrl, allowedDomains);
       if (!domainCheck.allowed) {
         return {
           success: false,
           error:
             domainCheck.error ||
-            `URL must belong to your registered website (${viewer.website_domain}). Off-domain spam links are not allowed.`,
+            'URL must belong to your registered website. Off-domain or unregistered links are not allowed.',
         };
       }
     }

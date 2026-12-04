@@ -27,6 +27,12 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    if (domainCheck.cleanDomain === 'trafiloop.org' || domainCheck.cleanDomain.endsWith('.trafiloop.org')) {
+      return NextResponse.json(
+        { error: 'TrafiLoop.org cannot be registered as a member website. Please enter your own website domain.' },
+        { status: 400 }
+      );
+    }
 
     const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
     if (cleanUsername.length < 5 || cleanUsername.length > 20) {

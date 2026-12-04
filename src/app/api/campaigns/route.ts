@@ -83,15 +83,25 @@ export async function POST(req: NextRequest) {
     }
 
     // Validate & sanitize URL against protocol exploits, shorteners, bots, SSRF and malware
-    const urlCheck = sanitizeTargetUrl(target_url);
+    const urlCheck = sanitizeTargetUrl(target_url, {
+      allowPlatformHost: user.role === 'admin',
+    });
     if (!urlCheck.valid || !urlCheck.cleanUrl) {
       return NextResponse.json({ error: urlCheck.error || 'Invalid target URL' }, { status: 400 });
     }
     const cleanTargetUrl = urlCheck.cleanUrl;
 
-    // Enforce registered website ownership for non-admin website campaigns
-    if (platform === 'website' && user.role !== 'admin' && user.website_domain) {
-      const domainCheck = isUrlAllowedForRegisteredWebsite(cleanTargetUrl, user.website_domain);
+    // Enforce registered website ownership for ALL non-admin website campaigns
+    if (platform === 'website' && user.role !== 'admin') {
+      const verifiedDomains = db
+        .getVerifiedAssets(userId)
+        .filter((a) => a.asset_type === 'website' && a.status === 'verified')
+        .map((a) => a.identifier);
+      const allowedDomains = [
+        ...(user.website_domain ? [user.website_domain] : []),
+        ...verifiedDomains,
+      ];
+      const domainCheck = isUrlAllowedForRegisteredWebsite(cleanTargetUrl, allowedDomains);
       if (!domainCheck.allowed) {
         return NextResponse.json(
           { error: domainCheck.error || 'Campaign URL must match your registered website domain.' },

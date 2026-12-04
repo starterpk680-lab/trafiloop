@@ -355,7 +355,11 @@ async function runTests() {
   assert(sanitizeTargetUrl('https://t.me/tasksearnbot/task?startapp=30885345825203').valid === false, 'Telegram earn bot URL blocked');
   assert(sanitizeTargetUrl('https://linkgrand.com/?r=390846').valid === false, 'LinkGrand referral cloaker URL blocked');
   assert(sanitizeTargetUrl('https://oklaablog.blogspot.com/post-1').valid === true, 'Clean Blogspot URL allowed');
+  assert(sanitizeTargetUrl('oklaablog.blogspot.com/post-1').valid === true, 'Bare domain path URL dynamically normalized & allowed');
+  assert(sanitizeTargetUrl('https://trafiloop.org/').valid === false, 'TrafiLoop self-domain blocked for member submissions');
   assert(isUrlAllowedForRegisteredWebsite('https://linkgrand.com/?r=390846', 'myblog.com').allowed === false, 'Off-domain campaign URL blocked for registered website');
+  assert(isUrlAllowedForRegisteredWebsite('myblog.com/article-2', 'myblog.com').allowed === true, 'Bare registered domain with subpath accepted dynamically');
+  assert(isUrlAllowedForRegisteredWebsite('https://anything.com', '').allowed === false, 'Missing registered domain rejects arbitrary URL');
   const botCampRes = db.createCampaign(unverifiedUserId, 'website', 'reciprocal_1to1', 'view', 'TaskEarnBot', 'https://t.me/tasksearnbot/task?startapp=123', 180, 100, 0);
   assert(botCampRes.success === false, 'db.createCampaign rejects Telegram bot URL directly');
 
@@ -426,9 +430,12 @@ async function runTests() {
     if (i === 1) {
       const badSubmit = db.submitReciprocalReturnUrl(wId, recCamp.campaign!.id, sInit.session!.id, 'https://other-spam-site.com/ads');
       assert(badSubmit.success === false, 'Off-domain spam URL blocked on 1:1 return submission');
+      const selfHostSubmit = db.submitReciprocalReturnUrl(wId, recCamp.campaign!.id, sInit.session!.id, 'trafiloop.org');
+      assert(selfHostSubmit.success === false, 'TrafiLoop.org self-submission blocked on 1:1 return URL');
     }
 
-    const goodSubmit = db.submitReciprocalReturnUrl(wId, recCamp.campaign!.id, sInit.session!.id, `https://watcher${i}.com/my-post`);
+    const submittedInput = i === 2 ? `watcher${i}.com/my-post` : `https://watcher${i}.com/my-post`;
+    const goodSubmit = db.submitReciprocalReturnUrl(wId, recCamp.campaign!.id, sInit.session!.id, submittedInput);
     assert(goodSubmit.success === true, `Watcher ${i} registered site URL accepted`);
     if (i === 1) firstReturnVisitId = goodSubmit.returnVisit!.id;
   }

@@ -140,6 +140,32 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
   const remainingSec = Math.max(0, requiredDuration - accumulatedSec);
   const progressPercent = Math.min(100, (accumulatedSec / requiredDuration) * 100);
 
+  const serverAccumulatedRef = useRef<number>(initialSession.accumulated_active_sec || 0);
+  const unsyncedSecRef = useRef<number>(0);
+  const stageRef = useRef<Stage>(stage);
+  const completingRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    stageRef.current = stage;
+  }, [stage]);
+
+  const checkWindowFocused = useCallback(() => {
+    if (typeof document === 'undefined') return true;
+    // Pause immediately when tab switched or browser window minimized
+    if (document.hidden || document.visibilityState === 'hidden') {
+      return false;
+    }
+    // Keep active if user explicitly opened our companion target window
+    if (trackedWindowRef.current && !trackedWindowRef.current.closed) {
+      return true;
+    }
+    // Pause immediately when user switches to another OS window or another browser window
+    if (typeof document.hasFocus === 'function' && !document.hasFocus()) {
+      return false;
+    }
+    return true;
+  }, []);
+
   // 1. Determine best embed URL, extract YouTube IDs, fetch metadata & queue
   useEffect(() => {
     async function determineEmbed() {
@@ -194,66 +220,140 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
     loadRecommended();
   }, [campaign.id, campaign.target_url]);
 
-  // 2. Active Tab & Window Focus Guard (Freezes countdown on focus loss or tracked window close)
+  // 2. Active Tab, Minimize & Switch-Window Focus Guard (Freezes countdown whenever hidden or unfocused)
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        if (trackedWindowRef.current && !trackedWindowRef.current.closed) {
-          setIsTabFocused(true);
-        } else {
-          setIsTabFocused(false);
-        }
-      } else {
-        setIsTabFocused(true);
-      }
+    const syncFocus = () => {
+      setIsTabFocused(checkWindowFocused());
     };
 
-    const handleFocus = () => setIsTabFocused(true);
-    const handleBlur = () => {
-      setTimeout(() => {
-        if (document.hidden) {
-          if (trackedWindowRef.current && !trackedWindowRef.current.closed) {
-            setIsTabFocused(true);
-          } else {
-            setIsTabFocused(false);
-          }
-        }
-      }, 150);
-    };
+    syncFocus();
+    document.addEventListener('visibilitychange', syncFocus);
+    window.addEventListener('focus', syncFocus);
+    window.addEventListener('blur', syncFocus);
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleFocus);
-    window.addEventListener('blur', handleBlur);
-
-    const checkTrackedWindow = setInterval(() => {
-      if (trackedWindowActive && trackedWindowRef.current) {
-        if (trackedWindowRef.current.closed) {
-          setTrackedWindowActive(false);
-          trackedWindowRef.current = null;
-        }
+    const pollFocus = setInterval(() => {
+      if (trackedWindowActive && trackedWindowRef.current && trackedWindowRef.current.closed) {
+        setTrackedWindowActive(false);
+        trackedWindowRef.current = null;
       }
-    }, 1000);
+      syncFocus();
+    }, 500);
 
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleFocus);
-      window.removeEventListener('blur', handleBlur);
-      clearInterval(checkTrackedWindow);
+      document.removeEventListener('visibilitychange', syncFocus);
+      window.removeEventListener('focus', syncFocus);
+      window.removeEventListener('blur', syncFocus);
+      clearInterval(pollFocus);
     };
-  }, [trackedWindowActive]);
+  }, [trackedWindowActive, checkWindowFocused]);
 
-  // 3. Heartbeat & Timer Tick (Freezes immediately on focus loss)
+  // Helper: sync pending active seconds with server
+  const flushHeartbeat = useCallback(
+    async (minDelta = 0) => {
+      const toSend = Math.max(minDelta, unsyncedSecRef.current);
+      if (toSend <= 0) return serverAccumulatedRef.current;
+
+      const delta = Math.min(10, Math.max(1, Math.round(toSend)));
+      unsyncedSecRef.current = Math.max(0, unsyncedSecRef.current - delta);
+
+      const res = await fetch('/api/exchange/heartbeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: session.id,
+          deltaSec: delta,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.accumulatedSec === 'number') {
+          serverAccumulatedRef.current = data.accumulatedSec;
+        }
+        return serverAccumulatedRef.current;
+      }
+      return serverAccumulatedRef.current;
+    },
+    [session.id]
+  );
+
+  // 3. Complete Session & Payout (flushes remaining dwell seconds first so timer never desyncs)
+  const handleFinalizeCompletion = useCallback(async () => {
+    if (completingRef.current) return;
+    completingRef.current = true;
+    setCompleting(true);
+
+    try {
+      // Flush any unsynced active seconds before finalizing
+      const needed = Math.max(0, requiredDuration - serverAccumulatedRef.current);
+      if (unsyncedSecRef.current > 0 || needed > 0) {
+        await flushHeartbeat(Math.min(10, needed));
+      }
+
+      const attemptComplete = async () => {
+        const res = await fetch('/api/exchange/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId: session.id,
+            sessionNonce: session.session_nonce,
+          }),
+        });
+        const data = await res.json();
+        return { ok: res.ok, data };
+      };
+
+      let result = await attemptComplete();
+
+      // If server clock or heartbeat was 1-3s shy, wait briefly while focused, flush catch-up heartbeat, and retry once
+      if (!result.ok && typeof result.data?.error === 'string' && (result.data.error.includes('Dwell-time requirement') || result.data.error.includes('too fast'))) {
+        await new Promise((r) => setTimeout(r, 1500));
+        await flushHeartbeat(Math.max(1, requiredDuration - serverAccumulatedRef.current));
+        result = await attemptComplete();
+      }
+
+      if (!result.ok) {
+        toastError('Verification Pending', result.data?.error || 'Could not complete dwell verification yet. Tap Verify & Claim to retry.');
+        completingRef.current = false;
+        setCompleting(false);
+        return;
+      }
+
+      setStage('STAGE_3_VERIFIED_PAYOUT');
+      completingRef.current = false;
+      setCompleting(false);
+
+      confetti({
+        particleCount: 120,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#6366F1', '#10B981', '#F59E0B', '#EF4444'],
+      });
+
+      success('Verified View Completed!', result.data.message);
+      await refreshUser();
+    } catch {
+      toastError('Network Error', 'Failed to submit verification. Tap Verify & Claim to retry.');
+      completingRef.current = false;
+      setCompleting(false);
+    }
+  }, [requiredDuration, flushHeartbeat, session.id, session.session_nonce, toastError, success, refreshUser]);
+
+  // 4. Local 1s Dwell Tick (Freezes immediately when minimized, hidden, or window switched)
   useEffect(() => {
     if (stage === 'STAGE_3_VERIFIED_PAYOUT') return;
 
     const interval = setInterval(() => {
-      if (!isTabFocused) {
+      if (!checkWindowFocused()) {
+        setIsTabFocused(false);
         return;
       }
+      setIsTabFocused(true);
+      unsyncedSecRef.current += 1;
 
       setAccumulatedSec((prev) => {
-        const next = prev + 1;
-        if (next >= requiredDuration && stage === 'STAGE_1_WATCHING') {
+        const next = Math.min(requiredDuration, prev + 1);
+        if (next >= requiredDuration && stageRef.current === 'STAGE_1_WATCHING') {
           setStage('STAGE_2_ENGAGE_UNLOCKED');
           if (campaign.action_type === 'view') {
             handleFinalizeCompletion();
@@ -264,78 +364,23 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isTabFocused, requiredDuration, stage, campaign.action_type]);
+  }, [checkWindowFocused, requiredDuration, stage, campaign.action_type, handleFinalizeCompletion]);
 
-  // 4. Server Heartbeat Verification every 5 seconds
+  // 5. Server Heartbeat Verification every 3 seconds
   useEffect(() => {
     if (stage === 'STAGE_3_VERIFIED_PAYOUT') return;
 
     const heartbeatInterval = setInterval(async () => {
-      if (!isTabFocused) return;
-
+      if (!checkWindowFocused()) return;
       try {
-        const res = await fetch('/api/exchange/heartbeat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sessionId: session.id,
-            deltaSec: 5,
-          }),
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          if (data.watchUnlocked && stage === 'STAGE_1_WATCHING') {
-            setStage('STAGE_2_ENGAGE_UNLOCKED');
-          }
-        }
+        await flushHeartbeat();
       } catch (err) {
         console.warn('Heartbeat error:', err);
       }
-    }, 5000);
+    }, 3000);
 
     return () => clearInterval(heartbeatInterval);
-  }, [session.id, isTabFocused, stage]);
-
-  // 5. Complete Session & Payout
-  const handleFinalizeCompletion = useCallback(async () => {
-    if (completing) return;
-    setCompleting(true);
-
-    try {
-      const res = await fetch('/api/exchange/complete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sessionId: session.id,
-          sessionNonce: session.session_nonce,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        toastError('Verification Error', data.error || 'Server rejected dwell time verification');
-        setCompleting(false);
-        return;
-      }
-
-      setStage('STAGE_3_VERIFIED_PAYOUT');
-      setCompleting(false);
-
-      confetti({
-        particleCount: 120,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#6366F1', '#10B981', '#F59E0B', '#EF4444'],
-      });
-
-      success('Verified View Completed!', data.message);
-      await refreshUser();
-    } catch {
-      toastError('Network Error', 'Failed to submit verification');
-      setCompleting(false);
-    }
-  }, [completing, session.id, session.session_nonce, toastError, success, refreshUser]);
+  }, [checkWindowFocused, flushHeartbeat, stage]);
 
   // 6. Launch Synchronized Real Monetized Window (Shows 100% Google Ads)
   const handleLaunchMonetizedWindow = () => {
@@ -515,16 +560,22 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
             </div>
           )}
 
-          {stage === 'STAGE_2_ENGAGE_UNLOCKED' && campaign.action_type !== 'view' && (
+          {stage === 'STAGE_2_ENGAGE_UNLOCKED' && (
             <button
               type="button"
               onClick={() => handleFinalizeCompletion()}
               disabled={completing}
-              className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-700/20 transition-all flex items-center gap-1.5 touch-manipulation"
+              className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white shadow-md shadow-emerald-700/20 transition-all flex items-center gap-1.5 touch-manipulation"
             >
               <Unlock className="w-3.5 h-3.5" />
               <span>
-                {campaign.action_type === 'watch_like' ? 'Confirm Like' : 'Confirm Sub'}
+                {completing
+                  ? 'Verifying...'
+                  : campaign.action_type === 'watch_like'
+                  ? 'Confirm Like'
+                  : campaign.action_type === 'watch_subscribe'
+                  ? 'Confirm Sub'
+                  : 'Verify & Claim'}
               </span>
             </button>
           )}
@@ -571,7 +622,7 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
       {!isTabFocused && stage !== 'STAGE_3_VERIFIED_PAYOUT' && (
         <div className="shrink-0 bg-amber-500 text-slate-950 px-3 sm:px-4 py-2 flex items-center justify-center gap-2 text-[11px] sm:text-xs font-black tracking-wide z-40 shadow-md text-center">
           <Pause className="w-4 h-4 fill-current animate-pulse shrink-0" />
-          <span>Timer Paused — Stay on this screen to complete dwell countdown.</span>
+          <span>Timer Paused — Do not minimize or switch windows until dwell verification finishes.</span>
         </div>
       )}
 
@@ -1026,23 +1077,20 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
                     Your Registered Website URL
                   </label>
                   <input
-                    type="url"
+                    type="text"
+                    inputMode="url"
                     required
                     value={returnSiteUrl}
                     onChange={(e) => {
                       setReturnSiteUrl(e.target.value);
                       if (returnUrlError) setReturnUrlError(null);
                     }}
-                    placeholder={
-                      user?.website_domain
-                        ? `https://${user.website_domain}/your-page`
-                        : 'https://your-registered-site.com/'
-                    }
+                    placeholder="Enter link from your registered website"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-brand"
                   />
                   {user?.website_domain && (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Only URLs belonging to <strong className="font-mono text-slate-800 dark:text-slate-200">{user.website_domain}</strong> are accepted. Off-domain or spam links are blocked.
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Registered site: <strong className="font-mono text-slate-900 dark:text-white">{user.website_domain}</strong> (any path or full URL format accepted for this domain).
                     </p>
                   )}
                 </div>

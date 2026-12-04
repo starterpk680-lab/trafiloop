@@ -122,14 +122,19 @@ export default function MyCampaignsPage() {
       return;
     }
 
+    let normalizedUrl = targetUrl.trim();
+    if (!/^https?:\/\//i.test(normalizedUrl)) {
+      normalizedUrl = `https://${normalizedUrl}`;
+    }
+
     try {
-      const parsed = new URL(targetUrl.trim());
-      if (!['http:', 'https:'].includes(parsed.protocol)) {
-        setFormError('Please enter a valid HTTP or HTTPS website URL');
+      const parsed = new URL(normalizedUrl);
+      if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname.includes('.')) {
+        setFormError('Please enter a valid link belonging to your registered website');
         return;
       }
     } catch {
-      setFormError('Please enter a valid, well-formed URL (e.g. https://oklaablog.blogspot.com/)');
+      setFormError('Please enter a valid website domain or link from your registered site');
       return;
     }
 
@@ -150,7 +155,7 @@ export default function MyCampaignsPage() {
           mode,
           action_type: 'view',
           title: title.trim(),
-          target_url: targetUrl.trim(),
+          target_url: normalizedUrl,
           required_duration_sec: durationSec,
           target_quantity: targetQuantity,
           cost_per_action: costPerAction,
@@ -482,15 +487,16 @@ export default function MyCampaignsPage() {
                   )}
                 </div>
                 <input
-                  type="url"
+                  type="text"
+                  inputMode="url"
                   value={targetUrl}
                   onChange={(e) => setTargetUrl(e.target.value)}
-                  placeholder={user?.website_domain ? `https://${user.website_domain}/page-1` : "https://yourwebsite.com/article"}
+                  placeholder="Enter link from your registered website"
                   required
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono focus:outline-none focus:border-brand"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Site ownership verification is optional. Any valid website or blog URL can be submitted.
+                  Accepts bare domain, www, or full URL formats strictly matching your registered domain.
                 </p>
               </div>
 

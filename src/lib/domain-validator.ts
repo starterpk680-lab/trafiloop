@@ -174,23 +174,38 @@ export function normalizeAndValidateWebsite(rawInput: string): DomainValidationR
 }
 
 /**
- * Checks if a target campaign URL matches the user's registered website.
- * Users can launch campaigns for their exact domain or any subpath (e.g. example.com/blog/page-1),
- * but NOT for a different domain (e.g. example1.com).
+ * Checks if a target campaign or 1:1 return URL matches the user's registered website(s).
+ * Accepts bare domains, www. prefixes, HTTP/HTTPS URLs, or deep subpaths strictly matching
+ * the registered root domain. Rejects when no registered domain is configured or on mismatch.
  */
 export function isUrlAllowedForRegisteredWebsite(
   targetUrl: string,
-  registeredDomain: string
+  registeredDomainOrList: string | string[]
 ): { allowed: boolean; error?: string } {
-  if (!registeredDomain) {
-    return { allowed: true };
+  const candidates = (Array.isArray(registeredDomainOrList)
+    ? registeredDomainOrList
+    : [registeredDomainOrList]
+  )
+    .map((d) => (d || '').toLowerCase().trim().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, ''))
+    .filter(Boolean);
+
+  if (candidates.length === 0) {
+    return {
+      allowed: false,
+      error: 'No registered website domain is linked to your account. Please add your website in Profile first.',
+    };
+  }
+
+  let normalizedInput = (targetUrl || '').trim();
+  if (!/^https?:\/\//i.test(normalizedInput)) {
+    normalizedInput = `https://${normalizedInput}`;
   }
 
   let parsed: URL;
   try {
-    parsed = new URL(targetUrl.startsWith('http') ? targetUrl : `https://${targetUrl}`);
+    parsed = new URL(normalizedInput);
   } catch {
-    return { allowed: false, error: 'Invalid campaign target URL format.' };
+    return { allowed: false, error: 'Invalid website link format.' };
   }
 
   let targetHost = parsed.hostname.toLowerCase().trim();
@@ -198,12 +213,11 @@ export function isUrlAllowedForRegisteredWebsite(
     targetHost = targetHost.slice(4);
   }
 
-  const cleanRegistered = registeredDomain.toLowerCase().trim().replace(/^www\./, '');
-
-  if (targetHost !== cleanRegistered) {
+  const matched = candidates.some((reg) => targetHost === reg);
+  if (!matched) {
     return {
       allowed: false,
-      error: `Domain restriction: Your account is registered to "${cleanRegistered}". You can only launch campaigns for this website or its subpages (e.g. https://${cleanRegistered}/your-page).`,
+      error: `Domain restriction: Your account is registered to "${candidates[0]}". You can only submit links belonging to your registered website or its subpages.`,
     };
   }
 
