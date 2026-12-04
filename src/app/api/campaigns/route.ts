@@ -4,6 +4,7 @@ import { getSessionUserId } from '@/lib/session';
 import { PlatformChannel, CampaignMode, ActionType } from '@/lib/types';
 import { sanitizeTargetUrl } from '@/lib/url-sanitizer';
 import { isUrlAllowedForRegisteredWebsite } from '@/lib/domain-validator';
+import { sendCampaignSuccessEmail } from '@/lib/email-service';
 
 export async function GET(req: NextRequest) {
   const userId = await getSessionUserId();
@@ -23,12 +24,18 @@ export async function GET(req: NextRequest) {
   }
 
   // Browse active exchange queue (exclude caller's campaigns to prevent self-farming)
-  const campaigns = db.getCampaigns(
+  const rawCampaigns = db.getCampaigns(
     platform || undefined,
     mode || undefined,
     userId || undefined,
     sortBy || undefined
   );
+
+  const completedSet = userId ? db.getCompletedCampaignIds(userId) : new Set<string>();
+  const campaigns = rawCampaigns.map((c) => ({
+    ...c,
+    viewer_completed: completedSet.has(c.id),
+  }));
 
   return NextResponse.json({ campaigns });
 }
@@ -115,6 +122,37 @@ export async function POST(req: NextRequest) {
 
     const wallet = db.getWallet(userId);
     const requiresAdminReview = result.campaign?.status === 'pending_review';
+
+    // Automatic success email when a campaign goes live immediately
+    if (result.campaign && result.campaign.status === 'active' && user.email) {
+      const displayName = user.display_name || user.username;
+      const camp = result.campaign;
+      sendCampaignSuccessEmail({
+        to: user.email,
+        name: displayName,
+        campaignTitle: camp.title,
+        targetUrl: camp.target_url,
+        eventType: 'launched',
+        completedViews: camp.completed_quantity,
+        targetViews: camp.target_quantity,
+        mode: camp.mode,
+      })
+        .then((mailRes) => {
+          db.recordEngagementEmailLog({
+            user_id: user.id,
+            username: user.username,
+            display_name: displayName,
+            email: user.email,
+            email_type: 'campaign_success_launch',
+            template_name: 'campaign_success_launch',
+            subject: `Campaign Live! "${camp.title}" is now receiving visitors on TrafiLoop`,
+            mocked: mailRes.mocked,
+            sent_at: new Date().toISOString(),
+          });
+        })
+        .catch(() => {});
+    }
+
     return NextResponse.json({
       success: true,
       requiresAdminReview,

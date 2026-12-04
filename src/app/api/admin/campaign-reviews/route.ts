@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSessionUserId } from '@/lib/session';
 import { syncCampaignToMySQL, syncWalletToMySQL } from '@/lib/mysql';
+import { sendCampaignSuccessEmail } from '@/lib/email-service';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,30 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: res.error || 'Failed to approve campaign' }, { status: 400 });
       }
       await syncCampaignToMySQL(res.campaign).catch(() => {});
+      if (res.creator?.email && res.campaign.status === 'active') {
+        const name = res.creator.display_name || res.creator.username;
+        const mailRes = await sendCampaignSuccessEmail({
+          to: res.creator.email,
+          name,
+          campaignTitle: res.campaign.title,
+          targetUrl: res.campaign.target_url,
+          eventType: 'launched',
+          completedViews: res.campaign.completed_quantity,
+          targetViews: res.campaign.target_quantity,
+          mode: res.campaign.mode,
+        }).catch(() => ({ success: false, mocked: false }));
+        db.recordEngagementEmailLog({
+          user_id: res.creator.id,
+          username: res.creator.username,
+          display_name: name,
+          email: res.creator.email,
+          email_type: 'campaign_success_launch',
+          template_name: 'campaign_success_launch',
+          subject: `Campaign Live! "${res.campaign.title}" is now receiving visitors on TrafiLoop`,
+          mocked: 'mocked' in mailRes ? mailRes.mocked : false,
+          sent_at: new Date().toISOString(),
+        });
+      }
       return NextResponse.json({
         success: true,
         message: 'Campaign approved! Publisher is now trusted for instant future launches.',

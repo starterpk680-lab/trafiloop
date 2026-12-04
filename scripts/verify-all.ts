@@ -359,6 +359,125 @@ async function runTests() {
   const botCampRes = db.createCampaign(unverifiedUserId, 'website', 'reciprocal_1to1', 'view', 'TaskEarnBot', 'https://t.me/tasksearnbot/task?startapp=123', 180, 100, 0);
   assert(botCampRes.success === false, 'db.createCampaign rejects Telegram bot URL directly');
 
+  console.log('\n--- 12. Testing 1:1 Return Visit Submission, 3-Watcher Pause & Inactivity Policy ---');
+  // Create owner with a 1:1 campaign + 3 distinct watchers
+  const recOwnerId = `rec-owner-${Date.now()}`;
+  db.createProfile({
+    id: recOwnerId,
+    username: `recowner_${Date.now()}`,
+    display_name: 'Owner Name',
+    bio: '',
+    avatar_url: '',
+    email: `owner-${Date.now()}@gmail.com`,
+    email_verified: true,
+    referral_code: `REC_${Date.now()}`,
+    referred_by: null,
+    welcome_bonus_claimed: true,
+    trust_score: 100,
+    streak_count: 0,
+    last_streak_at: null,
+    is_suspended: false,
+    website_domain: 'ownerblog.com',
+    website_url: 'https://ownerblog.com',
+    campaign_trusted: true,
+    campaign_approval_status: 'approved',
+    role: 'user',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }, 100);
+  const recCamp = db.createCampaign(recOwnerId, 'website', 'reciprocal_1to1', 'view', 'Owner 1:1 Loop', 'https://ownerblog.com/post', 30, 50, 0);
+  assert(recCamp.success === true && recCamp.campaign?.status === 'active', 'Trusted owner 1:1 campaign created active');
+
+  let firstReturnVisitId = '';
+  for (let i = 1; i <= 3; i++) {
+    const wId = `watcher-${i}-${Date.now()}`;
+    db.createProfile({
+      id: wId,
+      username: `watcher_${i}_${Date.now()}`,
+      display_name: `Watcher ${i}`,
+      bio: '',
+      avatar_url: '',
+      email: `watcher${i}-${Date.now()}@gmail.com`,
+      email_verified: true,
+      referral_code: `W${i}_${Date.now()}`,
+      referred_by: null,
+      welcome_bonus_claimed: true,
+      trust_score: 100,
+      streak_count: 0,
+      last_streak_at: null,
+      is_suspended: false,
+      website_domain: `watcher${i}.com`,
+      website_url: `https://watcher${i}.com`,
+      role: 'user',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }, 100);
+
+    const sInit = db.startExchangeSession(wId, recCamp.campaign!.id);
+    for (let h = 0; h < 6; h++) {
+      db.heartbeatSession(sInit.session!.id, wId, 5);
+    }
+    const sessObj = db.getSessionById(sInit.session!.id)!;
+    sessObj.started_at = new Date(Date.now() - 35000).toISOString();
+    const sComp = db.completeExchangeSession(sInit.session!.id, wId, sInit.session!.session_nonce);
+    assert(sComp.success === true, `Watcher ${i} completes 1:1 visit`);
+    assert(db.getCompletedCampaignIds(wId).has(recCamp.campaign!.id), `Campaign marked completed for watcher ${i}`);
+
+    if (i === 1) {
+      const badSubmit = db.submitReciprocalReturnUrl(wId, recCamp.campaign!.id, sInit.session!.id, 'https://other-spam-site.com/ads');
+      assert(badSubmit.success === false, 'Off-domain spam URL blocked on 1:1 return submission');
+    }
+
+    const goodSubmit = db.submitReciprocalReturnUrl(wId, recCamp.campaign!.id, sInit.session!.id, `https://watcher${i}.com/my-post`);
+    assert(goodSubmit.success === true, `Watcher ${i} registered site URL accepted`);
+    if (i === 1) firstReturnVisitId = goodSubmit.returnVisit!.id;
+  }
+
+  assert(db.getCampaignById(recCamp.campaign!.id)?.status === 'paused', '1:1 campaign auto-paused after 3 unreturned watchers');
+
+  // Owner watches one submitted site -> pending drops to 2 (<3) -> campaign auto-resumes
+  const retSess = db.startReciprocalReturnSession(recOwnerId, firstReturnVisitId);
+  assert(retSess.success === true, 'Owner can start dwell session on submitted 1:1 return site');
+  for (let h = 0; h < 6; h++) {
+    db.heartbeatSession(retSess.session!.id, recOwnerId, 5);
+  }
+  db.getSessionById(retSess.session!.id)!.started_at = new Date(Date.now() - 35000).toISOString();
+  const retComp = db.completeExchangeSession(retSess.session!.id, recOwnerId, retSess.session!.session_nonce);
+  assert(retComp.success === true && retComp.campaignsResumed === true, 'Owner completing return visit auto-resumes paused 1:1 campaign');
+  assert(db.getCampaignById(recCamp.campaign!.id)?.status === 'active', '1:1 campaign is back active');
+
+  // Inactivity 5-day detection + policy block (login still works)
+  const sleepyId = `sleepy-${Date.now()}`;
+  const sixDaysAgo = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString();
+  db.createProfile({
+    id: sleepyId,
+    username: `sleepy_${Date.now()}`,
+    display_name: 'Sleepy Creator',
+    bio: '',
+    avatar_url: '',
+    email: `sleepy-${Date.now()}@gmail.com`,
+    email_verified: true,
+    referral_code: `SLP_${Date.now()}`,
+    referred_by: null,
+    welcome_bonus_claimed: true,
+    trust_score: 100,
+    streak_count: 0,
+    last_streak_at: null,
+    is_suspended: false,
+    last_login_at: sixDaysAgo,
+    role: 'user',
+    created_at: sixDaysAgo,
+    updated_at: sixDaysAgo,
+  }, 100);
+  const cands1 = db.getInactivityAutomationCandidates();
+  assert(cands1.marketingCandidates.some((u) => u.id === sleepyId), '5+ day inactive user detected for marketing email');
+  db.markInactivityMarketingSent(sleepyId, 'credits_waiting', 'Test subject', true, Date.now() - 1000);
+  const cands2 = db.getInactivityAutomationCandidates();
+  assert(cands2.policyBlockCandidates.some((u) => u.id === sleepyId), 'User past random deadline detected for profile policy block');
+  db.applyInactivityPolicyBlock(sleepyId, 'Policy Notice', true);
+  const blockedProfile = db.getProfileById(sleepyId)!;
+  assert(blockedProfile.profile_policy_blocked === true && blockedProfile.is_banned !== true && blockedProfile.is_suspended !== true, 'Profile policy blocked while keeping login enabled');
+
   console.log('\n====================================================');
   console.log(`Test Results: ${passed} Passed, ${failed} Failed`);
   console.log('====================================================');

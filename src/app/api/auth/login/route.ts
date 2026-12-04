@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { setSessionUser, clearSessionUser } from '@/lib/session';
+import { executeInactivityEngagementSweep } from '@/lib/engagement-automation';
 
 export async function POST(req: NextRequest) {
   try {
@@ -45,7 +46,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    db.touchUserActive(user.id);
+    db.touchUserLogin(user.id);
+    // Run opportunistic background re-engagement sweep at most once per hour
+    executeInactivityEngagementSweep({ opportunistic: true }).catch(() => {});
 
     await setSessionUser(user.id);
     const wallet = db.getWallet(user.id);

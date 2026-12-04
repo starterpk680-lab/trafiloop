@@ -201,6 +201,23 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           newReciprocalCount={notifSummary.newReciprocalCount}
         />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto space-y-6 sm:space-y-8">
+          {user.profile_policy_blocked && (
+            <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 p-4 text-xs text-rose-800 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <strong className="font-black block">Profile Publishing Restricted (Inactivity Policy)</strong>
+                <span>
+                  {user.profile_policy_block_reason ||
+                    'Your profile was restricted after prolonged inactivity following reminder emails. You can still log in and view your dashboard. Contact info@trafiloop.org to request restoration.'}
+                </span>
+              </div>
+              <a
+                href="mailto:info@trafiloop.org?subject=Profile%20Restoration%20Request"
+                className="px-3.5 py-2 rounded-xl bg-rose-600 text-white font-bold shrink-0 text-center"
+              >
+                Contact Support
+              </a>
+            </div>
+          )}
           {children}
         </main>
       </div>

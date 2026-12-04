@@ -72,6 +72,13 @@ export interface Profile {
   campaign_trusted?: boolean;
   campaign_approval_status?: 'none' | 'pending' | 'approved' | 'rejected_spam';
   campaign_review_note?: string | null;
+  last_login_at?: string;
+  inactivity_email_sent_at?: string | null;
+  inactivity_email_template?: string | null;
+  inactivity_warning_deadline_at?: string | null;
+  profile_policy_blocked?: boolean;
+  profile_policy_block_reason?: string | null;
+  profile_policy_blocked_at?: string | null;
   role: 'user' | 'admin';
   created_at: string;
   updated_at: string;
@@ -121,8 +128,46 @@ export interface Campaign {
   review_note?: string | null;
   reviewed_at?: string | null;
   reviewed_by?: string | null;
+  viewer_completed?: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface ReciprocalReturnVisit {
+  id: string;
+  campaign_id: string;
+  campaign_title: string;
+  campaign_owner_id: string;
+  watcher_id: string;
+  watcher_username: string;
+  submitted_url: string;
+  required_duration_sec: number;
+  status: 'pending' | 'completed';
+  pause_email_sent?: boolean;
+  created_at: string;
+  completed_at?: string | null;
+}
+
+export type EngagementEmailType =
+  | 'inactive_marketing'
+  | 'inactivity_policy_block'
+  | 'reciprocal_3_pause'
+  | 'campaign_success_launch'
+  | 'campaign_success_completed';
+
+export interface EngagementEmailLog {
+  id: string;
+  user_id: string;
+  username: string;
+  display_name: string;
+  email: string;
+  email_type: EngagementEmailType;
+  template_name: string;
+  subject: string;
+  mocked?: boolean;
+  sent_at: string;
+  deadline_at?: string | null;
+  user_returned_after_email?: boolean;
 }
 
 export interface ExchangeSession {

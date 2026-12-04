@@ -10,6 +10,7 @@ function ViewerContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const campaignId = searchParams.get('campaignId');
+  const returnId = searchParams.get('returnId');
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [session, setSession] = useState<ExchangeSession | null>(null);
@@ -17,8 +18,8 @@ function ViewerContent() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!campaignId) {
-      setErrorMsg('No campaign ID specified');
+    if (!campaignId && !returnId) {
+      setErrorMsg('No campaign or 1:1 return visit ID specified');
       setLoading(false);
       return;
     }
@@ -27,12 +28,13 @@ function ViewerContent() {
       try {
         setLoading(true);
 
+        const cacheKey = returnId ? `trafiloop_return_${returnId}` : `trafiloop_session_${campaignId}`;
         // Fast-path: use pre-initialized session handed off by /app/watch or /app/views-for-views
         if (typeof window !== 'undefined') {
           try {
-            const cachedRaw = sessionStorage.getItem(`trafiloop_session_${campaignId}`);
+            const cachedRaw = sessionStorage.getItem(cacheKey);
             if (cachedRaw) {
-              sessionStorage.removeItem(`trafiloop_session_${campaignId}`);
+              sessionStorage.removeItem(cacheKey);
               const cached = JSON.parse(cachedRaw);
               if (cached?.campaign && cached?.session && Date.now() - (cached.ts || 0) < 30000) {
                 setCampaign(cached.campaign);
@@ -49,7 +51,7 @@ function ViewerContent() {
         const res = await fetch('/api/exchange/start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ campaignId }),
+          body: JSON.stringify(returnId ? { returnId } : { campaignId }),
         });
 
         const data = await res.json();
@@ -69,7 +71,7 @@ function ViewerContent() {
     }
 
     initSession();
-  }, [campaignId]);
+  }, [campaignId, returnId]);
 
   if (loading) {
     return (

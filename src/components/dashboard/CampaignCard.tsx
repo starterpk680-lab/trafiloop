@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   RotateCw,
   Ban,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface CampaignCardProps {
@@ -71,21 +72,21 @@ export function CampaignCard({
 
   return (
     <div
-      role={!isOwner ? 'button' : undefined}
-      tabIndex={!isOwner ? 0 : undefined}
+      role={!isOwner && !campaign.viewer_completed ? 'button' : undefined}
+      tabIndex={!isOwner && !campaign.viewer_completed ? 0 : undefined}
       onClick={() => {
-        if (!isOwner && onStartSession && !isStarting) {
+        if (!isOwner && !campaign.viewer_completed && onStartSession && !isStarting) {
           onStartSession(campaign);
         }
       }}
       onKeyDown={(e) => {
-        if (!isOwner && (e.key === 'Enter' || e.key === ' ') && onStartSession && !isStarting) {
+        if (!isOwner && !campaign.viewer_completed && (e.key === 'Enter' || e.key === ' ') && onStartSession && !isStarting) {
           e.preventDefault();
           onStartSession(campaign);
         }
       }}
       className={`group relative overflow-hidden rounded-2xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-4 sm:p-5 transition-all hover:border-brand/60 dark:hover:border-brand/60 shadow-sm dark:shadow-none flex flex-col justify-between touch-manipulation select-none ${
-        !isOwner ? 'cursor-pointer active:scale-[0.99]' : ''
+        !isOwner && !campaign.viewer_completed ? 'cursor-pointer active:scale-[0.99]' : ''
       }`}
     >
       <div>
@@ -133,6 +134,14 @@ export function CampaignCard({
                 </>
               )}
             </span>
+
+            {/* Viewer Completed Badge */}
+            {!isOwner && campaign.viewer_completed && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>Completed</span>
+              </span>
+            )}
 
             {/* Action Type */}
             <span className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/5">
@@ -316,6 +325,11 @@ export function CampaignCard({
               </button>
             </div>
           )
+        ) : campaign.viewer_completed ? (
+          <div className="w-full py-2.5 rounded-xl text-xs font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center justify-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Watched &amp; Completed</span>
+          </div>
         ) : (
           <button
             type="button"

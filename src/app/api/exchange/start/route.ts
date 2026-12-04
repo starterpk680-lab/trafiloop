@@ -18,7 +18,21 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { campaignId } = await req.json();
+    const { campaignId, returnId } = await req.json();
+
+    if (returnId) {
+      const retRes = db.startReciprocalReturnSession(userId, returnId);
+      if (!retRes.success) {
+        return NextResponse.json({ error: retRes.error }, { status: 400 });
+      }
+      return NextResponse.json({
+        success: true,
+        isReturnVisit: true,
+        session: retRes.session,
+        campaign: retRes.campaign,
+      });
+    }
+
     if (!campaignId) {
       return NextResponse.json({ error: 'Campaign ID is required' }, { status: 400 });
     }

@@ -410,3 +410,270 @@ export async function sendAdminNotificationEmail({
     return { success: false, error: errorMsg };
   }
 }
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function dispatchBrandedEmail({
+  to,
+  subject,
+  badgeLabel,
+  bannerGradient,
+  greetingName,
+  bodyHtml,
+  ctaLabel,
+  ctaUrl,
+  textBody,
+  entityPrefix,
+}: {
+  to: string;
+  subject: string;
+  badgeLabel: string;
+  bannerGradient: string;
+  greetingName: string;
+  bodyHtml: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  textBody: string;
+  entityPrefix: string;
+}): Promise<{ success: boolean; messageId?: string; mocked?: boolean; error?: string }> {
+  const transport = getTransporter();
+  if (!transport) {
+    console.log(`\n📧 [MOCK EMAIL: ${badgeLabel}] To: ${to} | Name: ${greetingName} | Subject: ${subject}`);
+    return { success: true, mocked: true };
+  }
+
+  const safeName = escapeHtml(greetingName);
+  const safeSubject = escapeHtml(subject);
+
+  const html = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>${safeSubject}</title></head>
+<body style="margin:0;padding:0;background-color:#f4f6f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%" style="table-layout:fixed;">
+    <tr>
+      <td align="center" style="padding:30px 15px 40px 15px;">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width:580px;background-color:#ffffff;border-radius:20px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.06);">
+          <tr>
+            <td align="center" style="background:${bannerGradient};padding:30px 24px;">
+              <h1 style="margin:0;font-size:25px;font-weight:900;color:#ffffff;letter-spacing:-0.5px;">TrafiLoop<span style="opacity:0.85;">.org</span></h1>
+              <div style="display:inline-block;background-color:rgba(255,255,255,0.2);padding:5px 14px;border-radius:20px;font-size:11px;font-weight:800;color:#ffffff;margin-top:10px;letter-spacing:0.8px;">${escapeHtml(badgeLabel)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px;">
+              <p style="margin:0 0 16px 0;font-size:16px;font-weight:700;color:#0f172a;">Hi ${safeName},</p>
+              <div style="font-size:14px;line-height:1.7;color:#334155;">${bodyHtml}</div>
+              <div style="text-align:center;margin-top:28px;">
+                <a href="${ctaUrl}" target="_blank" style="display:inline-block;background-color:#4f46e5;color:#ffffff;text-decoration:none;font-weight:800;font-size:13px;padding:13px 28px;border-radius:12px;">${escapeHtml(ctaLabel)} &rarr;</a>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 32px;border-top:1px solid #e2e8f0;background-color:#f8fafc;font-size:11px;line-height:1.6;color:#64748b;text-align:center;">
+              <p style="margin:0;">TrafiLoop.org &bull; Real Human Website Discovery Network &bull; <a href="mailto:info@trafiloop.org" style="color:#4f46e5;text-decoration:none;">info@trafiloop.org</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  try {
+    const info = await transport.sendMail({
+      from: `"TrafiLoop" <${SMTP_USER}>`,
+      to,
+      replyTo: 'info@trafiloop.org',
+      subject,
+      text: `Hi ${greetingName},\n\n${textBody}\n\n${ctaLabel}: ${ctaUrl}\n\n— TrafiLoop.org`,
+      html,
+      headers: {
+        'X-Entity-Ref-ID': `${entityPrefix}-${Date.now()}`,
+        'List-Unsubscribe': '<mailto:info@trafiloop.org?subject=Unsubscribe>',
+      },
+    });
+    return { success: true, messageId: info.messageId };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'SMTP delivery failed';
+    console.error('[EMAIL ERROR] Automated email failed:', err);
+    return { success: false, error: msg };
+  }
+}
+
+export async function sendReciprocalPauseEmail({
+  to,
+  name,
+  campaignTitle,
+  pendingUrls,
+}: {
+  to: string;
+  name: string;
+  campaignTitle: string;
+  pendingUrls: string[];
+}) {
+  const safeTitle = escapeHtml(campaignTitle);
+  const urlItems = pendingUrls
+    .slice(0, 5)
+    .map((u) => `<li style="margin:6px 0;font-family:monospace;font-size:12px;word-break:break-all;">${escapeHtml(u)}</li>`)
+    .join('');
+
+  return dispatchBrandedEmail({
+    to,
+    subject: `Action Required: View 3 submitted sites to resume "${campaignTitle}" on TrafiLoop`,
+    badgeLabel: '1:1 RECIPROCAL PAUSED',
+    bannerGradient: 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)',
+    greetingName: name,
+    bodyHtml: `
+      <p style="margin:0 0 14px 0;"><strong>Three community members</strong> have completed verified dwell-time visits on your 1:1 reciprocal campaign <strong>"${safeTitle}"</strong> and submitted their websites for a return visit.</p>
+      <p style="margin:0 0 14px 0;">To keep our 1:1 exchange fair for all publishers, delivery on your 1:1 campaign has been temporarily paused until you view those submitted websites:</p>
+      <ul style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 20px 14px 32px;margin:0 0 16px 0;">${urlItems}</ul>
+      <p style="margin:0;">As soon as you complete your return visits in the 1:1 Loop dashboard, your campaign will <strong>automatically return live</strong> with zero extra setup.</p>
+    `,
+    ctaLabel: 'View Submitted Sites Now',
+    ctaUrl: `${SITE_URL}/app/views-for-views`,
+    textBody: `Three creators watched your 1:1 campaign "${campaignTitle}" and submitted their websites:\n${pendingUrls.join('\n')}\n\nYour 1:1 delivery is paused until you view their submitted sites so your campaign comes back live automatically.`,
+    entityPrefix: 'trafiloop-1to1-pause',
+  });
+}
+
+export async function sendCampaignSuccessEmail({
+  to,
+  name,
+  campaignTitle,
+  targetUrl,
+  eventType,
+  completedViews,
+  targetViews,
+  mode,
+}: {
+  to: string;
+  name: string;
+  campaignTitle: string;
+  targetUrl: string;
+  eventType: 'launched' | 'completed';
+  completedViews: number;
+  targetViews: number;
+  mode: 'reciprocal_1to1' | 'credit_paid';
+}) {
+  const safeTitle = escapeHtml(campaignTitle);
+  const safeUrl = escapeHtml(targetUrl);
+  const isCompleted = eventType === 'completed';
+  const modeLabel = mode === 'reciprocal_1to1' ? '1:1 Reciprocal Loop' : 'Credit-Paid Queue';
+
+  return dispatchBrandedEmail({
+    to,
+    subject: isCompleted
+      ? `Campaign Completed! "${campaignTitle}" reached ${completedViews}/${targetViews} views`
+      : `Campaign Live! "${campaignTitle}" is now receiving visitors on TrafiLoop`,
+    badgeLabel: isCompleted ? 'CAMPAIGN COMPLETED' : 'CAMPAIGN SUCCESSFULLY LIVE',
+    bannerGradient: 'linear-gradient(135deg, #047857 0%, #10b981 100%)',
+    greetingName: name,
+    bodyHtml: isCompleted
+      ? `<p style="margin:0 0 14px 0;">Congratulations! Your <strong>${modeLabel}</strong> campaign <strong>"${safeTitle}"</strong> has successfully completed <strong>${completedViews} / ${targetViews}</strong> dwell-verified visits to <span style="font-family:monospace;">${safeUrl}</span>.</p><p style="margin:0;">Launch another campaign anytime or generate fresh GA4 UTM links to keep tracking your audience growth.</p>`
+      : `<p style="margin:0 0 14px 0;">Great news! Your <strong>${modeLabel}</strong> campaign <strong>"${safeTitle}"</strong> is active and delivering real dwell-verified human visits to <span style="font-family:monospace;">${safeUrl}</span> (Target: <strong>${targetViews} views</strong>).</p><p style="margin:0;">You can monitor real-time delivery progress directly from your My Campaigns workspace.</p>`,
+    ctaLabel: isCompleted ? 'Launch Next Campaign' : 'View Live Campaign Progress',
+    ctaUrl: `${SITE_URL}/app/campaigns`,
+    textBody: isCompleted
+      ? `Your campaign "${campaignTitle}" (${targetUrl}) successfully completed ${completedViews}/${targetViews} verified visits.`
+      : `Your campaign "${campaignTitle}" (${targetUrl}) is now live in the TrafiLoop ${modeLabel} queue (Target: ${targetViews} views).`,
+    entityPrefix: `trafiloop-campaign-${eventType}`,
+  });
+}
+
+export async function sendInactiveMarketingEmail({
+  to,
+  name,
+  username,
+}: {
+  to: string;
+  name: string;
+  username: string;
+}): Promise<{
+  success: boolean;
+  templateName: string;
+  subject: string;
+  mocked?: boolean;
+  error?: string;
+}> {
+  const templates = [
+    {
+      templateName: 'credits_waiting',
+      subject: `${name}, your free TrafiLoop visitor credits & queue are waiting`,
+      badgeLabel: 'WELCOME BACK TO TRAFILOOP',
+      bannerGradient: 'linear-gradient(135deg, #4338ca 0%, #6366f1 100%)',
+      bodyHtml: `<p style="margin:0 0 14px 0;">We noticed you haven&apos;t signed into <strong>@${escapeHtml(username)}</strong> for the past few days.</p><p style="margin:0 0 14px 0;">Your website campaigns and community traffic exchange slots are ready whenever you are—log in now to claim daily streak credits and keep your site visible in front of active publishers.</p><p style="margin:0;"><em>Note: Accounts that remain inactive after reminder notices may have profile publishing restricted under our active-community policy.</em></p>`,
+      ctaLabel: 'Sign In & Claim Streak Credits',
+      ctaUrl: `${SITE_URL}/login?email=${encodeURIComponent(to)}`,
+    },
+    {
+      templateName: 'community_momentum',
+      subject: `${name}, creators are swapping 1:1 website views right now`,
+      badgeLabel: '1:1 VISITOR LOOP UPDATE',
+      bannerGradient: 'linear-gradient(135deg, #0369a1 0%, #0ea5e9 100%)',
+      bodyHtml: `<p style="margin:0 0 14px 0;">A fresh wave of bloggers and indie builders joined TrafiLoop this week, and new dwell-verified 1:1 campaigns are waiting for you in the queue.</p><p style="margin:0 0 14px 0;">Log back in for 2 minutes to browse sites, receive guaranteed return visits back to your registered website, and keep your profile in active standing.</p>`,
+      ctaLabel: 'Open 1:1 Visitor Loop',
+      ctaUrl: `${SITE_URL}/login?email=${encodeURIComponent(to)}`,
+    },
+    {
+      templateName: 'quickstart_checklist',
+      subject: `Quick check-in for ${name}: Keep your TrafiLoop profile active`,
+      badgeLabel: 'GROWTH CHECK-IN',
+      bannerGradient: 'linear-gradient(135deg, #6d28d9 0%, #8b5cf6 100%)',
+      bodyHtml: `<p style="margin:0 0 14px 0;">Building steady website visibility starts with small weekly check-ins. It takes less than 60 seconds to sign in, review your traffic progress, and launch or boost your next campaign.</p><p style="margin:0;">Please log in soon so your account stays active and eligible for uninterrupted campaign delivery.</p>`,
+      ctaLabel: 'Resume Your Workspace',
+      ctaUrl: `${SITE_URL}/login?email=${encodeURIComponent(to)}`,
+    },
+  ];
+
+  const chosen = templates[Math.floor(Math.random() * templates.length)];
+  const res = await dispatchBrandedEmail({
+    to,
+    subject: chosen.subject,
+    badgeLabel: chosen.badgeLabel,
+    bannerGradient: chosen.bannerGradient,
+    greetingName: name,
+    bodyHtml: chosen.bodyHtml,
+    ctaLabel: chosen.ctaLabel,
+    ctaUrl: chosen.ctaUrl,
+    textBody: `${chosen.subject}. Log back in at ${chosen.ctaUrl} to keep your account active and receive human website visitors.`,
+    entityPrefix: `trafiloop-marketing-${chosen.templateName}`,
+  });
+
+  return {
+    ...res,
+    templateName: chosen.templateName,
+    subject: chosen.subject,
+  };
+}
+
+export async function sendProfilePolicyBlockedEmail({
+  to,
+  name,
+  username,
+  reason,
+}: {
+  to: string;
+  name: string;
+  username: string;
+  reason: string;
+}) {
+  return dispatchBrandedEmail({
+    to,
+    subject: `Policy Notice: Your TrafiLoop profile (@${username}) has been restricted due to inactivity`,
+    badgeLabel: 'PROFILE POLICY RESTRICTION',
+    bannerGradient: 'linear-gradient(135deg, #991b1b 0%, #e11d48 100%)',
+    greetingName: name,
+    bodyHtml: `<p style="margin:0 0 14px 0;">Because your account (<strong>@${escapeHtml(username)}</strong>) remained inactive even after our reminder emails, your public campaign publishing profile has been <strong>restricted under our active-community policy</strong>.</p><p style="margin:0 0 14px 0;"><strong>Reason:</strong> ${escapeHtml(reason)}</p><p style="margin:0;">You <strong>can still log in</strong> to your dashboard at any time to review your account history, wallet balance, and profile status.</p>`,
+    ctaLabel: 'Log In to View Account Status',
+    ctaUrl: `${SITE_URL}/login?email=${encodeURIComponent(to)}`,
+    textBody: `Policy Notice: Your TrafiLoop profile (@${username}) has been restricted due to prolonged inactivity after reminder notices. Reason: ${reason}. You can still log in at ${SITE_URL}/login to inspect your account.`,
+    entityPrefix: 'trafiloop-policy-block',
+  });
+}

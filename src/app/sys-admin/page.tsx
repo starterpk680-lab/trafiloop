@@ -61,7 +61,12 @@ export default function HiddenAdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const { success, error: toastError } = useToast();
 
-  const [activeTab, setActiveTab] = useState<'integrations' | 'reviews' | 'liquidity' | 'fraud' | 'users' | 'audit' | 'database'>('integrations');
+  const [activeTab, setActiveTab] = useState<'integrations' | 'reviews' | 'engagement' | 'liquidity' | 'fraud' | 'users' | 'audit' | 'database'>('integrations');
+  const [engagementLogs, setEngagementLogs] = useState<any[]>([]);
+  const [engagementStats, setEngagementStats] = useState({ pendingMarketingCount: 0, pendingPolicyBlockCount: 0 });
+  const [blockedProfiles, setBlockedProfiles] = useState<any[]>([]);
+  const [loadingEngagement, setLoadingEngagement] = useState(false);
+  const [runningSweep, setRunningSweep] = useState(false);
   const [dbInfo, setDbInfo] = useState<any>(null);
   const [mysqlInfo, setMysqlInfo] = useState<any>(null);
   const [loadingDb, setLoadingDb] = useState(false);
@@ -233,6 +238,68 @@ export default function HiddenAdminDashboard() {
       toastError('Network Error', 'Failed to reject campaign');
     } finally {
       setProcessingReviewId(null);
+    }
+  };
+
+  const fetchEngagementLogs = async () => {
+    try {
+      setLoadingEngagement(true);
+      const res = await fetch('/api/admin/engagement-sweep');
+      if (res.ok) {
+        const data = await res.json();
+        setEngagementLogs(data.logs || []);
+        setEngagementStats({
+          pendingMarketingCount: data.pendingMarketingCount || 0,
+          pendingPolicyBlockCount: data.pendingPolicyBlockCount || 0,
+        });
+        setBlockedProfiles(data.blockedProfiles || []);
+      }
+    } catch {
+      // silent
+    } finally {
+      setLoadingEngagement(false);
+    }
+  };
+
+  const handleRunEngagementSweep = async () => {
+    setRunningSweep(true);
+    try {
+      const res = await fetch('/api/admin/engagement-sweep', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        success(
+          'Re-Engagement Sweep Finished',
+          `Marketing emails sent: ${data.marketingSentCount || 0}, Policy-restricted profiles: ${data.policyBlockedCount || 0}`
+        );
+        await fetchEngagementLogs();
+        await fetchAuditLogs();
+      } else {
+        toastError('Sweep Failed', data.error || 'Could not run sweep');
+      }
+    } catch {
+      toastError('Network Error', 'Failed to trigger re-engagement sweep');
+    } finally {
+      setRunningSweep(false);
+    }
+  };
+
+  const handleRestoreBlockedProfile = async (targetUserId: string) => {
+    try {
+      const res = await fetch('/api/admin/engagement-sweep', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'restore_profile', targetUserId }),
+      });
+      if (res.ok) {
+        success('Profile Restored', 'User publishing privileges have been restored.');
+        await fetchEngagementLogs();
+      }
+    } catch {
+      toastError('Network Error', 'Failed to restore profile');
     }
   };
 
@@ -724,6 +791,20 @@ export default function HiddenAdminDashboard() {
                   {pendingReviews.length}
                 </span>
               )}
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('engagement');
+                fetchEngagementLogs();
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                activeTab === 'engagement'
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Email Automation</span>
             </button>
             <button
               onClick={() => setActiveTab('liquidity')}
@@ -2562,6 +2643,139 @@ export default function HiddenAdminDashboard() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* TAB: AUTOMATED RE-ENGAGEMENT & TRANSACTIONAL EMAIL LOGS */}
+      {/* ==================================================================== */}
+      {activeTab === 'engagement' && (
+        <div className="space-y-6">
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
+                <Mail className="w-5 h-5 text-brand" />
+                <span>Automated Emails &amp; 5-Day Inactivity Policy Engine</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 font-medium">
+                Shows recently dispatched marketing re-engagement emails (random 3 templates at 5+ days inactive), policy blocks after random follow-up deadlines, 1:1 3-watch pause emails, and campaign success emails.
+              </p>
+              <div className="flex flex-wrap items-center gap-3 mt-2 text-[11px] font-bold">
+                <span className="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                  5+ Day Inactive Candidates: {engagementStats.pendingMarketingCount}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                  Overdue Policy Block Queue: {engagementStats.pendingPolicyBlockCount}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleRunEngagementSweep}
+                disabled={runningSweep}
+                className="px-4 py-2.5 rounded-xl text-xs font-black bg-brand hover:bg-brand-hover disabled:opacity-60 text-white shadow-md shadow-brand/20 flex items-center gap-1.5"
+              >
+                <RotateCw className={`w-3.5 h-3.5 ${runningSweep ? 'animate-spin' : ''}`} />
+                <span>{runningSweep ? 'Running Sweep...' : 'Run Re-Engagement Sweep Now'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Policy-Blocked Profiles (Login Still Allowed) */}
+          {blockedProfiles.length > 0 && (
+            <div className="rounded-3xl border border-rose-300 dark:border-rose-500/30 bg-white dark:bg-obsidian-card p-6 space-y-3 shadow-sm">
+              <h4 className="font-black text-sm text-slate-900 dark:text-white">
+                Inactivity Policy-Restricted Profiles ({blockedProfiles.length})
+              </h4>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                These users were restricted from launching campaigns due to prolonged inactivity, while retaining full login access to their dashboard.
+              </p>
+              <div className="space-y-2 text-xs">
+                {blockedProfiles.map((bp) => (
+                  <div
+                    key={bp.id}
+                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div>
+                      <span className="font-extrabold text-slate-900 dark:text-white">
+                        {bp.display_name} (@{bp.username})
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-500 block">{bp.email}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRestoreBlockedProfile(bp.id)}
+                      className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    >
+                      Restore Profile
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Recent Dispatched Emails Table */}
+          <div className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 space-y-4 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h4 className="font-black text-sm text-slate-900 dark:text-white">
+                Recently Sent Automated Emails ({engagementLogs.length})
+              </h4>
+              <button
+                type="button"
+                onClick={fetchEngagementLogs}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 flex items-center gap-1"
+              >
+                <RotateCw className={`w-3 h-3 ${loadingEngagement ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            {engagementLogs.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500 font-semibold">
+                No automated marketing or campaign emails dispatched yet.
+              </div>
+            ) : (
+              <div className="space-y-2.5 text-xs">
+                {engagementLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-brand/10 text-brand">
+                          {log.email_type.replace(/_/g, ' ')}
+                        </span>
+                        <span className="font-extrabold text-slate-900 dark:text-white">
+                          {log.display_name} (@{log.username})
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500">{log.email}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-700 dark:text-slate-300 truncate">
+                        {log.subject} <span className="text-slate-400">• Template: {log.template_name}</span>
+                      </p>
+                      <div className="text-[10px] text-slate-500 font-mono">
+                        Sent: {new Date(log.sent_at).toLocaleString()}
+                        {log.deadline_at ? ` • Policy Deadline: ${new Date(log.deadline_at).toLocaleString()}` : ''}
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase shrink-0 ${
+                        log.user_returned_after_email
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {log.user_returned_after_email ? 'Logged Back In' : log.mocked ? 'Logged (Mock SMTP)' : 'Delivered'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

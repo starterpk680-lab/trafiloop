@@ -22,6 +22,8 @@ import {
   VerifiedAsset,
   BlockedDomainEntry,
   AssetType,
+  ReciprocalReturnVisit,
+  EngagementEmailLog,
 } from './types';
 import { APP_CONFIG, STREAK_REWARDS } from './constants';
 import { isUrlAllowedForRegisteredWebsite } from './domain-validator';
@@ -55,6 +57,9 @@ interface DBState {
   blockedDomains?: BlockedDomainEntry[];
   bannedEmails?: string[];
   bannedIps?: string[];
+  reciprocalReturns?: ReciprocalReturnVisit[];
+  engagementEmails?: EngagementEmailLog[];
+  lastInactivitySweepAt?: string;
 }
 
 export interface StoragePaths {
@@ -367,6 +372,8 @@ const INITIAL_STATE: DBState = {
   blockedDomains: [],
   bannedEmails: [],
   bannedIps: [],
+  reciprocalReturns: [],
+  engagementEmails: [],
 };
 
 class DatabaseManager {
@@ -393,6 +400,8 @@ class DatabaseManager {
     if (!Array.isArray(parsed.auditLogs)) parsed.auditLogs = [];
     if (!Array.isArray(parsed.bannedEmails)) parsed.bannedEmails = [];
     if (!Array.isArray(parsed.bannedIps)) parsed.bannedIps = [];
+    if (!Array.isArray(parsed.reciprocalReturns)) parsed.reciprocalReturns = [];
+    if (!Array.isArray(parsed.engagementEmails)) parsed.engagementEmails = [];
 
     // Enforce Single Sole Administrator Policy:
     // Only admin@trafiloop.org holds role === 'admin'. Demote all others to role === 'user'.
@@ -1357,6 +1366,16 @@ class DatabaseManager {
       };
     }
 
+    // Block users whose profile was restricted due to prolonged inactivity policy
+    if (creator.profile_policy_blocked) {
+      return {
+        success: false,
+        error:
+          creator.profile_policy_block_reason ||
+          'Your profile has been restricted due to inactivity under platform policy. Contact info@trafiloop.org to restore publishing privileges.',
+      };
+    }
+
     // Block prohibited URL schemes, shorteners, Telegram/messaging bots, and spam links
     const urlSafety = sanitizeTargetUrl(targetUrl);
     if (!urlSafety.valid || !urlSafety.cleanUrl) {
@@ -1470,6 +1489,83 @@ class DatabaseManager {
   }
 
   // --- Exchange Sessions & Sequential Action Machine ---
+  getCompletedCampaignIds(viewerId: string): Set<string> {
+    const completedIds = new Set<string>();
+    for (const s of this.state.sessions) {
+      if (s.viewer_id === viewerId && s.status === 'completed' && !s.campaign_id.startsWith('ret_')) {
+        completedIds.add(s.campaign_id);
+      }
+    }
+    return completedIds;
+  }
+
+  getReciprocalReturnById(returnId: string): ReciprocalReturnVisit | undefined {
+    return (this.state.reciprocalReturns || []).find((r) => r.id === returnId);
+  }
+
+  getPendingReciprocalReturnsForOwner(ownerId: string): ReciprocalReturnVisit[] {
+    return (this.state.reciprocalReturns || [])
+      .filter((r) => r.campaign_owner_id === ownerId && r.status === 'pending')
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  startReciprocalReturnSession(ownerId: string, returnId: string): {
+    success: boolean;
+    error?: string;
+    session?: ExchangeSession;
+    campaign?: Campaign;
+  } {
+    const owner = this.getProfileById(ownerId);
+    if (!owner) return { success: false, error: 'Account not found' };
+    const ret = this.getReciprocalReturnById(returnId);
+    if (!ret) return { success: false, error: '1:1 return visit request not found' };
+    if (ret.campaign_owner_id !== ownerId) return { success: false, error: 'Unauthorized return visit' };
+    if (ret.status === 'completed') return { success: false, error: 'You have already completed this 1:1 return visit.' };
+
+    // Abandon any prior open sessions for this viewer
+    this.state.sessions.forEach((s) => {
+      if (s.viewer_id === ownerId && s.status === 'in_progress') {
+        s.status = 'abandoned';
+      }
+    });
+
+    const now = new Date().toISOString();
+    const session: ExchangeSession = {
+      id: crypto.randomUUID(),
+      viewer_id: ownerId,
+      campaign_id: `ret_${ret.id}`,
+      platform: 'website',
+      session_nonce: crypto.randomBytes(24).toString('hex'),
+      started_at: now,
+      last_heartbeat_at: now,
+      accumulated_active_sec: 0,
+      status: 'in_progress',
+    };
+
+    const syntheticCampaign: Campaign = {
+      id: `ret_${ret.id}`,
+      creator_id: ret.watcher_id,
+      creator_username: ret.watcher_username,
+      platform: 'website',
+      mode: 'reciprocal_1to1',
+      action_type: 'view',
+      title: `1:1 Return Visit — @${ret.watcher_username}'s Site`,
+      target_url: ret.submitted_url,
+      required_duration_sec: ret.required_duration_sec,
+      target_quantity: 1,
+      completed_quantity: 0,
+      cost_per_action: 0,
+      escrow_remaining: 0,
+      status: 'active',
+      created_at: ret.created_at,
+      updated_at: ret.created_at,
+    };
+
+    this.state.sessions.push(session);
+    this.persist();
+    return { success: true, session, campaign: syntheticCampaign };
+  }
+
   getSessionById(sessionId: string): ExchangeSession | undefined {
     return this.state.sessions.find((s) => s.id === sessionId);
   }
@@ -1554,14 +1650,22 @@ class DatabaseManager {
       return { success: false, error: 'Session is no longer in progress' };
     }
 
-    const campaign = this.getCampaignById(session.campaign_id);
-    if (!campaign) return { success: false, error: 'Campaign not found' };
+    let requiredSec: number | null = null;
+    if (session.campaign_id.startsWith('ret_')) {
+      const ret = this.getReciprocalReturnById(session.campaign_id.slice(4));
+      if (!ret) return { success: false, error: '1:1 return visit not found' };
+      requiredSec = ret.required_duration_sec;
+    } else {
+      const campaign = this.getCampaignById(session.campaign_id);
+      if (!campaign) return { success: false, error: 'Campaign not found' };
+      requiredSec = campaign.required_duration_sec;
+    }
 
     const delta = Math.min(Math.max(1, elapsedDelta), 7); // Prevent spoofing
     session.accumulated_active_sec += delta;
     session.last_heartbeat_at = new Date().toISOString();
 
-    const isUnlocked = session.accumulated_active_sec >= campaign.required_duration_sec;
+    const isUnlocked = session.accumulated_active_sec >= requiredSec;
     if (isUnlocked && !session.watch_unlocked_at) {
       session.watch_unlocked_at = new Date().toISOString();
       session.status = 'watch_verified';
@@ -1580,7 +1684,17 @@ class DatabaseManager {
     sessionId: string,
     viewerId: string,
     sessionNonce: string
-  ): { success: boolean; error?: string; payout?: number; newBalance?: number; mode?: CampaignMode } {
+  ): {
+    success: boolean;
+    error?: string;
+    payout?: number;
+    newBalance?: number;
+    mode?: CampaignMode;
+    isReturnVisitCompleted?: boolean;
+    campaignsResumed?: boolean;
+    completedCampaign?: Campaign;
+    completedCampaignOwner?: Profile;
+  } {
     // 1. Atomic Mutex Concurrency Protection (Prevents Double-Click / Race Condition Duplication)
     if (completingSessions.has(sessionId)) {
       return { success: false, error: 'Atomic Lock Violation: Session completion is already being processed.' };
@@ -1594,6 +1708,78 @@ class DatabaseManager {
       if (session.status === 'completed') return { success: false, error: 'Session has already been completed' };
       if (session.status !== 'in_progress' && session.status !== 'watch_verified') {
         return { success: false, error: `Invalid session state: Cannot complete session in '${session.status}' state.` };
+      }
+
+      // Handle 1:1 Return Visit completion flow
+      if (session.campaign_id.startsWith('ret_')) {
+        const ret = this.getReciprocalReturnById(session.campaign_id.slice(4));
+        if (!ret) return { success: false, error: '1:1 return visit not found' };
+
+        const elapsedWall = (Date.now() - new Date(session.started_at).getTime()) / 1000;
+        if (elapsedWall < ret.required_duration_sec - 1) {
+          return {
+            success: false,
+            error: `Anti-Cheat Violation: Return visit completed too fast (${Math.round(elapsedWall)}s / ${ret.required_duration_sec}s).`,
+          };
+        }
+        if (session.accumulated_active_sec < ret.required_duration_sec) {
+          return {
+            success: false,
+            error: `Dwell-time requirement not met: ${session.accumulated_active_sec}s / ${ret.required_duration_sec}s.`,
+          };
+        }
+
+        const now = new Date().toISOString();
+        session.status = 'completed';
+        session.completed_at = now;
+        ret.status = 'completed';
+        ret.completed_at = now;
+
+        const viewerWallet = this.getWallet(viewerId);
+        const owner = this.getProfileById(viewerId);
+        this.addNotification(ret.watcher_id, {
+          title: '1:1 Return Visit Completed!',
+          message: `@${owner?.username || 'A publisher'} completed a verified ${ret.required_duration_sec}s visit to your submitted site (${ret.submitted_url}).`,
+          type: 'success',
+          link: '/app/views-for-views',
+        });
+
+        // Auto-resume owner's paused 1:1 campaigns once pending return queue drops below 3
+        const remainingPending = this.getPendingReciprocalReturnsForOwner(ret.campaign_owner_id);
+        let campaignsResumed = false;
+        if (remainingPending.length < 3) {
+          this.state.campaigns.forEach((c) => {
+            if (
+              c.creator_id === ret.campaign_owner_id &&
+              c.mode === 'reciprocal_1to1' &&
+              c.status === 'paused' &&
+              c.auto_paused_reason?.startsWith('Paused: 3 members watched')
+            ) {
+              c.status = 'active';
+              c.auto_paused_reason = undefined;
+              c.updated_at = now;
+              campaignsResumed = true;
+            }
+          });
+          if (campaignsResumed) {
+            this.addNotification(ret.campaign_owner_id, {
+              title: '1:1 Campaign Back Live!',
+              message: 'Thank you for completing your return visits. Your 1:1 reciprocal campaign delivery has automatically resumed!',
+              type: 'success',
+              link: '/app/campaigns',
+            });
+          }
+        }
+
+        this.persist();
+        return {
+          success: true,
+          payout: 0,
+          newBalance: viewerWallet?.coin_balance || 0,
+          mode: 'reciprocal_1to1',
+          isReturnVisitCompleted: true,
+          campaignsResumed,
+        };
       }
 
       const campaign = this.getCampaignById(session.campaign_id);
@@ -1619,6 +1805,7 @@ class DatabaseManager {
       if (!viewerWallet) return { success: false, error: 'Viewer wallet not found' };
 
       const now = new Date().toISOString();
+      let campaignJustCompleted = false;
 
       // Atomically mark session as completed to freeze state
       session.status = 'completed';
@@ -1640,6 +1827,7 @@ class DatabaseManager {
 
         if (campaign.completed_quantity >= campaign.target_quantity) {
           campaign.status = 'completed';
+          campaignJustCompleted = true;
         } else if (campaign.escrow_remaining < campaign.cost_per_action) {
           // Auto-Pause trigger when remaining escrow is below single view cost
           campaign.status = 'paused';
@@ -1685,6 +1873,7 @@ class DatabaseManager {
         campaign.completed_quantity += 1;
         if (campaign.completed_quantity >= campaign.target_quantity) {
           campaign.status = 'completed';
+          campaignJustCompleted = true;
         }
         campaign.updated_at = now;
       }
@@ -1741,15 +1930,159 @@ class DatabaseManager {
       }
 
       this.persist();
+      const completedOwner = campaignJustCompleted ? this.getProfileById(campaign.creator_id) : undefined;
       return {
         success: true,
         payout: campaign.mode === 'credit_paid' ? campaign.cost_per_action : 0,
         newBalance: viewerWallet.coin_balance,
         mode: campaign.mode,
+        completedCampaign: campaignJustCompleted ? campaign : undefined,
+        completedCampaignOwner: completedOwner,
       };
     } finally {
       completingSessions.delete(sessionId);
     }
+  }
+
+  submitReciprocalReturnUrl(
+    viewerId: string,
+    campaignId: string,
+    sessionId: string,
+    rawUrl: string
+  ): {
+    success: boolean;
+    error?: string;
+    returnVisit?: ReciprocalReturnVisit;
+    autoPausedOwner?: boolean;
+    pauseEmailPayload?: {
+      owner: Profile;
+      campaignTitle: string;
+      pendingUrls: string[];
+    };
+  } {
+    const viewer = this.getProfileById(viewerId);
+    if (!viewer) return { success: false, error: 'Viewer not found' };
+
+    const campaign = this.getCampaignById(campaignId);
+    if (!campaign || campaign.mode !== 'reciprocal_1to1') {
+      return { success: false, error: '1:1 reciprocal campaign not found' };
+    }
+
+    const session = this.state.sessions.find(
+      (s) => s.id === sessionId && s.viewer_id === viewerId && s.campaign_id === campaignId
+    );
+    if (!session || session.status !== 'completed') {
+      return { success: false, error: 'Please complete the required dwell verification first.' };
+    }
+
+    const urlCheck = sanitizeTargetUrl(rawUrl);
+    if (!urlCheck.valid || !urlCheck.cleanUrl) {
+      return { success: false, error: urlCheck.error || 'Please enter a valid public website URL.' };
+    }
+    const cleanUrl = urlCheck.cleanUrl;
+
+    if (viewer.website_domain && viewer.role !== 'admin') {
+      const domainCheck = isUrlAllowedForRegisteredWebsite(cleanUrl, viewer.website_domain);
+      if (!domainCheck.allowed) {
+        return {
+          success: false,
+          error:
+            domainCheck.error ||
+            `URL must belong to your registered website (${viewer.website_domain}). Off-domain spam links are not allowed.`,
+        };
+      }
+    }
+
+    if (!Array.isArray(this.state.reciprocalReturns)) {
+      this.state.reciprocalReturns = [];
+    }
+
+    const duplicate = this.state.reciprocalReturns.find(
+      (r) => r.campaign_id === campaignId && r.watcher_id === viewerId && r.status === 'pending'
+    );
+    if (duplicate) {
+      return {
+        success: true,
+        returnVisit: duplicate,
+      };
+    }
+
+    const now = new Date().toISOString();
+    const entry: ReciprocalReturnVisit = {
+      id: `ret-${crypto.randomUUID()}`,
+      campaign_id: campaign.id,
+      campaign_title: campaign.title,
+      campaign_owner_id: campaign.creator_id,
+      watcher_id: viewer.id,
+      watcher_username: viewer.username,
+      submitted_url: cleanUrl,
+      required_duration_sec: campaign.required_duration_sec,
+      status: 'pending',
+      created_at: now,
+    };
+
+    this.state.reciprocalReturns.unshift(entry);
+
+    // Notify 1:1 campaign owner with watcher's submitted URL
+    this.addNotification(campaign.creator_id, {
+      title: '1:1 Visitor Submitted Their Website!',
+      message: `@${viewer.username} completed your 1:1 campaign "${campaign.title}" and submitted ${cleanUrl}. View their site to keep your 1:1 loop active.`,
+      type: 'info',
+      link: '/app/views-for-views',
+    });
+
+    // Enforce 3-unreturned-watch auto-pause rule (skip seed creator & sole admin)
+    const owner = this.getProfileById(campaign.creator_id);
+    const pendingForOwner = this.getPendingReciprocalReturnsForOwner(campaign.creator_id);
+    let autoPausedOwner = false;
+    let pauseEmailPayload:
+      | { owner: Profile; campaignTitle: string; pendingUrls: string[] }
+      | undefined;
+
+    if (
+      owner &&
+      owner.id !== SEED_CREATOR_ID &&
+      owner.role !== 'admin' &&
+      pendingForOwner.length >= 3
+    ) {
+      let alreadyNotifiedThisBatch = pendingForOwner.some((p) => p.pause_email_sent);
+      this.state.campaigns.forEach((c) => {
+        if (
+          c.creator_id === owner.id &&
+          c.mode === 'reciprocal_1to1' &&
+          c.status === 'active'
+        ) {
+          c.status = 'paused';
+          c.auto_paused_reason =
+            'Paused: 3 members watched your 1:1 campaign. Please view their submitted websites so your campaign resumes automatically.';
+          c.updated_at = now;
+          autoPausedOwner = true;
+        }
+      });
+
+      if (!alreadyNotifiedThisBatch) {
+        entry.pause_email_sent = true;
+        this.addNotification(owner.id, {
+          title: '1:1 Campaign Paused — View 3 Submitted Sites',
+          message: `3 members watched your 1:1 campaign "${campaign.title}" and posted their sites. View those sites now so your campaign comes back live automatically.`,
+          type: 'warning',
+          link: '/app/views-for-views',
+        });
+        pauseEmailPayload = {
+          owner,
+          campaignTitle: campaign.title,
+          pendingUrls: pendingForOwner.map((p) => p.submitted_url),
+        };
+      }
+    }
+
+    this.persist();
+    return {
+      success: true,
+      returnVisit: entry,
+      autoPausedOwner,
+      pauseEmailPayload,
+    };
   }
 
   // --- Social Accounts ---
@@ -1997,6 +2330,234 @@ class DatabaseManager {
       user.last_active_at = new Date().toISOString();
       this.persist();
     }
+  }
+
+  touchUserLogin(userId: string) {
+    const user = this.getProfileById(userId);
+    if (!user) return;
+    const now = new Date().toISOString();
+    user.last_login_at = now;
+    user.last_active_at = now;
+    user.updated_at = now;
+
+    if (Array.isArray(this.state.engagementEmails)) {
+      this.state.engagementEmails.forEach((log) => {
+        if (log.user_id === userId && log.email_type === 'inactive_marketing') {
+          log.user_returned_after_email = true;
+        }
+      });
+    }
+
+    if (!user.profile_policy_blocked) {
+      user.inactivity_email_sent_at = null;
+      user.inactivity_email_template = null;
+      user.inactivity_warning_deadline_at = null;
+    }
+
+    this.persist();
+  }
+
+  recordEngagementEmailLog(entry: Omit<EngagementEmailLog, 'id'>): EngagementEmailLog {
+    if (!Array.isArray(this.state.engagementEmails)) {
+      this.state.engagementEmails = [];
+    }
+    const log: EngagementEmailLog = {
+      id: `em-${crypto.randomUUID()}`,
+      ...entry,
+    };
+    this.state.engagementEmails.unshift(log);
+    if (this.state.engagementEmails.length > 500) {
+      this.state.engagementEmails = this.state.engagementEmails.slice(0, 500);
+    }
+    this.persist();
+    return log;
+  }
+
+  getEngagementEmailLogs(limit = 100): EngagementEmailLog[] {
+    return [...(this.state.engagementEmails || [])]
+      .sort((a, b) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime())
+      .slice(0, limit);
+  }
+
+  shouldRunInactivitySweep(minIntervalMinutes = 60): boolean {
+    if (!this.state.lastInactivitySweepAt) return true;
+    const diff = Date.now() - new Date(this.state.lastInactivitySweepAt).getTime();
+    return diff >= minIntervalMinutes * 60 * 1000;
+  }
+
+  markInactivitySweepRan() {
+    this.state.lastInactivitySweepAt = new Date().toISOString();
+    this.persist();
+  }
+
+  getInactivityAutomationCandidates(nowMs = Date.now()): {
+    marketingCandidates: Profile[];
+    policyBlockCandidates: Profile[];
+  } {
+    const fiveDaysMs = 5 * 24 * 60 * 60 * 1000;
+    const marketingCandidates: Profile[] = [];
+    const policyBlockCandidates: Profile[] = [];
+
+    for (const p of this.state.profiles) {
+      if (
+        p.role === 'admin' ||
+        p.id === SEED_CREATOR_ID ||
+        p.is_banned ||
+        p.is_suspended ||
+        !p.email
+      ) {
+        continue;
+      }
+
+      const lastActivityMs = new Date(
+        p.last_login_at || p.last_active_at || p.created_at
+      ).getTime();
+
+      if (
+        !p.profile_policy_blocked &&
+        !p.inactivity_email_sent_at &&
+        nowMs - lastActivityMs >= fiveDaysMs
+      ) {
+        marketingCandidates.push(p);
+        continue;
+      }
+
+      if (
+        !p.profile_policy_blocked &&
+        p.inactivity_email_sent_at &&
+        p.inactivity_warning_deadline_at &&
+        nowMs >= new Date(p.inactivity_warning_deadline_at).getTime()
+      ) {
+        const loggedInSinceReminder =
+          p.last_login_at &&
+          new Date(p.last_login_at).getTime() >
+            new Date(p.inactivity_email_sent_at).getTime();
+        if (!loggedInSinceReminder) {
+          policyBlockCandidates.push(p);
+        }
+      }
+    }
+
+    return { marketingCandidates, policyBlockCandidates };
+  }
+
+  markInactivityMarketingSent(
+    userId: string,
+    templateName: string,
+    subject: string,
+    mocked?: boolean,
+    customDeadlineMs?: number
+  ): EngagementEmailLog | null {
+    const user = this.getProfileById(userId);
+    if (!user) return null;
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    // Random follow-up frame between 48h and 96h before profile policy restriction triggers
+    const randomHours = 48 + Math.floor(Math.random() * 49);
+    const deadlineIso = new Date(
+      customDeadlineMs ?? nowMs + randomHours * 60 * 60 * 1000
+    ).toISOString();
+
+    user.inactivity_email_sent_at = nowIso;
+    user.inactivity_email_template = templateName;
+    user.inactivity_warning_deadline_at = deadlineIso;
+    user.updated_at = nowIso;
+
+    return this.recordEngagementEmailLog({
+      user_id: user.id,
+      username: user.username,
+      display_name: user.display_name || user.username,
+      email: user.email,
+      email_type: 'inactive_marketing',
+      template_name: templateName,
+      subject,
+      mocked,
+      sent_at: nowIso,
+      deadline_at: deadlineIso,
+      user_returned_after_email: false,
+    });
+  }
+
+  applyInactivityPolicyBlock(
+    userId: string,
+    subject: string,
+    mocked?: boolean,
+    reason = 'Account profile restricted due to prolonged inactivity after automated re-engagement notices (Platform Policy).'
+  ): EngagementEmailLog | null {
+    const user = this.getProfileById(userId);
+    if (!user) return null;
+
+    const nowIso = new Date().toISOString();
+    user.profile_policy_blocked = true;
+    user.profile_policy_blocked_at = nowIso;
+    user.profile_policy_block_reason = reason;
+    user.updated_at = nowIso;
+
+    // Pause active campaigns while still allowing login
+    this.state.campaigns.forEach((c) => {
+      if (c.creator_id === user.id && c.status === 'active') {
+        c.status = 'paused';
+        c.auto_paused_reason = reason;
+        c.updated_at = nowIso;
+      }
+    });
+
+    this.addNotification(user.id, {
+      title: 'Profile Restricted — Inactivity Policy Notice',
+      message: `${reason} You can still log in anytime to view your dashboard.`,
+      type: 'alert',
+      link: '/app/campaigns',
+    });
+
+    this.logAdminAction(ADMIN_ID, 'INACTIVITY_POLICY_BLOCK_PROFILE', user.id, {
+      username: user.username,
+      email: user.email,
+      reason,
+    });
+
+    return this.recordEngagementEmailLog({
+      user_id: user.id,
+      username: user.username,
+      display_name: user.display_name || user.username,
+      email: user.email,
+      email_type: 'inactivity_policy_block',
+      template_name: 'inactivity_policy_block',
+      subject,
+      mocked,
+      sent_at: nowIso,
+      deadline_at: null,
+      user_returned_after_email: false,
+    });
+  }
+
+  restorePolicyBlockedProfile(adminId: string, userId: string): boolean {
+    const admin = this.getProfileById(adminId);
+    if (!admin || admin.role !== 'admin') return false;
+    const user = this.getProfileById(userId);
+    if (!user) return false;
+
+    const nowIso = new Date().toISOString();
+    user.profile_policy_blocked = false;
+    user.profile_policy_blocked_at = null;
+    user.profile_policy_block_reason = null;
+    user.inactivity_email_sent_at = null;
+    user.inactivity_email_template = null;
+    user.inactivity_warning_deadline_at = null;
+    user.updated_at = nowIso;
+
+    this.addNotification(user.id, {
+      title: 'Profile Publishing Restored',
+      message: 'Your TrafiLoop profile restriction has been lifted by administration.',
+      type: 'success',
+      link: '/app/campaigns',
+    });
+
+    this.logAdminAction(adminId, 'RESTORE_POLICY_BLOCKED_PROFILE', user.id, {
+      username: user.username,
+    });
+    this.persist();
+    return true;
   }
 
   isEmailOrIpBanned(email: string, ipHash?: string): { banned: boolean; reason?: string } {

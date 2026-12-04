@@ -68,6 +68,56 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
 
+  // 1:1 Post-Completion Return Site URL Submission State
+  const isReciprocalReturnVisit = campaign.id.startsWith('ret_');
+  const requiresReciprocalUrlBox =
+    campaign.mode === 'reciprocal_1to1' && !isReciprocalReturnVisit;
+  const [returnSiteUrl, setReturnSiteUrl] = useState<string>(user?.website_url || '');
+  const [submittingReturnUrl, setSubmittingReturnUrl] = useState(false);
+  const [returnUrlSubmitted, setReturnUrlSubmitted] = useState(false);
+  const [returnUrlError, setReturnUrlError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!returnSiteUrl && user?.website_url) {
+      setReturnSiteUrl(user.website_url);
+    }
+  }, [user?.website_url, returnSiteUrl]);
+
+  const handleSubmitReciprocalUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReturnUrlError(null);
+    if (!returnSiteUrl.trim()) {
+      setReturnUrlError('Please enter a URL belonging to your registered website.');
+      return;
+    }
+
+    setSubmittingReturnUrl(true);
+    try {
+      const res = await fetch('/api/exchange/reciprocal-return', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campaignId: campaign.id,
+          sessionId: session.id,
+          submittedUrl: returnSiteUrl.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setReturnUrlError(data.error || 'Could not submit your URL.');
+        setSubmittingReturnUrl(false);
+        return;
+      }
+
+      setReturnUrlSubmitted(true);
+      success('1:1 Link Submitted!', 'The campaign owner has been notified with your site URL.');
+    } catch {
+      setReturnUrlError('Network error submitting your 1:1 URL. Please retry.');
+    } finally {
+      setSubmittingReturnUrl(false);
+    }
+  };
+
   // YouTube-specific state
   const [isYouTube, setIsYouTube] = useState(false);
   const [ytVideoId, setYtVideoId] = useState<string>('');
@@ -909,7 +959,11 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
             {stage === 'STAGE_3_VERIFIED_PAYOUT' ? (
               <button
                 type="button"
-                onClick={() => router.push('/app/watch')}
+                onClick={() =>
+                  router.push(
+                    campaign.mode === 'reciprocal_1to1' ? '/app/views-for-views' : '/app/watch'
+                  )
+                }
                 className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs font-black bg-brand hover:bg-brand-hover text-white shadow-lg shadow-brand/25 transition-all flex items-center justify-center gap-1.5 shrink-0 touch-manipulation"
               >
                 <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -929,6 +983,95 @@ export function ViewerStage({ campaign, initialSession }: ViewerStageProps) {
           </div>
         </div>
       </main>
+
+      {/* ==================================================================== */}
+      {/* 4B. 1:1 POST-WATCH URL SUBMISSION MODAL */}
+      {/* ==================================================================== */}
+      {stage === 'STAGE_3_VERIFIED_PAYOUT' && requiresReciprocalUrlBox && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-obsidian-card border border-slate-200 dark:border-obsidian-border p-6 sm:p-7 space-y-4 shadow-2xl">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  {returnUrlSubmitted ? '1:1 Return Site Sent!' : 'Submit Your Website URL (1:1 Loop)'}
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                  {returnUrlSubmitted
+                    ? 'The campaign owner received a notification with your site link.'
+                    : 'Enter your registered site URL so the owner visits you back.'}
+                </p>
+              </div>
+            </div>
+
+            {returnUrlSubmitted ? (
+              <div className="space-y-4">
+                <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+                  Submitted cleanly: <span className="font-mono font-bold break-all">{returnSiteUrl}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => router.push('/app/views-for-views')}
+                  className="w-full py-3 rounded-xl text-xs font-black bg-brand hover:bg-brand-hover text-white shadow-lg shadow-brand/25 transition-all"
+                >
+                  Back to 1:1 Reciprocal Queue &rarr;
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitReciprocalUrl} className="space-y-3.5">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                    Your Registered Website URL
+                  </label>
+                  <input
+                    type="url"
+                    required
+                    value={returnSiteUrl}
+                    onChange={(e) => {
+                      setReturnSiteUrl(e.target.value);
+                      if (returnUrlError) setReturnUrlError(null);
+                    }}
+                    placeholder={
+                      user?.website_domain
+                        ? `https://${user.website_domain}/your-page`
+                        : 'https://your-registered-site.com/'
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-obsidian-border bg-slate-50 dark:bg-obsidian-canvas text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-brand"
+                  />
+                  {user?.website_domain && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Only URLs belonging to <strong className="font-mono text-slate-800 dark:text-slate-200">{user.website_domain}</strong> are accepted. Off-domain or spam links are blocked.
+                    </p>
+                  )}
+                </div>
+
+                {returnUrlError && (
+                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs font-bold text-rose-700 dark:text-rose-300">
+                    {returnUrlError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submittingReturnUrl}
+                  className="w-full py-3 rounded-xl text-xs font-black bg-brand hover:bg-brand-hover disabled:opacity-60 text-white shadow-lg shadow-brand/25 transition-all flex items-center justify-center gap-2"
+                >
+                  {submittingReturnUrl ? (
+                    <>
+                      <RotateCw className="w-4 h-4 animate-spin" />
+                      <span>Verifying Registered Domain...</span>
+                    </>
+                  ) : (
+                    <span>Send My Site URL for 1:1 Return Visit</span>
+                  )}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ==================================================================== */}
       {/* 5. FRAUD REPORT MODAL */}

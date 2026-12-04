@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Campaign } from '@/lib/types';
+import { Campaign, ReciprocalReturnVisit } from '@/lib/types';
 import { CampaignCard } from '@/components/dashboard/CampaignCard';
 import { CampaignCardSkeleton } from '@/components/ui/ShimmerSkeleton';
 import { ReportModal } from '@/components/viewer/ReportModal';
@@ -27,6 +27,8 @@ export default function ViewsForViewsPage() {
   const { warning } = useToast();
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [pendingReturns, setPendingReturns] = useState<ReciprocalReturnVisit[]>([]);
+  const [startingReturnId, setStartingReturnId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [startingCampaignId, setStartingCampaignId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -36,15 +38,60 @@ export default function ViewsForViewsPage() {
   const fetchCampaigns = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/campaigns?mode=reciprocal_1to1&platform=website');
+      const [res, retRes] = await Promise.all([
+        fetch('/api/campaigns?mode=reciprocal_1to1&platform=website'),
+        fetch('/api/exchange/reciprocal-return'),
+      ]);
       if (res.ok) {
         const data = await res.json();
         setCampaigns(data.campaigns || []);
+      }
+      if (retRes.ok) {
+        const retData = await retRes.json();
+        setPendingReturns(retData.pendingReturns || []);
       }
     } catch (err) {
       console.warn('Failed to fetch reciprocal campaigns:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleStartReturnVisit = async (ret: ReciprocalReturnVisit) => {
+    setActionError(null);
+    try {
+      setStartingReturnId(ret.id);
+      const res = await fetch('/api/exchange/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ returnId: ret.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || 'Cannot start this 1:1 return visit right now.';
+        setActionError(msg);
+        warning('Exchange Restricted', msg);
+        return;
+      }
+
+      if (typeof window !== 'undefined' && data.session && data.campaign) {
+        try {
+          sessionStorage.setItem(
+            `trafiloop_return_${ret.id}`,
+            JSON.stringify({ campaign: data.campaign, session: data.session, ts: Date.now() })
+          );
+        } catch {
+          // ignore
+        }
+      }
+
+      router.push(`/app/viewer?returnId=${ret.id}`);
+    } catch {
+      const msg = 'Failed to initialize 1:1 return visit. Please retry.';
+      setActionError(msg);
+      warning('Connection Error', msg);
+    } finally {
+      setStartingReturnId(null);
     }
   };
 
@@ -211,6 +258,65 @@ export default function ViewsForViewsPage() {
           </span>
         </div>
       </div>
+
+      {/* Pending 1:1 Return Visits Submitted By Community Watchers */}
+      {pendingReturns.length > 0 && (
+        <div
+          className={`rounded-3xl border p-5 space-y-4 shadow-sm ${
+            pendingReturns.length >= 3
+              ? 'border-amber-400/60 bg-amber-500/10'
+              : 'border-indigo-300 dark:border-indigo-500/30 bg-white dark:bg-obsidian-card'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <Repeat className="w-4 h-4 text-brand" />
+                <span>Submitted 1:1 Return Websites Waiting For Your View ({pendingReturns.length})</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                {pendingReturns.length >= 3
+                  ? 'Your 1:1 campaign delivery is currently paused because 3+ creators watched your campaign and are waiting for your return view. Watch their submitted websites below to resume your campaign automatically.'
+                  : 'Creators watched your 1:1 campaign and submitted their registered site URLs below. Visit them to keep your 1:1 loop running smoothly (3 unviewed waits pause delivery).'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {pendingReturns.map((ret) => {
+              const busy = startingReturnId === ret.id;
+              return (
+                <div
+                  key={ret.id}
+                  className="p-4 rounded-2xl bg-white dark:bg-obsidian-canvas border border-slate-200 dark:border-white/10 space-y-2.5 flex flex-col justify-between"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span className="text-brand">@{ret.watcher_username}</span>
+                      <span className="text-slate-500 font-mono">{ret.required_duration_sec}s stay</span>
+                    </div>
+                    <p className="text-xs font-mono text-slate-800 dark:text-slate-200 truncate">
+                      {ret.submitted_url}
+                    </p>
+                    <p className="text-[10px] text-slate-500 truncate">
+                      For campaign: {ret.campaign_title}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleStartReturnVisit(ret)}
+                    className="w-full py-2 rounded-xl text-xs font-black bg-brand hover:bg-brand-hover disabled:opacity-60 text-white transition-all flex items-center justify-center gap-1.5"
+                  >
+                    <span>{busy ? 'Opening Viewer...' : 'Watch Submitted Site'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Campaign Cards Grid */}
       {loading ? (
