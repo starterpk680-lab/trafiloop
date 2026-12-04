@@ -5,6 +5,7 @@ import { Navbar } from '@/components/ui/Navbar';
 import { Footer } from '@/components/ui/Footer';
 import { ViewerSimulator } from '@/components/ui/ViewerSimulator';
 import { VerifiedPublishersShowcase } from '@/components/home/VerifiedPublishersShowcase';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { BLOG_POSTS } from '@/lib/blog-posts';
 import {
   Globe,
@@ -31,29 +32,22 @@ export const metadata: Metadata = {
   title: 'TrafiLoop — Free Website Traffic Exchange & Visitor Discovery Platform',
   description:
     'Get free website traffic on TrafiLoop.org — a dwell-time verified traffic exchange platform. Exchange website visitors, get free website hits, and promote your website for free without bots.',
-  keywords: [
-    'free traffic exchange',
-    'website traffic exchange',
-    'traffic exchange websites',
-    'free website traffic',
-    'exchange website visitors',
-    'traffic exchange platform',
-    'website visitor exchange',
-    'free hits exchange',
-    'get free website hits',
-    'increase website visitors free',
-    'how to get more website traffic',
-    'free website promotion',
-    'best free traffic exchange sites',
-  ],
   alternates: {
     canonical: 'https://trafiloop.org/',
+  },
+  openGraph: {
+    title: 'TrafiLoop — Free Website Traffic Exchange & Visitor Discovery Platform',
+    description:
+      'Get free website traffic on TrafiLoop.org — a dwell-time verified traffic exchange platform. Exchange website visitors, get free website hits, and promote your website for free without bots.',
+    url: 'https://trafiloop.org/',
+    type: 'website',
   },
 };
 
 export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white transition-colors">
+      <JsonLd />
       <Navbar />
 
       {/* Hero Section */}

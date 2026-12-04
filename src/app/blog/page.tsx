@@ -18,23 +18,11 @@ export const metadata: Metadata = {
   title: 'Website Traffic, SEO & Free Promotion Guides — TrafiLoop Growth Blog',
   description:
     'Learn how to get more website traffic, promote a website for free, use the best free SEO tools, and grow your blog with beginner-friendly digital marketing guides.',
-  keywords: [
-    'how to get more website traffic',
-    'free traffic exchange',
-    'SEO tips for beginners',
-    'best free SEO tools',
-    'how to promote a website for free',
-    'digital marketing tips',
-    'how to grow a blog',
-    'how to increase online visibility',
-    'free marketing tools for small businesses',
-    'best website promotion strategies',
-  ],
   alternates: {
     canonical: 'https://trafiloop.org/blog',
   },
   openGraph: {
-    title: 'Website Traffic, SEO & Free Promotion Guides — TrafiLoop Blog',
+    title: 'Website Traffic, SEO & Free Promotion Guides — TrafiLoop Growth Blog',
     description:
       'Step-by-step guides on free traffic exchange platforms, getting website visitors without ads, beginner SEO tips, and free online marketing tools.',
     url: 'https://trafiloop.org/blog',

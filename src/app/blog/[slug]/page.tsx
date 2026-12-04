@@ -35,7 +35,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: post.metaTitle,
     description: post.metaDescription,
-    keywords: post.keywords,
     alternates: {
       canonical: `https://trafiloop.org/blog/${post.slug}`,
     },
@@ -178,6 +177,22 @@ export default async function BlogPostPage({ params }: PageProps) {
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
             {post.excerpt}
           </p>
+
+          {post.keyTakeaways && post.keyTakeaways.length > 0 && (
+            <div className="mt-4 p-5 rounded-2xl bg-white dark:bg-obsidian-card border border-slate-200 dark:border-obsidian-border space-y-2.5 shadow-xs">
+              <span className="text-[11px] font-black uppercase tracking-wider text-brand">
+                Key Takeaways
+              </span>
+              <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                {post.keyTakeaways.map((item, kIdx) => (
+                  <li key={kIdx} className="flex items-start gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </header>
 
         {/* Article Body */}
@@ -205,8 +220,37 @@ export default async function BlogPostPage({ params }: PageProps) {
                   ))}
                 </ul>
               )}
+              {section.proTip && (
+                <div className="p-4 rounded-2xl bg-brand/5 border border-brand/20 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <strong className="text-brand font-extrabold">Practical Implementation Tip: </strong>
+                  {section.proTip}
+                </div>
+              )}
             </section>
           ))}
+
+          {post.relatedTools && post.relatedTools.length > 0 && (
+            <section className="p-5 rounded-2xl bg-white dark:bg-obsidian-card border border-slate-200 dark:border-obsidian-border space-y-3">
+              <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                Recommended Free Tools for This Workflow
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {post.relatedTools.map((tool, tIdx) => (
+                  <Link
+                    key={tIdx}
+                    href={tool.href}
+                    className="p-3.5 rounded-xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 hover:border-brand/50 transition-colors flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <span className="font-extrabold text-slate-900 dark:text-white block">{tool.label}</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">{tool.summary}</span>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-brand shrink-0" />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Article FAQ Section */}
           {post.faqs.length > 0 && (

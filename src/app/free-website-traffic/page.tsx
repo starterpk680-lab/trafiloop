@@ -218,6 +218,47 @@ export default function FreeWebsiteTrafficPage() {
             ))}
           </div>
         </section>
+
+        {/* Practical Attribution & Use Cases */}
+        <section className="rounded-3xl border border-slate-200 dark:border-obsidian-border bg-white dark:bg-obsidian-card p-6 sm:p-8 space-y-5 shadow-sm">
+          <div className="space-y-2">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+              How Publishers Measure &amp; Maximize Free Website Traffic
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Sending human visitors is only half of the equation—measuring engagement in Google Analytics 4 (GA4) ensures you know which headlines and landing pages hold attention best. Before launching your 100-credit starter campaign, pair TrafiLoop with our free webmaster utilities:
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-2">
+              <h3 className="font-extrabold text-slate-900 dark:text-white">1. Tag Campaign URLs</h3>
+              <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                Generate clean GA4 campaign tags (`utm_source=trafiloop`, `utm_medium=exchange`) to track exact dwell time per article.
+              </p>
+              <Link href="/tools/utm-link-builder" className="text-brand font-bold hover:underline inline-flex items-center gap-1">
+                Open UTM Generator <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-2">
+              <h3 className="font-extrabold text-slate-900 dark:text-white">2. Forecast Traffic &amp; Ad Savings</h3>
+              <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                Estimate monthly pageviews, human dwell hours, and how much equivalent Google Ads budget you save using peer exchange.
+              </p>
+              <Link href="/tools/website-traffic-calculator" className="text-brand font-bold hover:underline inline-flex items-center gap-1">
+                Open Traffic Estimator <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-obsidian-canvas border border-slate-200 dark:border-white/5 space-y-2">
+              <h3 className="font-extrabold text-slate-900 dark:text-white">3. Read Free Promotion Playbooks</h3>
+              <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                Combine peer visitor exchange with long-tail SEO, Pinterest boards, and small-business directories for compounding traffic.
+              </p>
+              <Link href="/blog/how-to-promote-a-website-for-free" className="text-brand font-bold hover:underline inline-flex items-center gap-1">
+                Read Free Promotion Guide <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+          </div>
+        </section>
       </main>
 
       <Footer />
