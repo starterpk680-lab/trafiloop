@@ -31,6 +31,27 @@ const BLOCKED_SHORTENER_DOMAINS = new Set([
   's.id',
   'tny.im',
   'clck.ru',
+  'linkgrand.com',
+  'ouo.io',
+  'ouo.press',
+  'exe.io',
+  'shrinkme.io',
+  'gplinks.co',
+  'droplink.co',
+  'clk.sh',
+  'fc.lc',
+  'za.gl',
+]);
+
+const BLOCKED_BOT_AND_CHAT_DOMAINS = new Set([
+  't.me',
+  'telegram.me',
+  'telegram.dog',
+  'wa.me',
+  'api.whatsapp.com',
+  'chat.whatsapp.com',
+  'discord.gg',
+  'discordapp.com',
 ]);
 
 const PROHIBITED_SCHEMES = new Set([
@@ -60,6 +81,10 @@ const PROHIBITED_KEYWORDS = [
   'casino',
   'gambling',
   'bet365',
+  'tasksearn',
+  'taskearn',
+  'earnbot',
+  'autosurf',
 ];
 
 export interface UrlSanitizeResult {
@@ -128,23 +153,42 @@ export function sanitizeTargetUrl(rawUrl: string): UrlSanitizeResult {
     };
   }
 
-  // 5. Block URL shorteners to prevent traffic cloaking & malicious redirects
+  // 5. Block URL shorteners & paid referral cloakers to prevent hidden redirects
   for (const shortener of BLOCKED_SHORTENER_DOMAINS) {
     if (hostname === shortener || hostname.endsWith(`.${shortener}`)) {
       return {
         valid: false,
         isShortener: true,
-        error: `URL shorteners like "${shortener}" are forbidden. Please enter your final, direct website address so visitors and automated security filters can verify it.`,
+        error: `Shorteners and referral cloakers like "${shortener}" are forbidden. Please enter your final, direct website address.`,
       };
     }
   }
 
-  // 6. Check prohibited keywords
-  for (const kw of PROHIBITED_KEYWORDS) {
-    if (hostname.includes(kw) || parsed.pathname.toLowerCase().includes(kw)) {
+  // 5b. Block messaging apps & Telegram mini-app/referral bots
+  for (const botDomain of BLOCKED_BOT_AND_CHAT_DOMAINS) {
+    if (hostname === botDomain || hostname.endsWith(`.${botDomain}`)) {
       return {
         valid: false,
-        error: `Prohibited content category detected ("${kw}"). TrafiLoop strictly bans malware, adult, gambling, and malicious pages.`,
+        error: `Messaging and referral bot links (${botDomain}) are not allowed. TrafiLoop only accepts genuine websites, blogs, and supported creator profiles.`,
+      };
+    }
+  }
+
+  // 5c. Block mini-app bot invite/referral parameters (e.g. ?startapp=, ?start=)
+  const fullPathAndQuery = `${parsed.pathname}${parsed.search}`.toLowerCase();
+  if (fullPathAndQuery.includes('startapp=')) {
+    return {
+      valid: false,
+      error: 'Telegram mini-app referral links (?startapp=) are prohibited on TrafiLoop.',
+    };
+  }
+
+  // 6. Check prohibited keywords across hostname, path, and query
+  for (const kw of PROHIBITED_KEYWORDS) {
+    if (hostname.includes(kw) || fullPathAndQuery.includes(kw)) {
+      return {
+        valid: false,
+        error: `Prohibited content category detected ("${kw}"). TrafiLoop strictly bans malware, adult, gambling, earn-bot spam, and malicious pages.`,
       };
     }
   }

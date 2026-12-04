@@ -3,6 +3,8 @@ import { isDisposableEmail } from '../src/lib/disposable-emails';
 import { cleanGscToken } from '../src/lib/utils';
 import { normalizeEmail } from '../src/lib/email-normalization';
 import { APP_CONFIG } from '../src/lib/constants';
+import { sanitizeTargetUrl } from '../src/lib/url-sanitizer';
+import { isUrlAllowedForRegisteredWebsite } from '../src/lib/domain-validator';
 
 async function runTests() {
   console.log('====================================================');
@@ -348,6 +350,14 @@ async function runTests() {
   assert(db.getWallet(spamUserId)?.coin_balance === 100, 'Escrowed coins refunded back to creator wallet on rejection');
   const blockedRetry = db.createCampaign(spamUserId, 'website', 'reciprocal_1to1', 'view', 'Retry Camp', 'https://spam-site-test.com/2', 30, 10, 0);
   assert(blockedRetry.success === false && Boolean(blockedRetry.error?.includes('spam email')), 'Rejected spam-email user blocked from launching future campaigns');
+
+  console.log('\n--- 11. Testing Telegram Bot, PTC Referral Cloaker & Off-Domain Guards ---');
+  assert(sanitizeTargetUrl('https://t.me/tasksearnbot/task?startapp=30885345825203').valid === false, 'Telegram earn bot URL blocked');
+  assert(sanitizeTargetUrl('https://linkgrand.com/?r=390846').valid === false, 'LinkGrand referral cloaker URL blocked');
+  assert(sanitizeTargetUrl('https://oklaablog.blogspot.com/post-1').valid === true, 'Clean Blogspot URL allowed');
+  assert(isUrlAllowedForRegisteredWebsite('https://linkgrand.com/?r=390846', 'myblog.com').allowed === false, 'Off-domain campaign URL blocked for registered website');
+  const botCampRes = db.createCampaign(unverifiedUserId, 'website', 'reciprocal_1to1', 'view', 'TaskEarnBot', 'https://t.me/tasksearnbot/task?startapp=123', 180, 100, 0);
+  assert(botCampRes.success === false, 'db.createCampaign rejects Telegram bot URL directly');
 
   console.log('\n====================================================');
   console.log(`Test Results: ${passed} Passed, ${failed} Failed`);

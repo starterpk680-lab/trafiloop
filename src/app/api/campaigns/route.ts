@@ -75,12 +75,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'All campaign fields are required' }, { status: 400 });
     }
 
-    // Validate & sanitize URL against protocol exploits, shorteners, SSRF and malware
+    // Validate & sanitize URL against protocol exploits, shorteners, bots, SSRF and malware
     const urlCheck = sanitizeTargetUrl(target_url);
     if (!urlCheck.valid || !urlCheck.cleanUrl) {
       return NextResponse.json({ error: urlCheck.error || 'Invalid target URL' }, { status: 400 });
     }
     const cleanTargetUrl = urlCheck.cleanUrl;
+
+    // Enforce registered website ownership for non-admin website campaigns
+    if (platform === 'website' && user.role !== 'admin' && user.website_domain) {
+      const domainCheck = isUrlAllowedForRegisteredWebsite(cleanTargetUrl, user.website_domain);
+      if (!domainCheck.allowed) {
+        return NextResponse.json(
+          { error: domainCheck.error || 'Campaign URL must match your registered website domain.' },
+          { status: 403 }
+        );
+      }
+    }
 
     const duration = Math.max(15, Math.min(300, Number(required_duration_sec) || 30));
     const quantity = Math.max(1, Number(target_quantity));

@@ -25,6 +25,7 @@ import {
 } from './types';
 import { APP_CONFIG, STREAK_REWARDS } from './constants';
 import { isUrlAllowedForRegisteredWebsite } from './domain-validator';
+import { sanitizeTargetUrl } from './url-sanitizer';
 import { normalizeEmail } from './email-normalization';
 import { cleanGscToken } from './utils';
 import {
@@ -449,10 +450,55 @@ class DatabaseManager {
     }
 
     if (Array.isArray(parsed.campaigns)) {
+      const nowIso = new Date().toISOString();
       parsed.campaigns.forEach((c: Campaign) => {
         if (c.creator_id === SEED_CREATOR_ID && c.is_platform_sponsored === undefined) {
           c.is_platform_sponsored = true;
           c.priority_score = 100;
+        }
+        const creator = parsed.profiles.find((p: Profile) => p.id === c.creator_id);
+        const isExempt =
+          c.creator_id === SEED_CREATOR_ID ||
+          c.is_platform_sponsored ||
+          creator?.role === 'admin';
+        if (isExempt) return;
+
+        if (c.status === 'active' || c.status === 'pending_review') {
+          const urlCheck = sanitizeTargetUrl(c.target_url);
+          const creatorBlocked = Boolean(
+            creator &&
+              (creator.is_banned ||
+                creator.is_suspended ||
+                creator.campaign_approval_status === 'rejected_spam')
+          );
+          if (!urlCheck.valid || creatorBlocked) {
+            c.status = 'rejected';
+            c.review_note =
+              urlCheck.error ||
+              'Removed automatically by platform safety and spam-email filter.';
+            c.updated_at = nowIso;
+            if (c.escrow_remaining > 0 && creator) {
+              const w = parsed.wallets?.find((wallet: Wallet) => wallet.user_id === creator.id);
+              if (w) {
+                w.escrow_balance = Math.max(0, w.escrow_balance - c.escrow_remaining);
+                w.coin_balance += c.escrow_remaining;
+                w.updated_at = nowIso;
+              }
+              c.escrow_remaining = 0;
+            }
+            return;
+          }
+
+          // Require one-time human admin approval on any legacy unreviewed member campaign
+          if (c.status === 'active' && !creator?.campaign_trusted && !c.reviewed_at) {
+            c.status = 'pending_review';
+            c.review_note =
+              'Held for one-time admin email review before appearing in the public exchange queue.';
+            c.updated_at = nowIso;
+            if (creator && creator.campaign_approval_status !== 'rejected_spam') {
+              creator.campaign_approval_status = 'pending';
+            }
+          }
         }
       });
     }
@@ -1160,6 +1206,16 @@ class DatabaseManager {
         if (mode && c.mode !== mode) return false;
         if (excludeUserId && c.creator_id === excludeUserId) return false;
         if (c.is_platform_sponsored && !liquidityEnabled) return false;
+
+        if (!c.is_platform_sponsored && c.creator_id !== SEED_CREATOR_ID) {
+          const creator = this.getProfileById(c.creator_id);
+          if (creator && (creator.is_banned || creator.is_suspended || creator.campaign_approval_status === 'rejected_spam')) {
+            return false;
+          }
+          if (!sanitizeTargetUrl(c.target_url).valid) {
+            return false;
+          }
+        }
         return true;
       })
       .sort((a, b) => {
@@ -1301,8 +1357,17 @@ class DatabaseManager {
       };
     }
 
+    // Block prohibited URL schemes, shorteners, Telegram/messaging bots, and spam links
+    const urlSafety = sanitizeTargetUrl(targetUrl);
+    if (!urlSafety.valid || !urlSafety.cleanUrl) {
+      return {
+        success: false,
+        error: urlSafety.error || 'Prohibited target URL. Please submit a clean public website URL.',
+      };
+    }
+
     // 1. Domain Blocklist Check: Block opted-out domains immediately
-    if (this.isDomainBlocked(targetUrl)) {
+    if (this.isDomainBlocked(urlSafety.cleanUrl)) {
       return {
         success: false,
         error: 'Prohibited Target: This domain has been permanently opted out by its owner and cannot be added to TrafiLoop campaigns.',
@@ -3137,6 +3202,21 @@ class DatabaseManager {
         campaign_approval_status?: string;
       } | null;
     }>;
+    activeMember: Array<{
+      campaign: Campaign;
+      creator: {
+        id: string;
+        username: string;
+        display_name: string;
+        email: string;
+        canonical_email?: string;
+        website_domain?: string;
+        trust_score: number;
+        created_at: string;
+        campaign_trusted?: boolean;
+        campaign_approval_status?: string;
+      } | null;
+    }>;
     reviewed: Array<{
       campaign: Campaign;
       creator: {
@@ -3172,6 +3252,20 @@ class DatabaseManager {
         creator: enrichCreator(campaign.creator_id),
       }));
 
+    const activeMember = this.state.campaigns
+      .filter(
+        (c) =>
+          c.status === 'active' &&
+          !c.is_platform_sponsored &&
+          c.creator_id !== SEED_CREATOR_ID
+      )
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 100)
+      .map((campaign) => ({
+        campaign,
+        creator: enrichCreator(campaign.creator_id),
+      }));
+
     const reviewed = this.state.campaigns
       .filter((c) => Boolean(c.reviewed_at) && c.status !== 'pending_review')
       .sort((a, b) => new Date(b.reviewed_at || b.updated_at).getTime() - new Date(a.reviewed_at || a.updated_at).getTime())
@@ -3191,7 +3285,7 @@ class DatabaseManager {
         };
       });
 
-    return { pending, reviewed };
+    return { pending, activeMember, reviewed };
   }
 
   approveUserFirstCampaign(
@@ -3268,26 +3362,32 @@ class DatabaseManager {
       (customReason || '').trim() ||
       'You cannot run this campaign due to spam email. Please use an actual permanent email address to run campaigns.';
 
-    campaign.status = 'rejected';
-    campaign.reviewed_at = now;
-    campaign.reviewed_by = adminId;
-    campaign.review_note = note;
-    campaign.updated_at = now;
+    const targets = this.state.campaigns.filter(
+      (c) =>
+        c.id === campaignId ||
+        (c.creator_id === creator.id && (c.status === 'active' || c.status === 'pending_review'))
+    );
+    const wallet = this.getWallet(creator.id);
 
-    // Refund locked escrow cleanly if credit-paid
-    if (campaign.escrow_remaining > 0) {
-      const wallet = this.getWallet(creator.id);
-      if (wallet) {
-        const refundAmt = campaign.escrow_remaining;
+    for (const targetCamp of targets) {
+      targetCamp.status = 'rejected';
+      targetCamp.reviewed_at = now;
+      targetCamp.reviewed_by = adminId;
+      targetCamp.review_note = note;
+      targetCamp.updated_at = now;
+
+      // Refund locked escrow cleanly if credit-paid
+      if (targetCamp.escrow_remaining > 0 && wallet) {
+        const refundAmt = targetCamp.escrow_remaining;
         wallet.escrow_balance = Math.max(0, wallet.escrow_balance - refundAmt);
         wallet.coin_balance += refundAmt;
         wallet.updated_at = now;
-        campaign.escrow_remaining = 0;
+        targetCamp.escrow_remaining = 0;
 
         this.state.ledger.unshift({
           id: 'led-' + crypto.randomUUID(),
           user_id: creator.id,
-          campaign_id: campaign.id,
+          campaign_id: targetCamp.id,
           transaction_type: 'escrow_refund',
           amount: refundAmt,
           balance_after: wallet.coin_balance,
