@@ -19,32 +19,16 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Free Website Traffic & Free Traffic Exchange Platform | TrafiLoop.org',
+  title: 'Free Website Traffic Trial (100 Credits) — Promote Your Website Free | TrafiLoop',
   description:
-    'Get free website traffic without advertising on TrafiLoop.org. Join our free traffic exchange platform to exchange website visitors, get free website hits, and promote your website without paying.',
-  keywords: [
-    'free website traffic',
-    'free traffic exchange',
-    'traffic exchange platform',
-    'exchange website visitors',
-    'website visitor exchange',
-    'get free website hits',
-    'increase website visitors free',
-    'free hits exchange',
-    'free website promotion',
-    'how to promote a website without paying',
-    'free website traffic without advertising',
-    'websites that send free traffic',
-    'free visitor exchange platform',
-    'increase blog traffic',
-  ],
+    'Get a free website traffic trial with 100 starter credits—no credit card needed. Promote your website or blog for free with 1:1 human visitor exchange and active dwell verification.',
   alternates: {
     canonical: 'https://trafiloop.org/free-website-traffic',
   },
   openGraph: {
-    title: 'Free Website Traffic & Free Traffic Exchange Platform | TrafiLoop.org',
+    title: 'Free Website Traffic Trial (100 Credits) — Promote Your Website Free | TrafiLoop',
     description:
-      'Drive real human visitors to your website or blog for free. 100 free starter credits, 1:1 reciprocal exchange, and 15s–180s active-tab dwell verification.',
+      'Get a free website traffic trial with 100 starter credits—no credit card needed. Promote your website or blog for free with 1:1 human visitor exchange and active dwell verification.',
     url: 'https://trafiloop.org/free-website-traffic',
     type: 'website',
   },
@@ -57,18 +41,26 @@ export default function FreeWebsiteTrafficPage() {
     mainEntity: [
       {
         '@type': 'Question',
-        name: 'How can I get free website traffic without paying for ads?',
+        name: 'How does the TrafiLoop free website traffic trial work?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Create a free account on TrafiLoop.org, verify your email to unlock 100 free starter credits, and launch a website discovery campaign or use the 1:1 reciprocal exchange loop to get free visitors immediately.',
+          text: 'Every new verified account receives a free website traffic trial with 100 starter credits—no credit card required. You can launch a discovery campaign immediately or earn unlimited additional credits via 1:1 manual peer visits.',
         },
       },
       {
         '@type': 'Question',
-        name: 'Is a free hits exchange safe for blogs and Google AdSense?',
+        name: 'How can I promote my website for free without paying for ads?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Unlike risky automatic autosurf bots, TrafiLoop uses real human browsers, blocks disposable emails, and enforces 15s to 180s active-tab dwell time with top-level window rendering.',
+          text: 'Create a free account on TrafiLoop.org, verify your email to unlock 100 free starter credits, and submit your website or blog URL. Peer members visit your site in top-level browser tabs for 15s to 180s of active dwell time.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Is a manual free hits exchange safer for blogs and Google AdSense than autosurf?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Yes. Unlike automated autosurf iframe bots, TrafiLoop is a manual traffic exchange that uses real human browsers, blocks disposable emails, enforces 15s to 180s active-tab focus, and avoids hidden iframes.',
         },
       },
       {

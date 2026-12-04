@@ -28,35 +28,85 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Website Traffic Exchange — Free Visitor & Hits Exchange Platform | TrafiLoop.org',
+  title: 'Free Manual Website Traffic Exchange — AdSense Safe Human Visitors | TrafiLoop',
   description:
-    'Exchange real human website traffic on TrafiLoop.org — the beginner-friendly free traffic exchange platform with enforced 15s–180s stay durations, 1:1 visitor exchange, and zero instant-bounce bots.',
-  keywords: [
-    'website traffic exchange',
-    'free traffic exchange',
-    'traffic exchange websites',
-    'exchange website visitors',
-    'traffic exchange platform',
-    'website visitor exchange',
-    'automatic traffic exchange',
-    'free hits exchange',
-    'traffic exchange service',
-    'get free website hits',
-    'increase website visitors free',
-    'website traffic exchange for beginners',
-    'dwell time traffic exchange',
-    'views for views website',
-    'google adsense safe traffic exchange',
-    'reduce bounce rate',
-  ],
+    'Start with a 100-credit free trial on TrafiLoop. Get manual, dwell-verified human website traffic (15s–180s active focus) in top-level windows built for AdSense-safe discovery—no bots or autosurf iframes.',
   alternates: {
     canonical: 'https://trafiloop.org/website-traffic-exchange',
+  },
+  openGraph: {
+    title: 'Free Manual Website Traffic Exchange — AdSense Safe Human Visitors | TrafiLoop',
+    description:
+      'Start with a 100-credit free trial on TrafiLoop. Manual 1:1 human visitor exchange with 15s–180s active-tab dwell verification and top-level window navigation.',
+    url: 'https://trafiloop.org/website-traffic-exchange',
+    type: 'website',
   },
 };
 
 export default function WebsiteExchangePillarPage() {
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'How is a manual traffic exchange different from an automatic autosurf site?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Manual traffic exchanges require real humans to actively browse and keep the target website tab in focus for the full dwell timer (15s–180s), whereas automatic autosurf tools cycle hidden iframes with zero user attention.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Do new users get a free website traffic trial?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Yes. Every verified TrafiLoop account includes 100 free starter credits—no credit card required—so you can launch a dwell-verified visitor campaign right away or keep earning credits for free via 1:1 manual exchange.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Is TrafiLoop safe for Google AdSense websites and blogs?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'TrafiLoop uses top-level window navigation, real human visitors, disposable email filtering, and strict 15s–180s active-tab dwell verification—avoiding hidden iframes or bot clicks.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'What happens if a visitor switches tabs during the viewing timer?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'The timer pauses immediately until the visitor refocuses on the tab. Credits and return views are only released once the entire target dwell duration elapses under active focus.',
+        },
+      },
+    ],
+  };
+
+  const webAppSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'TrafiLoop Manual Website Traffic Exchange',
+    url: 'https://trafiloop.org/website-traffic-exchange',
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'All',
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-obsidian-canvas text-slate-900 dark:text-white transition-colors">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppSchema) }}
+      />
       <Navbar />
 
       <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-16">
@@ -264,6 +314,16 @@ export default function WebsiteExchangePillarPage() {
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-6 font-normal">
                 The timer pauses immediately. An alert banner appears informing the viewer that the countdown is frozen until they refocus on the tab. Credits and return views are only released once the entire target dwell duration has elapsed under active focus.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl bg-white dark:bg-obsidian-card border border-slate-200 dark:border-obsidian-border space-y-2">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-brand shrink-0" />
+                <span>Why choose a manual traffic exchange over automatic autosurf, and is there a free trial?</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-6 font-normal">
+                Unlike automatic autosurf loops that cycle hidden iframes with zero engagement, TrafiLoop&apos;s manual traffic exchange opens top-level browser tabs verified by active-focus dwell timers (15s–180s). Every verified account starts with a <strong>100-credit free website traffic trial</strong> (no card required), plus unlimited credits earned via 1:1 peer visits.
               </p>
             </div>
           </div>
