@@ -25,15 +25,14 @@
     "seed": "node --env-file-if-exists=../../.env dist/seed.js"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/adapter-mariadb": "7.10.1",
     "@prisma/client": "7.10.1",
-    "pg": "^8.16.0"
+    "mariadb": "^3.5.4"
   },
   "devDependencies": {
     "@trafiloop/config": "workspace:*",
     "@trafiloop/shared": "workspace:*",
     "@types/node": "^22.19.0",
-    "@types/pg": "^8.15.0",
     "eslint": "^10.0.0",
     "prisma": "7.10.1",
     "typescript": "~6.0.3",

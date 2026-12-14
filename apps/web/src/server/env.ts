@@ -1,25 +1,23 @@
+import 'server-only';
 import { z } from 'zod';
 
 /**
- * Every setting the API reads from the environment. The process stops at
- * startup if a value is missing or malformed, rather than failing later.
+ * Every setting the server reads from the environment. On Hostinger these are
+ * set under Environment Variables for the web app; locally they come from .env.
  */
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
-  /** The platform's base domain, e.g. trafiloop.org. Schools live on <subdomain>.<base>. */
+  DATABASE_URL: z.url({ protocol: /^(mysql|mariadb)$/ }),
+  /** The platform's base domain, e.g. trafiloop.org. */
   APP_BASE_DOMAIN: z
     .string()
     .min(1)
     .regex(/^[a-z0-9.-]+$/, 'lowercase host name without scheme or port'),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 
 export type Env = z.infer<typeof envSchema>;
 
-export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+export function parseEnv(source: Record<string, string | undefined>): Env {
   const result = envSchema.safeParse(source);
   if (!result.success) {
     const problems = result.error.issues
@@ -28,4 +26,12 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid environment configuration:\n${problems}`);
   }
   return result.data;
+}
+
+let cached: Env | undefined;
+
+/** Reads and checks the environment once, on first use at request time. */
+export function env(): Env {
+  cached ??= parseEnv(process.env);
+  return cached;
 }

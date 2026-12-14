@@ -1,18 +1,48 @@
-import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaMariaDb } from '@prisma/adapter-mariadb';
+import type { PoolConfig } from 'mariadb';
 import { PrismaClient } from './generated/prisma/client.js';
 
 export interface CreatePrismaClientOptions {
-  /** PostgreSQL connection string. Defaults to DATABASE_URL. */
+  /** MySQL or MariaDB connection string. Defaults to DATABASE_URL. */
   url?: string;
   log?: ('query' | 'info' | 'warn' | 'error')[];
 }
 
-/** Creates a Prisma client on the pg driver adapter (Prisma 7 needs an adapter). */
+/** Small by default: shared hosting caps processes and database connections. */
+const DEFAULT_CONNECTION_LIMIT = 5;
+
+/**
+ * Turns mysql://user:pass@host:3306/db?connection_limit=5 into driver options.
+ * The password may contain URL-encoded characters such as %40 for @.
+ */
+export function parseDatabaseUrl(databaseUrl: string): PoolConfig {
+  const url = new URL(databaseUrl);
+  if (!['mysql:', 'mariadb:'].includes(url.protocol)) {
+    throw new Error('DATABASE_URL must start with mysql:// or mariadb://');
+  }
+  const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+  if (!database) {
+    throw new Error('DATABASE_URL must name a database');
+  }
+  const limit = Number(url.searchParams.get('connection_limit') ?? DEFAULT_CONNECTION_LIMIT);
+  return {
+    host: url.hostname,
+    port: url.port ? Number(url.port) : 3306,
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    database,
+    connectionLimit: Number.isInteger(limit) && limit > 0 ? limit : DEFAULT_CONNECTION_LIMIT,
+    // Prisma reads DATETIME(3) values as UTC.
+    timezone: 'Z',
+  };
+}
+
+/** Creates a Prisma client on the MariaDB driver adapter (works for MySQL too). */
 export function createPrismaClient(options: CreatePrismaClientOptions = {}): PrismaClient {
-  const connectionString = options.url ?? process.env['DATABASE_URL'];
-  if (!connectionString) {
+  const databaseUrl = options.url ?? process.env['DATABASE_URL'];
+  if (!databaseUrl) {
     throw new Error('DATABASE_URL is not set');
   }
-  const adapter = new PrismaPg({ connectionString });
+  const adapter = new PrismaMariaDb(parseDatabaseUrl(databaseUrl));
   return new PrismaClient({ adapter, log: options.log ?? ['warn', 'error'] });
 }

@@ -22,7 +22,7 @@
     },
     "test": {
       "dependsOn": ["^build", "^generate", "generate"],
-      "env": ["DATABASE_URL", "REDIS_URL"]
+      "env": ["DATABASE_URL", "APP_BASE_DOMAIN"]
     }
   }
 }

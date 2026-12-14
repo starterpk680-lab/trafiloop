@@ -9,6 +9,6 @@ export default defineConfig({
     seed: 'node dist/seed.js',
   },
   datasource: {
-    url: process.env['DATABASE_URL'] ?? 'postgresql://trafiloop:trafiloop@localhost:5432/trafiloop',
+    url: process.env['DATABASE_URL'] ?? 'mysql://trafiloop:trafiloop@127.0.0.1:3306/trafiloop',
   },
 });

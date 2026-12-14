@@ -1,6 +1,7 @@
 // Trafiloop platform schema: tenancy, registration, approval, trial and billing.
-// Every table holding one school's data carries tenant_id. Row-level security
-// policies on those tables are added with the tenancy core (stage 2).
+// Every table holding one school's data carries tenant_id. MySQL has no
+// row-level security, so the tenancy core (stage 2) adds a tenant-scoped data
+// layer that sets tenant_id on every query, with tests that try to cross over.
 
 generator client {
   provider            = "prisma-client"
@@ -10,7 +11,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
 }
 
 // ---------------------------------------------------------------------------
@@ -141,7 +142,7 @@ enum OutboxStatus {
 // ---------------------------------------------------------------------------
 
 model Tenant {
-  id           String        @id @default(uuid(7)) @db.Uuid
+  id           String        @id @default(uuid(7)) @db.Char(36)
   name         String        @db.VarChar(200)
   displayName  String        @map("display_name") @db.VarChar(120)
   type         InstituteType
@@ -154,31 +155,31 @@ model Tenant {
   currency     String        @db.Char(3)
   language     String        @default("en") @db.VarChar(16)
   status       TenantStatus  @default(pending_verification)
-  activatedAt  DateTime?     @map("activated_at") @db.Timestamptz(3)
-  suspendedAt  DateTime?     @map("suspended_at") @db.Timestamptz(3)
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  activatedAt  DateTime?     @map("activated_at") @db.DateTime(3)
+  suspendedAt  DateTime?     @map("suspended_at") @db.DateTime(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
 
-  profile       TenantProfile?
-  settings      TenantSettings?
-  registrations SchoolRegistration[]
-  memberships   SchoolMembership[]
-  roles         Role[]
-  reservations  SubdomainReservation[]
-  subscriptions Subscription[]
+  profile            TenantProfile?
+  settings           TenantSettings?
+  registrations      SchoolRegistration[]
+  memberships        SchoolMembership[]
+  roles              Role[]
+  reservations       SubdomainReservation[]
+  subscriptions      Subscription[]
   subscriptionEvents SubscriptionEvent[]
-  invoices      Invoice[]
-  payments      Payment[]
-  notifications Notification[]
-  sessions      Session[]
-  auditLogs     AuditLog[]
+  invoices           Invoice[]
+  payments           Payment[]
+  notifications      Notification[]
+  sessions           Session[]
+  auditLogs          AuditLog[]
 
   @@index([status])
   @@map("tenants")
 }
 
 model TenantProfile {
-  tenantId           String  @id @map("tenant_id") @db.Uuid
+  tenantId           String  @id @map("tenant_id") @db.Char(36)
   legalName          String  @map("legal_name") @db.VarChar(200)
   registrationNumber String? @map("registration_number") @db.VarChar(100)
   addressLine        String  @map("address_line") @db.VarChar(500)
@@ -197,7 +198,7 @@ model TenantProfile {
 }
 
 model TenantSettings {
-  tenantId          String   @id @map("tenant_id") @db.Uuid
+  tenantId          String   @id @map("tenant_id") @db.Char(36)
   language          String   @default("en") @db.VarChar(16)
   currency          String   @db.Char(3)
   timezone          String   @db.VarChar(64)
@@ -206,7 +207,7 @@ model TenantSettings {
   academicYearStart Int      @default(4) @map("academic_year_start") @db.SmallInt
   logoKey           String?  @map("logo_key") @db.VarChar(500)
   primaryColor      String?  @map("primary_color") @db.VarChar(9)
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -214,15 +215,15 @@ model TenantSettings {
 }
 
 model SubdomainReservation {
-  id                String            @id @default(uuid(7)) @db.Uuid
+  id                String            @id @default(uuid(7)) @db.Char(36)
   /// Normalized (lowercase) name. A unique index stops two schools taking it.
   subdomain         String            @unique @db.VarChar(30)
-  tenantId          String?           @map("tenant_id") @db.Uuid
+  tenantId          String?           @map("tenant_id") @db.Char(36)
   reservationStatus ReservationStatus @default(held) @map("reservation_status")
-  reservedAt        DateTime          @default(now()) @map("reserved_at") @db.Timestamptz(3)
+  reservedAt        DateTime          @default(now()) @map("reserved_at") @db.DateTime(3)
   /// Held names are released after this time (unverified or rejected applications).
-  expiresAt         DateTime?         @map("expires_at") @db.Timestamptz(3)
-  releasedAt        DateTime?         @map("released_at") @db.Timestamptz(3)
+  expiresAt         DateTime?         @map("expires_at") @db.DateTime(3)
+  releasedAt        DateTime?         @map("released_at") @db.DateTime(3)
 
   tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
 
@@ -231,11 +232,11 @@ model SubdomainReservation {
 }
 
 model SubdomainBlocklist {
-  id        String   @id @default(uuid(7)) @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Char(36)
   name      String   @unique @db.VarChar(30)
   /// platform: reserved for our own hosts; prohibited: offensive or misleading.
   category  String   @default("platform") @db.VarChar(20)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
   @@map("subdomain_blocklist")
 }
@@ -245,9 +246,9 @@ model SubdomainBlocklist {
 // ---------------------------------------------------------------------------
 
 model SchoolRegistration {
-  id                 String         @id @default(uuid(7)) @db.Uuid
-  tenantId           String         @map("tenant_id") @db.Uuid
-  adminUserId        String         @map("admin_user_id") @db.Uuid
+  id                 String         @id @default(uuid(7)) @db.Char(36)
+  tenantId           String         @map("tenant_id") @db.Char(36)
+  adminUserId        String         @map("admin_user_id") @db.Char(36)
   schoolName         String         @map("school_name") @db.VarChar(200)
   administratorName  String         @map("administrator_name") @db.VarChar(120)
   administratorEmail String         @map("administrator_email") @db.VarChar(254)
@@ -258,22 +259,26 @@ model SchoolRegistration {
   requestedSubdomain String         @map("requested_subdomain") @db.VarChar(30)
   studentCount       Int            @map("student_count")
   emailVerified      Boolean        @default(false) @map("email_verified")
-  emailVerifiedAt    DateTime?      @map("email_verified_at") @db.Timestamptz(3)
+  emailVerifiedAt    DateTime?      @map("email_verified_at") @db.DateTime(3)
   approvalStatus     ApprovalStatus @default(pending_verification) @map("approval_status")
-  rejectionReason    String?        @map("rejection_reason")
-  infoRequestMessage String?        @map("info_request_message")
+  rejectionReason    String?        @map("rejection_reason") @db.Text
+  infoRequestMessage String?        @map("info_request_message") @db.Text
   resubmissionCount  Int            @default(0) @map("resubmission_count")
   termsVersion       String         @map("terms_version") @db.VarChar(32)
   privacyVersion     String         @map("privacy_version") @db.VarChar(32)
-  termsAcceptedAt    DateTime       @map("terms_accepted_at") @db.Timestamptz(3)
+  termsAcceptedAt    DateTime       @map("terms_accepted_at") @db.DateTime(3)
   submittedIp        String?        @map("submitted_ip") @db.VarChar(45)
   submittedUserAgent String?        @map("submitted_user_agent") @db.VarChar(500)
-  reviewedById       String?        @map("reviewed_by") @db.Uuid
-  reviewedAt         DateTime?      @map("reviewed_at") @db.Timestamptz(3)
+  reviewedById       String?        @map("reviewed_by") @db.Char(36)
+  reviewedAt         DateTime?      @map("reviewed_at") @db.DateTime(3)
+  /// Equals tenant_id while the application is open (pending_verification,
+  /// pending or info_requested) and null afterwards. Unique, so a school has
+  /// at most one open application; a CHECK in the migration keeps it in step.
+  openTenantId       String?        @unique @map("open_tenant_id") @db.Char(36)
   /// Optimistic lock: approve and reject must send the version they saw.
   version            Int            @default(1)
-  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
 
   tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   adminUser  User               @relation("RegistrationAdmin", fields: [adminUserId], references: [id])
@@ -287,11 +292,11 @@ model SchoolRegistration {
 }
 
 model RegistrationNote {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  registrationId String   @map("registration_id") @db.Uuid
-  authorId       String   @map("author_id") @db.Uuid
-  body           String
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  registrationId String   @map("registration_id") @db.Char(36)
+  authorId       String   @map("author_id") @db.Char(36)
+  body           String   @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
   registration SchoolRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
   author       User               @relation(fields: [authorId], references: [id])
@@ -305,24 +310,24 @@ model RegistrationNote {
 // ---------------------------------------------------------------------------
 
 model User {
-  id                String        @id @default(uuid(7)) @db.Uuid
+  id                String        @id @default(uuid(7)) @db.Char(36)
   name              String        @db.VarChar(120)
   /// Stored lowercase; one account per email across the platform.
   email             String        @unique @db.VarChar(254)
   mobile            String?       @db.VarChar(32)
-  passwordHash      String        @map("password_hash")
-  emailVerifiedAt   DateTime?     @map("email_verified_at") @db.Timestamptz(3)
+  passwordHash      String        @map("password_hash") @db.VarChar(255)
+  emailVerifiedAt   DateTime?     @map("email_verified_at") @db.DateTime(3)
   accountStatus     AccountStatus @default(active) @map("account_status")
   isPlatformAdmin   Boolean       @default(false) @map("is_platform_admin")
   /// TOTP secret, encrypted with the app key before storage.
-  mfaSecret         String?       @map("mfa_secret")
-  mfaEnabledAt      DateTime?     @map("mfa_enabled_at") @db.Timestamptz(3)
+  mfaSecret         String?       @map("mfa_secret") @db.VarChar(255)
+  mfaEnabledAt      DateTime?     @map("mfa_enabled_at") @db.DateTime(3)
   failedLoginCount  Int           @default(0) @map("failed_login_count")
-  lockedUntil       DateTime?     @map("locked_until") @db.Timestamptz(3)
-  lastLoginAt       DateTime?     @map("last_login_at") @db.Timestamptz(3)
-  passwordChangedAt DateTime?     @map("password_changed_at") @db.Timestamptz(3)
-  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lockedUntil       DateTime?     @map("locked_until") @db.DateTime(3)
+  lastLoginAt       DateTime?     @map("last_login_at") @db.DateTime(3)
+  passwordChangedAt DateTime?     @map("password_changed_at") @db.DateTime(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
 
   memberships           SchoolMembership[]
   registrations         SchoolRegistration[] @relation("RegistrationAdmin")
@@ -337,13 +342,13 @@ model User {
 }
 
 model SchoolMembership {
-  id        String           @id @default(uuid(7)) @db.Uuid
-  tenantId  String           @map("tenant_id") @db.Uuid
-  userId    String           @map("user_id") @db.Uuid
-  roleId    String           @map("role_id") @db.Uuid
+  id        String           @id @default(uuid(7)) @db.Char(36)
+  tenantId  String           @map("tenant_id") @db.Char(36)
+  userId    String           @map("user_id") @db.Char(36)
+  roleId    String           @map("role_id") @db.Char(36)
   status    MembershipStatus @default(active)
-  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -355,14 +360,14 @@ model SchoolMembership {
 }
 
 model Role {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  tenantId  String   @map("tenant_id") @db.Char(36)
   /// Stable key such as school_owner; system roles cannot be deleted.
-  key         String   @db.VarChar(64)
-  name        String   @db.VarChar(120)
-  isSystem    Boolean  @default(false) @map("is_system")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  key       String   @db.VarChar(64)
+  name      String   @db.VarChar(120)
+  isSystem  Boolean  @default(false) @map("is_system")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   permissions RolePermission[]
@@ -373,7 +378,7 @@ model Role {
 }
 
 model Permission {
-  id          String @id @default(uuid(7)) @db.Uuid
+  id          String @id @default(uuid(7)) @db.Char(36)
   /// Dotted key such as settings.update or billing.view.
   key         String @unique @db.VarChar(100)
   description String @db.VarChar(300)
@@ -384,8 +389,8 @@ model Permission {
 }
 
 model RolePermission {
-  roleId       String @map("role_id") @db.Uuid
-  permissionId String @map("permission_id") @db.Uuid
+  roleId       String @map("role_id") @db.Char(36)
+  permissionId String @map("permission_id") @db.Char(36)
 
   role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
@@ -395,14 +400,14 @@ model RolePermission {
 }
 
 model VerificationToken {
-  id        String       @id @default(uuid(7)) @db.Uuid
-  userId    String       @map("user_id") @db.Uuid
+  id        String       @id @default(uuid(7)) @db.Char(36)
+  userId    String       @map("user_id") @db.Char(36)
   purpose   TokenPurpose
   /// SHA-256 of the token; the token itself is only ever in the email.
   tokenHash String       @unique @map("token_hash") @db.Char(64)
-  expiresAt DateTime     @map("expires_at") @db.Timestamptz(3)
-  usedAt    DateTime?    @map("used_at") @db.Timestamptz(3)
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime     @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime?    @map("used_at") @db.DateTime(3)
+  createdAt DateTime     @default(now()) @map("created_at") @db.DateTime(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -411,21 +416,21 @@ model VerificationToken {
 }
 
 model Session {
-  id         String    @id @default(uuid(7)) @db.Uuid
+  id         String    @id @default(uuid(7)) @db.Char(36)
   /// SHA-256 of the cookie value.
   tokenHash  String    @unique @map("token_hash") @db.Char(64)
-  userId     String    @map("user_id") @db.Uuid
+  userId     String    @map("user_id") @db.Char(36)
   /// The school this session is locked to; null for platform admin and applicant sessions.
-  tenantId   String?   @map("tenant_id") @db.Uuid
+  tenantId   String?   @map("tenant_id") @db.Char(36)
   /// The exact host the cookie was issued for.
   host       String    @db.VarChar(253)
   mfaPassed  Boolean   @default(false) @map("mfa_passed")
   ipAddress  String?   @map("ip_address") @db.VarChar(45)
   userAgent  String?   @map("user_agent") @db.VarChar(500)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
-  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
-  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.DateTime(3)
+  expiresAt  DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt  DateTime? @map("revoked_at") @db.DateTime(3)
 
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -436,14 +441,14 @@ model Session {
 }
 
 model LoginAttempt {
-  id        String   @id @default(uuid(7)) @db.Uuid
+  id        String   @id @default(uuid(7)) @db.Char(36)
   email     String   @db.VarChar(254)
   host      String   @db.VarChar(253)
   ipAddress String?  @map("ip_address") @db.VarChar(45)
   userAgent String?  @map("user_agent") @db.VarChar(500)
   succeeded Boolean
   reason    String?  @db.VarChar(64)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
   @@index([email, createdAt])
   @@index([ipAddress, createdAt])
@@ -455,11 +460,11 @@ model LoginAttempt {
 // ---------------------------------------------------------------------------
 
 model SubscriptionPlan {
-  id                String   @id @default(uuid(7)) @db.Uuid
+  id                String   @id @default(uuid(7)) @db.Char(36)
   /// starter, professional, enterprise, custom
   code              String   @unique @db.VarChar(40)
   name              String   @db.VarChar(80)
-  description       String?
+  description       String?  @db.Text
   trialDurationDays Int?     @map("trial_duration_days")
   studentLimit      Int?     @map("student_limit")
   staffLimit        Int?     @map("staff_limit")
@@ -469,8 +474,8 @@ model SubscriptionPlan {
   features          Json     @default("{}")
   isActive          Boolean  @default(true) @map("is_active")
   sortOrder         Int      @default(0) @map("sort_order")
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   prices        PlanPrice[]
   subscriptions Subscription[]
@@ -479,14 +484,14 @@ model SubscriptionPlan {
 }
 
 model PlanPrice {
-  id          String          @id @default(uuid(7)) @db.Uuid
-  planId      String          @map("plan_id") @db.Uuid
+  id          String          @id @default(uuid(7)) @db.Char(36)
+  planId      String          @map("plan_id") @db.Char(36)
   currency    String          @db.Char(3)
   interval    BillingInterval
   /// Amount in minor units (paisa, cents).
   amountMinor BigInt          @map("amount_minor")
   isActive    Boolean         @default(true) @map("is_active")
-  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.DateTime(3)
 
   plan SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
 
@@ -495,33 +500,36 @@ model PlanPrice {
 }
 
 model Subscription {
-  id                 String             @id @default(uuid(7)) @db.Uuid
-  tenantId           String             @map("tenant_id") @db.Uuid
-  planId             String             @map("plan_id") @db.Uuid
+  id                 String             @id @default(uuid(7)) @db.Char(36)
+  tenantId           String             @map("tenant_id") @db.Char(36)
+  planId             String             @map("plan_id") @db.Char(36)
   status             SubscriptionStatus @default(pending_activation)
   trialStatus        TrialStatus        @default(pending_activation) @map("trial_status")
   /// Trial length copied at approval, so later setting changes do not alter it.
   trialDays          Int?               @map("trial_days")
-  trialStartAt       DateTime?          @map("trial_start_at") @db.Timestamptz(3)
-  trialEndAt         DateTime?          @map("trial_end_at") @db.Timestamptz(3)
-  graceEndAt         DateTime?          @map("grace_end_at") @db.Timestamptz(3)
+  trialStartAt       DateTime?          @map("trial_start_at") @db.DateTime(3)
+  trialEndAt         DateTime?          @map("trial_end_at") @db.DateTime(3)
+  graceEndAt         DateTime?          @map("grace_end_at") @db.DateTime(3)
   billingInterval    BillingInterval?   @map("billing_interval")
   currency           String?            @db.Char(3)
-  currentPeriodStart DateTime?          @map("current_period_start") @db.Timestamptz(3)
-  currentPeriodEnd   DateTime?          @map("current_period_end") @db.Timestamptz(3)
+  currentPeriodStart DateTime?          @map("current_period_start") @db.DateTime(3)
+  currentPeriodEnd   DateTime?          @map("current_period_end") @db.DateTime(3)
   provider           String?            @db.VarChar(40)
   providerReference  String?            @map("provider_reference") @db.VarChar(200)
-  cancelledAt        DateTime?          @map("cancelled_at") @db.Timestamptz(3)
-  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cancelledAt        DateTime?          @map("cancelled_at") @db.DateTime(3)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
 
   tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   plan     SubscriptionPlan    @relation(fields: [planId], references: [id])
   events   SubscriptionEvent[]
   invoices Invoice[]
 
-  // A partial unique index in the migration allows only one open
-  // (not expired or cancelled) subscription per tenant.
+  /// Equals tenant_id while the subscription is open (not expired or
+  /// cancelled) and null afterwards. Its unique index allows only one open
+  /// subscription per school; a CHECK in the migration keeps it in step.
+  openTenantId String? @unique @map("open_tenant_id") @db.Char(36)
+
   @@index([tenantId])
   @@index([status, trialEndAt])
   @@index([status, currentPeriodEnd])
@@ -529,14 +537,14 @@ model Subscription {
 }
 
 model SubscriptionEvent {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  tenantId       String   @map("tenant_id") @db.Uuid
-  subscriptionId String   @map("subscription_id") @db.Uuid
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  tenantId       String   @map("tenant_id") @db.Char(36)
+  subscriptionId String   @map("subscription_id") @db.Char(36)
   eventType      String   @map("event_type") @db.VarChar(64)
   eventData      Json     @default("{}") @map("event_data")
   /// e.g. trial_started:<subscription id>. A retried job cannot record it twice.
   idempotencyKey String   @unique @map("idempotency_key") @db.VarChar(200)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
@@ -546,20 +554,20 @@ model SubscriptionEvent {
 }
 
 model Invoice {
-  id             String        @id @default(uuid(7)) @db.Uuid
-  tenantId       String        @map("tenant_id") @db.Uuid
-  subscriptionId String?       @map("subscription_id") @db.Uuid
+  id             String        @id @default(uuid(7)) @db.Char(36)
+  tenantId       String        @map("tenant_id") @db.Char(36)
+  subscriptionId String?       @map("subscription_id") @db.Char(36)
   number         String        @unique @db.VarChar(40)
   status         InvoiceStatus @default(open)
   currency       String        @db.Char(3)
   amountMinor    BigInt        @map("amount_minor")
-  periodStart    DateTime?     @map("period_start") @db.Timestamptz(3)
-  periodEnd      DateTime?     @map("period_end") @db.Timestamptz(3)
-  dueAt          DateTime?     @map("due_at") @db.Timestamptz(3)
-  paidAt         DateTime?     @map("paid_at") @db.Timestamptz(3)
+  periodStart    DateTime?     @map("period_start") @db.DateTime(3)
+  periodEnd      DateTime?     @map("period_end") @db.DateTime(3)
+  dueAt          DateTime?     @map("due_at") @db.DateTime(3)
+  paidAt         DateTime?     @map("paid_at") @db.DateTime(3)
   lineItems      Json          @default("[]") @map("line_items")
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id])
@@ -570,18 +578,18 @@ model Invoice {
 }
 
 model Payment {
-  id                String        @id @default(uuid(7)) @db.Uuid
-  tenantId          String        @map("tenant_id") @db.Uuid
-  invoiceId         String        @map("invoice_id") @db.Uuid
+  id                String        @id @default(uuid(7)) @db.Char(36)
+  tenantId          String        @map("tenant_id") @db.Char(36)
+  invoiceId         String        @map("invoice_id") @db.Char(36)
   provider          String        @db.VarChar(40)
   providerPaymentId String        @map("provider_payment_id") @db.VarChar(200)
   status            PaymentStatus @default(pending)
   currency          String        @db.Char(3)
   amountMinor       BigInt        @map("amount_minor")
-  failureReason     String?       @map("failure_reason")
-  confirmedAt       DateTime?     @map("confirmed_at") @db.Timestamptz(3)
-  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  failureReason     String?       @map("failure_reason") @db.Text
+  confirmedAt       DateTime?     @map("confirmed_at") @db.DateTime(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   invoice Invoice @relation(fields: [invoiceId], references: [id])
@@ -592,15 +600,15 @@ model Payment {
 }
 
 model WebhookEvent {
-  id              String    @id @default(uuid(7)) @db.Uuid
+  id              String    @id @default(uuid(7)) @db.Char(36)
   provider        String    @db.VarChar(40)
   providerEventId String    @map("provider_event_id") @db.VarChar(200)
   eventType       String    @map("event_type") @db.VarChar(100)
   payload         Json
   signatureValid  Boolean   @map("signature_valid")
-  receivedAt      DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
-  processedAt     DateTime? @map("processed_at") @db.Timestamptz(3)
-  error           String?
+  receivedAt      DateTime  @default(now()) @map("received_at") @db.DateTime(3)
+  processedAt     DateTime? @map("processed_at") @db.DateTime(3)
+  error           String?   @db.Text
 
   @@unique([provider, providerEventId])
   @@map("webhook_events")
@@ -611,8 +619,8 @@ model WebhookEvent {
 // ---------------------------------------------------------------------------
 
 model EmailOutbox {
-  id           String       @id @default(uuid(7)) @db.Uuid
-  tenantId     String?      @map("tenant_id") @db.Uuid
+  id           String       @id @default(uuid(7)) @db.Char(36)
+  tenantId     String?      @map("tenant_id") @db.Char(36)
   /// e.g. trial-reminder-3d:<tenant id>. Unique, so a retry never sends twice.
   dedupeKey    String       @unique @map("dedupe_key") @db.VarChar(200)
   template     String       @db.VarChar(80)
@@ -620,27 +628,27 @@ model EmailOutbox {
   data         Json         @default("{}")
   status       OutboxStatus @default(pending)
   attempts     Int          @default(0)
-  lastError    String?      @map("last_error")
+  lastError    String?      @map("last_error") @db.Text
   providerId   String?      @map("provider_id") @db.VarChar(200)
-  scheduledFor DateTime     @default(now()) @map("scheduled_for") @db.Timestamptz(3)
-  sentAt       DateTime?    @map("sent_at") @db.Timestamptz(3)
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  scheduledFor DateTime     @default(now()) @map("scheduled_for") @db.DateTime(3)
+  sentAt       DateTime?    @map("sent_at") @db.DateTime(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(3)
 
   @@index([status, scheduledFor])
   @@map("email_outbox")
 }
 
 model Notification {
-  id        String    @id @default(uuid(7)) @db.Uuid
-  tenantId  String?   @map("tenant_id") @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
+  id        String    @id @default(uuid(7)) @db.Char(36)
+  tenantId  String?   @map("tenant_id") @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
   dedupeKey String    @unique @map("dedupe_key") @db.VarChar(200)
   type      String    @db.VarChar(80)
   title     String    @db.VarChar(200)
-  body      String?
+  body      String?   @db.Text
   link      String?   @db.VarChar(500)
-  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt    DateTime? @map("read_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
 
   tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -657,16 +665,16 @@ model PlatformSetting {
   key         String   @id @db.VarChar(100)
   value       Json
   description String?  @db.VarChar(300)
-  updatedById String?  @map("updated_by") @db.Uuid
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedById String?  @map("updated_by") @db.Char(36)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("platform_settings")
 }
 
 model AuditLog {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  actorUserId String?  @map("actor_user_id") @db.Uuid
-  tenantId    String?  @map("tenant_id") @db.Uuid
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  actorUserId String?  @map("actor_user_id") @db.Char(36)
+  tenantId    String?  @map("tenant_id") @db.Char(36)
   action      String   @db.VarChar(100)
   entityType  String   @map("entity_type") @db.VarChar(64)
   entityId    String?  @map("entity_id") @db.VarChar(64)
@@ -675,7 +683,7 @@ model AuditLog {
   metadata    Json     @default("{}")
   ipAddress   String?  @map("ip_address") @db.VarChar(45)
   userAgent   String?  @map("user_agent") @db.VarChar(500)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
   actor  User?   @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
   tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)

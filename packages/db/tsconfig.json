@@ -1,4 +1,7 @@
 {
   "extends": "@trafiloop/config/tsconfig/node.json",
-  "include": ["src"]
+  "include": ["src"],
+  "compilerOptions": {
+    "types": ["node"]
+  }
 }

@@ -9,6 +9,4 @@ onlyBuiltDependencies:
   - argon2
   - esbuild
   - sharp
-  - '@nestjs/core'
-  - '@swc/core'
   - unrs-resolver
