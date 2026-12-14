@@ -34,6 +34,10 @@ export function parseDatabaseUrl(databaseUrl: string): PoolConfig {
     connectionLimit: Number.isInteger(limit) && limit > 0 ? limit : DEFAULT_CONNECTION_LIMIT,
     // Prisma reads DATETIME(3) values as UTC.
     timezone: 'Z',
+    // Every write here is guarded by a unique key, a conditional update or a
+    // row lock, so read-committed is enough. It also avoids MariaDB 11.6+'s
+    // "record has changed since last read" error when two requests overlap.
+    initSql: 'SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED',
   };
 }
 

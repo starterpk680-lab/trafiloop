@@ -4,6 +4,7 @@ import { checkSlug } from '@trafiloop/shared';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import type { ActionState } from '@/components/action-form';
+import { BILLING_MESSAGES, BillingError } from '../services/billing';
 import { PEOPLE_MESSAGES, PeopleError } from '../services/people';
 import { requestContext } from './cookies';
 import { requireSchool } from './school';
@@ -14,10 +15,14 @@ import { requireSchool } from './school';
  * form only picks which session to check, so changing it cannot reach
  * another school.
  */
-export async function schoolAction(form: FormData, permission: PermissionKey) {
+export async function schoolAction(
+  form: FormData,
+  permission: PermissionKey,
+  { billingPage = false }: { billingPage?: boolean } = {},
+) {
   const check = checkSlug(String(form.get('slug') ?? ''));
   if (!check.ok) redirect('/login');
-  const school = await requireSchool(check.slug, { permission });
+  const school = await requireSchool(check.slug, { permission, billingPage });
   const context = await requestContext();
   return {
     school,
@@ -47,6 +52,7 @@ export function failure(error: unknown): ActionState {
       ? { error: message, fieldErrors: { [error.field]: message } }
       : { error: message };
   }
+  if (error instanceof BillingError) return { error: BILLING_MESSAGES[error.problem] };
   throw error;
 }
 

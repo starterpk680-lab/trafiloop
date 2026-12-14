@@ -509,6 +509,7 @@ model SubscriptionPlan {
 
   prices        PlanPrice[]
   subscriptions Subscription[]
+  invoices      Invoice[]
 
   @@map("subscription_plans")
 }
@@ -584,23 +585,30 @@ model SubscriptionEvent {
 }
 
 model Invoice {
-  id             String        @id @default(uuid(7)) @db.Char(36)
-  tenantId       String        @map("tenant_id") @db.Char(36)
-  subscriptionId String?       @map("subscription_id") @db.Char(36)
-  number         String        @unique @db.VarChar(40)
-  status         InvoiceStatus @default(open)
-  currency       String        @db.Char(3)
-  amountMinor    BigInt        @map("amount_minor")
-  periodStart    DateTime?     @map("period_start") @db.DateTime(3)
-  periodEnd      DateTime?     @map("period_end") @db.DateTime(3)
-  dueAt          DateTime?     @map("due_at") @db.DateTime(3)
-  paidAt         DateTime?     @map("paid_at") @db.DateTime(3)
-  lineItems      Json          @default("[]") @map("line_items")
-  createdAt      DateTime      @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt      DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  id             String           @id @default(uuid(7)) @db.Char(36)
+  tenantId       String           @map("tenant_id") @db.Char(36)
+  subscriptionId String?          @map("subscription_id") @db.Char(36)
+  number         String           @unique @db.VarChar(40)
+  status         InvoiceStatus    @default(open)
+  currency       String           @db.Char(3)
+  amountMinor    BigInt           @map("amount_minor")
+  periodStart    DateTime?        @map("period_start") @db.DateTime(3)
+  periodEnd      DateTime?        @map("period_end") @db.DateTime(3)
+  dueAt          DateTime?        @map("due_at") @db.DateTime(3)
+  paidAt         DateTime?        @map("paid_at") @db.DateTime(3)
+  lineItems      Json             @default("[]") @map("line_items")
+  /// The plan and interval this invoice pays for. Paying it starts that period.
+  planId         String?          @map("plan_id") @db.Char(36)
+  interval       BillingInterval?
+  /// tenant:plan:interval while the invoice is open, null after. Its unique
+  /// index stops a double click from making two open invoices for one choice.
+  openKey        String?          @unique @map("open_key") @db.VarChar(120)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
 
-  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription Subscription?     @relation(fields: [subscriptionId], references: [id])
+  plan         SubscriptionPlan? @relation(fields: [planId], references: [id])
   payments     Payment[]
 
   @@index([tenantId, createdAt])
@@ -617,6 +625,10 @@ model Payment {
   currency          String        @db.Char(3)
   amountMinor       BigInt        @map("amount_minor")
   failureReason     String?       @map("failure_reason") @db.Text
+  /// What the school wrote for a bank transfer: the bank's transaction reference.
+  reference         String?       @db.VarChar(120)
+  /// The Super Admin who confirmed a manual payment.
+  confirmedById     String?       @map("confirmed_by_id") @db.Char(36)
   confirmedAt       DateTime?     @map("confirmed_at") @db.DateTime(3)
   createdAt         DateTime      @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
@@ -627,6 +639,14 @@ model Payment {
   @@unique([provider, providerPaymentId])
   @@index([tenantId, createdAt])
   @@map("payments")
+}
+
+/// Counters for human-readable numbers such as invoice numbers.
+model NumberSequence {
+  name  String @id @db.VarChar(40)
+  value Int    @default(0)
+
+  @@map("number_sequences")
 }
 
 model WebhookEvent {

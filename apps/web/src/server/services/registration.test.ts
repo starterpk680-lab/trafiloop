@@ -124,11 +124,21 @@ describe.skipIf(!testDbUrl)('school registration', async () => {
       ).toBe(1);
       expect(
         await db.emailOutbox.count({
-          where: { template: 'admin_new_application', toEmail: admin.email },
+          where: {
+            template: 'admin_new_application',
+            toEmail: admin.email,
+            dedupeKey: { contains: result.registrationId },
+          },
         }),
       ).toBe(1);
       expect(
-        await db.notification.count({ where: { userId: admin.id, type: 'application.new' } }),
+        await db.notification.count({
+          where: {
+            userId: admin.id,
+            type: 'application.new',
+            dedupeKey: { contains: result.registrationId },
+          },
+        }),
       ).toBe(1);
 
       await expect(verifyEmail(db, token, { appUrl: APP_URL })).rejects.toMatchObject({
@@ -171,8 +181,8 @@ describe.skipIf(!testDbUrl)('school registration', async () => {
     const transport = new FakeTransport();
     const now = new Date(Date.now() + 1000);
     await Promise.all([
-      processOutbox(db, transport, { now, limit: 500 }),
-      processOutbox(db, transport, { now, limit: 500 }),
+      processOutbox(db, transport, { now, limit: 500, tenantIds: [result.tenantId] }),
+      processOutbox(db, transport, { now, limit: 500, tenantIds: [result.tenantId] }),
     ]);
     const toThem = transport.sent.filter((m) => m.to === result.email);
     expect(toThem).toHaveLength(1);
@@ -186,7 +196,7 @@ describe.skipIf(!testDbUrl)('school registration', async () => {
     // Run only this row by making it the single due one in a far-future window.
     await db.emailOutbox.update({ where: { id: row.id }, data: { scheduledFor: new Date(0) } });
     transport.failNext = 1;
-    await processOutbox(db, transport, { limit: 1 });
+    await processOutbox(db, transport, { limit: 1, tenantIds: [result.tenantId] });
     const failed = await db.emailOutbox.findUniqueOrThrow({ where: { id: row.id } });
     expect(failed).toMatchObject({ status: 'pending', attempts: 1 });
     expect(failed.lastError).toMatch(/SMTP unavailable/);

@@ -1,6 +1,14 @@
 'use client';
 
-import { BarChart3, Bell, ClipboardList, Clock, ScrollText, Settings } from 'lucide-react';
+import {
+  BarChart3,
+  Bell,
+  ClipboardList,
+  Clock,
+  CreditCard,
+  ScrollText,
+  Settings,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -9,6 +17,7 @@ const links = [
   { href: '/admin', label: 'Overview', icon: BarChart3, exact: true },
   { href: '/admin/schools', label: 'Schools', icon: ClipboardList },
   { href: '/admin/trials', label: 'Trials and subscriptions', icon: Clock },
+  { href: '/admin/payments', label: 'Payments', icon: CreditCard },
   { href: '/admin/audit', label: 'Audit history', icon: ScrollText },
   { href: '/admin/settings', label: 'Plans and settings', icon: Settings },
 ];

@@ -147,7 +147,7 @@ describe.skipIf(!testDbUrl)('a school after approval', async () => {
         where: { tenantId: s.tenantId, status: 'pending' },
         data: { scheduledFor: new Date(0) },
       });
-      await processOutbox(db, transport, { now: new Date() });
+      await processOutbox(db, transport, { now: new Date(), tenantIds: [s.tenantId] });
     }
     const sent = transport.sent.filter(
       (m) => m.to === s.email && /free trial ends/.test(m.subject),

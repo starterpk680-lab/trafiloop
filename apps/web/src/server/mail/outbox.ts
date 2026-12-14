@@ -70,7 +70,15 @@ export interface OutboxRun {
 export async function processOutbox(
   db: PrismaClient,
   transport: MailTransport | null,
-  { limit = 25, now = new Date() } = {},
+  {
+    limit = 25,
+    now = new Date(),
+    tenantIds,
+  }: {
+    limit?: number;
+    now?: Date;
+    /** Only these schools' mail (tests). */ tenantIds?: string[];
+  } = {},
 ): Promise<OutboxRun> {
   const run: OutboxRun = { sent: 0, failed: 0, skipped: 0 };
   if (!transport) return run;
@@ -81,7 +89,11 @@ export async function processOutbox(
   });
 
   const due = await db.emailOutbox.findMany({
-    where: { status: 'pending', scheduledFor: { lte: now } },
+    where: {
+      status: 'pending',
+      scheduledFor: { lte: now },
+      ...(tenantIds ? { tenantId: { in: tenantIds } } : {}),
+    },
     orderBy: { scheduledFor: 'asc' },
     take: limit,
     select: { id: true },

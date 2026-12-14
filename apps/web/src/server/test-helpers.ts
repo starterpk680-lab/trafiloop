@@ -86,6 +86,8 @@ export async function removeSchools(db: PrismaClient, tenantIds: string[]): Prom
     select: { adminUserId: true },
   });
   await db.slugReservation.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  await db.payment.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  await db.invoice.deleteMany({ where: { tenantId: { in: tenantIds } } });
   await db.emailOutbox.deleteMany({ where: { tenantId: { in: tenantIds } } });
   await db.schoolMembership.deleteMany({ where: { tenantId: { in: tenantIds } } });
   await db.tenant.deleteMany({ where: { id: { in: tenantIds } } });
