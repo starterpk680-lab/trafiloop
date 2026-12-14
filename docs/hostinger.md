@@ -36,7 +36,7 @@ Hostinger's Node.js limits page says web hosting plans do not support Redis, inb
 - Live updates use short polling instead of WebSockets.
 - Queues are database tables (`email_outbox` and similar) rather than Redis.
 
-Each school's own subdomain needs a wildcard subdomain pointing at this app. Hostinger's Node.js pages do not say whether that is possible on web hosting, so the tenancy stage supports both `school.<domain>` and `<domain>/s/school`.
+Each school is reached at `<domain>/<slug>`, for example `trafiloop.org/green-valley`. No school gets its own subdomain, so no DNS or wildcard setup is needed, and moving the platform to another domain changes nothing for the schools.
 
 ## Health check
 

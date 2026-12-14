@@ -1,8 +1,8 @@
 import {
-  DEFAULT_BLOCKED_SUBDOMAINS,
   DEFAULT_PLANS,
   PERMISSIONS,
   PLATFORM_SETTING_DEFAULTS,
+  RESERVED_SLUGS,
 } from '@trafiloop/shared';
 import { createPrismaClient } from './client.js';
 
@@ -22,8 +22,8 @@ export async function seed(): Promise<void> {
       });
     }
 
-    for (const name of DEFAULT_BLOCKED_SUBDOMAINS) {
-      await prisma.subdomainBlocklist.upsert({
+    for (const name of RESERVED_SLUGS) {
+      await prisma.reservedSlug.upsert({
         where: { name },
         create: { name, category: 'platform' },
         update: {},

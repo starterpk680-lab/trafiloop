@@ -64,12 +64,12 @@ describe.skipIf(!url)('database rules', () => {
     return rows[0]!.id;
   }
 
-  async function insertTenant(subdomain: string): Promise<string> {
+  async function insertTenant(slug: string): Promise<string> {
     const id = await newId();
     await conn.query(
-      `INSERT INTO tenants (id, name, display_name, type, subdomain, country, timezone, currency, updated_at)
+      `INSERT INTO tenants (id, name, display_name, type, slug, country, timezone, currency, updated_at)
        VALUES (?, 'Test School', 'Test', 'school', ?, 'PK', 'Asia/Karachi', 'PKR', NOW(3))`,
-      [id, subdomain],
+      [id, slug],
     );
     return id;
   }
@@ -91,7 +91,7 @@ describe.skipIf(!url)('database rules', () => {
     ]);
     expect(await enumValues('subscriptions', 'status')).toEqual([...SUBSCRIPTION_STATUSES]);
     expect(await enumValues('subscriptions', 'trial_status')).toEqual([...TRIAL_STATUSES]);
-    expect(await enumValues('subdomain_reservations', 'reservation_status')).toEqual([
+    expect(await enumValues('slug_reservations', 'reservation_status')).toEqual([
       ...RESERVATION_STATUSES,
     ]);
     expect(await enumValues('school_memberships', 'status')).toEqual([...MEMBERSHIP_STATUSES]);
@@ -107,24 +107,23 @@ describe.skipIf(!url)('database rules', () => {
     '12345',
     'green_valley',
     'a'.repeat(31),
-  ])('rejects the malformed subdomain %s', async (subdomain) => {
-    const code = await errorCode(
-      `INSERT INTO subdomain_reservations (id, subdomain) VALUES (UUID(), ?)`,
-      [subdomain],
-    );
+  ])('rejects the malformed slug %s', async (slug) => {
+    const code = await errorCode(`INSERT INTO slug_reservations (id, slug) VALUES (UUID(), ?)`, [
+      slug,
+    ]);
     // A failed CHECK, or "data too long" for names over 30 characters.
     expect(['ER_CONSTRAINT_FAILED', 'ER_DATA_TOO_LONG']).toContain(code);
   });
 
-  it('accepts a well-formed subdomain', async () => {
+  it('accepts a well-formed slug', async () => {
     const code = await errorCode(
-      `INSERT INTO subdomain_reservations (id, subdomain) VALUES (UUID(), 'green-valley2')`,
+      `INSERT INTO slug_reservations (id, slug) VALUES (UUID(), 'green-valley2')`,
     );
     expect(code).toBeUndefined();
   });
 
-  it('never lets two reservations hold the same subdomain', async () => {
-    const insert = `INSERT INTO subdomain_reservations (id, subdomain) VALUES (UUID(), 'brightfuture')`;
+  it('never lets two reservations hold the same slug', async () => {
+    const insert = `INSERT INTO slug_reservations (id, slug) VALUES (UUID(), 'brightfuture')`;
     expect(await errorCode(insert)).toBeUndefined();
     expect(await errorCode(insert)).toBe('ER_DUP_ENTRY');
   });

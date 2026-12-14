@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { DEFAULT_BLOCKED_SUBDOMAINS, DEFAULT_PLANS, PERMISSION_KEYS } from '@trafiloop/shared';
+import { DEFAULT_PLANS, PERMISSION_KEYS, RESERVED_SLUGS } from '@trafiloop/shared';
 import { createPrismaClient } from './client.js';
 import { seed } from './seed.js';
 
@@ -22,10 +22,10 @@ describe.skipIf(!url)('seed', () => {
         where: { code: { in: DEFAULT_PLANS.map((p) => p.code) } },
       }),
     ).toBe(DEFAULT_PLANS.length);
-    const blocked = await prisma!.subdomainBlocklist.count({
-      where: { name: { in: [...DEFAULT_BLOCKED_SUBDOMAINS] } },
+    const reserved = await prisma!.reservedSlug.count({
+      where: { name: { in: [...RESERVED_SLUGS] } },
     });
-    expect(blocked).toBe(DEFAULT_BLOCKED_SUBDOMAINS.length);
+    expect(reserved).toBe(RESERVED_SLUGS.length);
 
     const trialDays = await prisma!.platformSetting.findUnique({
       where: { key: 'trial.duration_days' },
@@ -34,7 +34,9 @@ describe.skipIf(!url)('seed', () => {
   });
 
   it('creates no schools and no users', async () => {
-    expect(await prisma!.tenant.count()).toBe(0);
-    expect(await prisma!.user.count()).toBe(0);
+    const before = await Promise.all([prisma!.tenant.count(), prisma!.user.count()]);
+    await seed();
+    const after = await Promise.all([prisma!.tenant.count(), prisma!.user.count()]);
+    expect(after).toEqual(before);
   });
 });

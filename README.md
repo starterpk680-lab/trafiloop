@@ -31,7 +31,7 @@ pnpm install
 pnpm services:up          # MariaDB on 3306, Mailpit inbox at http://localhost:8025
 pnpm db:generate
 pnpm db:deploy            # apply migrations
-pnpm db:seed              # permissions, plans, reserved subdomains, platform settings
+pnpm db:seed              # permissions, plans, reserved school addresses, platform settings
 pnpm dev                  # http://localhost:3000
 ```
 
@@ -53,9 +53,15 @@ The same checks run on every push and pull request in GitHub Actions, against a 
 
 ## Database changes
 
-Edit `packages/db/prisma/schema.prisma`, then run `pnpm db:migrate` to create a migration. Rules Prisma cannot express (subdomain format, one open subscription per institute, lowercase emails) are added by hand to the migration SQL and covered by tests in `packages/db/src/schema.test.ts`.
+Edit `packages/db/prisma/schema.prisma`, then run `pnpm db:migrate` to create a migration. Rules Prisma cannot express (school address format, one open subscription per institute, lowercase emails) are added by hand to the migration SQL and covered by tests in `packages/db/src/schema.test.ts`.
 
 Money is stored in minor units (`BigInt`, e.g. paisa or cents). Fees and salaries are never overwritten: a raise adds a new dated row, and invoices and payroll use the amount in effect on their date.
+
+## School addresses and data separation
+
+Every school is reached at `<domain>/<slug>`. Slug rules, suggestions and the reserved list are in `packages/shared/src/slugs.ts`. `reserveSlug` in `packages/db` holds a slug safely when several registrations race for it.
+
+School pages and APIs get school data only through `openSchool(slug)` in `apps/web/src/server/schools.ts`. It checks that the school is active and returns a database client from `scopeToTenant`, which limits every query to that school and refuses platform data. Tests in `packages/db/src/tenant-scope.test.ts` check that changing an id cannot reach another school's rows.
 
 ## Secrets
 

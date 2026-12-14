@@ -4,7 +4,7 @@ CREATE TABLE `tenants` (
     `name` VARCHAR(200) NOT NULL,
     `display_name` VARCHAR(120) NOT NULL,
     `type` ENUM('school', 'academy', 'center', 'coaching') NOT NULL,
-    `subdomain` VARCHAR(30) NOT NULL,
+    `slug` VARCHAR(30) NOT NULL,
     `custom_domain` VARCHAR(253) NULL,
     `country` CHAR(2) NOT NULL,
     `timezone` VARCHAR(64) NOT NULL,
@@ -16,7 +16,7 @@ CREATE TABLE `tenants` (
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updated_at` DATETIME(3) NOT NULL,
 
-    UNIQUE INDEX `tenants_subdomain_key`(`subdomain`),
+    UNIQUE INDEX `tenants_slug_key`(`slug`),
     UNIQUE INDEX `tenants_custom_domain_key`(`custom_domain`),
     INDEX `tenants_status_idx`(`status`),
     PRIMARY KEY (`id`)
@@ -56,28 +56,28 @@ CREATE TABLE `tenant_settings` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `subdomain_reservations` (
+CREATE TABLE `slug_reservations` (
     `id` CHAR(36) NOT NULL,
-    `subdomain` VARCHAR(30) NOT NULL,
+    `slug` VARCHAR(30) NOT NULL,
     `tenant_id` CHAR(36) NULL,
     `reservation_status` ENUM('held', 'assigned', 'released') NOT NULL DEFAULT 'held',
     `reserved_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `expires_at` DATETIME(3) NULL,
     `released_at` DATETIME(3) NULL,
 
-    UNIQUE INDEX `subdomain_reservations_subdomain_key`(`subdomain`),
-    INDEX `subdomain_reservations_reservation_status_expires_at_idx`(`reservation_status`, `expires_at`),
+    UNIQUE INDEX `slug_reservations_slug_key`(`slug`),
+    INDEX `slug_reservations_reservation_status_expires_at_idx`(`reservation_status`, `expires_at`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
-CREATE TABLE `subdomain_blocklist` (
+CREATE TABLE `reserved_slugs` (
     `id` CHAR(36) NOT NULL,
     `name` VARCHAR(30) NOT NULL,
     `category` VARCHAR(20) NOT NULL DEFAULT 'platform',
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
-    UNIQUE INDEX `subdomain_blocklist_name_key`(`name`),
+    UNIQUE INDEX `reserved_slugs_name_key`(`name`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -93,7 +93,7 @@ CREATE TABLE `school_registrations` (
     `phone` VARCHAR(32) NOT NULL,
     `country` CHAR(2) NOT NULL,
     `city` VARCHAR(120) NOT NULL,
-    `requested_subdomain` VARCHAR(30) NOT NULL,
+    `requested_slug` VARCHAR(30) NOT NULL,
     `student_count` INTEGER NOT NULL,
     `email_verified` BOOLEAN NOT NULL DEFAULT false,
     `email_verified_at` DATETIME(3) NULL,
@@ -469,7 +469,7 @@ ALTER TABLE `tenant_profiles` ADD CONSTRAINT `tenant_profiles_tenant_id_fkey` FO
 ALTER TABLE `tenant_settings` ADD CONSTRAINT `tenant_settings_tenant_id_fkey` FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE `subdomain_reservations` ADD CONSTRAINT `subdomain_reservations_tenant_id_fkey` FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE `slug_reservations` ADD CONSTRAINT `slug_reservations_tenant_id_fkey` FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE `school_registrations` ADD CONSTRAINT `school_registrations_tenant_id_fkey` FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
@@ -558,18 +558,18 @@ ALTER TABLE `audit_logs` ADD CONSTRAINT `audit_logs_tenant_id_fkey` FOREIGN KEY 
 -- (?-i) and binary comparisons where case matters.
 -- ---------------------------------------------------------------------------
 
--- Subdomains: 3-30 characters, a-z, 0-9 and single inner hyphens, not all digits.
-ALTER TABLE `tenants` ADD CONSTRAINT `tenants_subdomain_format` CHECK (
-  `subdomain` REGEXP '(?-i)^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'
-  AND `subdomain` NOT LIKE '%--%'
-  AND NOT (`subdomain` REGEXP '^[0-9]+$')
+-- Slugs: 3-30 characters, a-z, 0-9 and single inner hyphens, not all digits.
+ALTER TABLE `tenants` ADD CONSTRAINT `tenants_slug_format` CHECK (
+  `slug` REGEXP '(?-i)^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'
+  AND `slug` NOT LIKE '%--%'
+  AND NOT (`slug` REGEXP '^[0-9]+$')
 );
-ALTER TABLE `subdomain_reservations` ADD CONSTRAINT `subdomain_reservations_format` CHECK (
-  `subdomain` REGEXP '(?-i)^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'
-  AND `subdomain` NOT LIKE '%--%'
-  AND NOT (`subdomain` REGEXP '^[0-9]+$')
+ALTER TABLE `slug_reservations` ADD CONSTRAINT `slug_reservations_format` CHECK (
+  `slug` REGEXP '(?-i)^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$'
+  AND `slug` NOT LIKE '%--%'
+  AND NOT (`slug` REGEXP '^[0-9]+$')
 );
-ALTER TABLE `subdomain_blocklist` ADD CONSTRAINT `subdomain_blocklist_lowercase` CHECK (
+ALTER TABLE `reserved_slugs` ADD CONSTRAINT `reserved_slugs_lowercase` CHECK (
   CAST(`name` AS BINARY) = CAST(LOWER(`name`) AS BINARY)
 );
 

@@ -146,8 +146,8 @@ model Tenant {
   name         String        @db.VarChar(200)
   displayName  String        @map("display_name") @db.VarChar(120)
   type         InstituteType
-  /// Normalized subdomain, also used as the slug. Unique across the platform.
-  subdomain    String        @unique @db.VarChar(30)
+  /// The school's address on the platform: <domain>/<slug>. Unique.
+  slug         String        @unique @db.VarChar(30)
   /// A school's own domain, for later. Unique when set.
   customDomain String?       @unique @map("custom_domain") @db.VarChar(253)
   country      String        @db.Char(2)
@@ -165,7 +165,7 @@ model Tenant {
   registrations      SchoolRegistration[]
   memberships        SchoolMembership[]
   roles              Role[]
-  reservations       SubdomainReservation[]
+  reservations       SlugReservation[]
   subscriptions      Subscription[]
   subscriptionEvents SubscriptionEvent[]
   invoices           Invoice[]
@@ -214,10 +214,10 @@ model TenantSettings {
   @@map("tenant_settings")
 }
 
-model SubdomainReservation {
+model SlugReservation {
   id                String            @id @default(uuid(7)) @db.Char(36)
   /// Normalized (lowercase) name. A unique index stops two schools taking it.
-  subdomain         String            @unique @db.VarChar(30)
+  slug              String            @unique @db.VarChar(30)
   tenantId          String?           @map("tenant_id") @db.Char(36)
   reservationStatus ReservationStatus @default(held) @map("reservation_status")
   reservedAt        DateTime          @default(now()) @map("reserved_at") @db.DateTime(3)
@@ -228,17 +228,17 @@ model SubdomainReservation {
   tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
 
   @@index([reservationStatus, expiresAt])
-  @@map("subdomain_reservations")
+  @@map("slug_reservations")
 }
 
-model SubdomainBlocklist {
+model ReservedSlug {
   id        String   @id @default(uuid(7)) @db.Char(36)
   name      String   @unique @db.VarChar(30)
-  /// platform: reserved for our own hosts; prohibited: offensive or misleading.
+  /// platform: used by the platform's own pages; prohibited: offensive or misleading.
   category  String   @default("platform") @db.VarChar(20)
   createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
-  @@map("subdomain_blocklist")
+  @@map("reserved_slugs")
 }
 
 // ---------------------------------------------------------------------------
@@ -256,7 +256,7 @@ model SchoolRegistration {
   phone              String         @db.VarChar(32)
   country            String         @db.Char(2)
   city               String         @db.VarChar(120)
-  requestedSubdomain String         @map("requested_subdomain") @db.VarChar(30)
+  requestedSlug      String         @map("requested_slug") @db.VarChar(30)
   studentCount       Int            @map("student_count")
   emailVerified      Boolean        @default(false) @map("email_verified")
   emailVerifiedAt    DateTime?      @map("email_verified_at") @db.DateTime(3)
