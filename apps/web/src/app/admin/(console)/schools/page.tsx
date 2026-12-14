@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { requireAdmin } from '@/server/auth/admin';
 import { db } from '@/server/db';
 import { daysLeft, formatDateTime } from '@/server/format';
-import { listSchools, parseSchoolListQuery, type SchoolListQuery, type SchoolView } from '@/server/services/admin-queries';
+import {
+  listSchools,
+  parseSchoolListQuery,
+  type SchoolListQuery,
+  type SchoolView,
+} from '@/server/services/admin-queries';
 import { ApprovalBadge, EmptyState, PageTitle, SubscriptionBadge } from '../ui';
 
 export const metadata = { title: 'Schools' };
@@ -21,7 +26,10 @@ const VIEWS: { key: SchoolView; label: string }[] = [
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-function href(query: SchoolListQuery, change: Partial<Record<string, string | number | undefined>>) {
+function href(
+  query: SchoolListQuery,
+  change: Partial<Record<string, string | number | undefined>>,
+) {
   const base: Record<string, string | undefined> = {
     view: query.view,
     q: query.q,
@@ -33,8 +41,15 @@ function href(query: SchoolListQuery, change: Partial<Record<string, string | nu
     size: String(query.pageSize),
     page: String(query.page),
   };
-  const merged = { ...base, ...Object.fromEntries(Object.entries(change).map(([k, v]) => [k, v === undefined ? undefined : String(v)])) };
-  const params = new URLSearchParams(Object.entries(merged).filter((e): e is [string, string] => Boolean(e[1])));
+  const merged = {
+    ...base,
+    ...Object.fromEntries(
+      Object.entries(change).map(([k, v]) => [k, v === undefined ? undefined : String(v)]),
+    ),
+  };
+  const params = new URLSearchParams(
+    Object.entries(merged).filter((e): e is [string, string] => Boolean(e[1])),
+  );
   return `?${params}`;
 }
 
@@ -42,10 +57,14 @@ export default async function SchoolsPage({ searchParams }: Props) {
   await requireAdmin();
   const query = parseSchoolListQuery(await searchParams);
   const { rows, total, pages } = await listSchools(db(), query);
-  const countries = COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name));
+  const countries = COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
   const exportHref = `/admin/schools/export${href(query, { page: undefined, size: undefined })}`;
   const fromValue = query.from?.toISOString().slice(0, 10);
-  const toValue = query.to ? new Date(query.to.getTime() - 86_400_000).toISOString().slice(0, 10) : undefined;
+  const toValue = query.to
+    ? new Date(query.to.getTime() - 86_400_000).toISOString().slice(0, 10)
+    : undefined;
 
   return (
     <>
@@ -53,7 +72,10 @@ export default async function SchoolsPage({ searchParams }: Props) {
         title="Schools"
         description={`${total} ${total === 1 ? 'application' : 'applications'} match.`}
         actions={
-          <a href={exportHref} className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm hover:bg-accent">
+          <a
+            href={exportHref}
+            className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm hover:bg-accent"
+          >
             <Download className="size-4" aria-hidden /> Export CSV
           </a>
         }
@@ -65,7 +87,9 @@ export default async function SchoolsPage({ searchParams }: Props) {
             key={v.key}
             href={href(query, { view: v.key, page: 1 })}
             className={`shrink-0 border-b-2 px-3 py-2 text-sm ${
-              query.view === v.key ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
+              query.view === v.key
+                ? 'border-primary font-medium text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
             {v.label}
@@ -73,9 +97,18 @@ export default async function SchoolsPage({ searchParams }: Props) {
         ))}
       </div>
 
-      <form className="mb-4 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6" method="get">
+      <form
+        className="mb-4 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6"
+        method="get"
+      >
         <input type="hidden" name="view" value={query.view} />
-        <Input name="q" defaultValue={query.q} placeholder="Search name, email, city or address" className="lg:col-span-2" aria-label="Search" />
+        <Input
+          name="q"
+          defaultValue={query.q}
+          placeholder="Search name, email, city or address"
+          className="lg:col-span-2"
+          aria-label="Search"
+        />
         <Select name="country" defaultValue={query.country ?? ''} aria-label="Country">
           <option value="">All countries</option>
           {countries.map((c) => (
@@ -107,10 +140,16 @@ export default async function SchoolsPage({ searchParams }: Props) {
           ))}
         </Select>
         <div className="flex gap-2 lg:col-span-2">
-          <button type="submit" className="rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <button
+            type="submit"
+            className="rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
             Apply filters
           </button>
-          <Link href={`?view=${query.view}`} className="grid place-items-center rounded-md border px-4 text-sm hover:bg-accent">
+          <Link
+            href={`?view=${query.view}`}
+            className="grid place-items-center rounded-md border px-4 text-sm hover:bg-accent"
+          >
             Clear
           </Link>
         </div>
@@ -150,7 +189,9 @@ export default async function SchoolsPage({ searchParams }: Props) {
                     <td className="px-4 py-3">
                       {r.city}, {countryName(r.country)}
                     </td>
-                    <td className="px-4 py-3 tabular-nums">{r.studentCount.toLocaleString('en')}</td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {r.studentCount.toLocaleString('en')}
+                    </td>
                     <td className="px-4 py-3">
                       <ApprovalBadge status={r.approvalStatus} />
                     </td>
@@ -159,14 +200,18 @@ export default async function SchoolsPage({ searchParams }: Props) {
                         <div className="space-y-1">
                           <SubscriptionBadge status={sub.status} />
                           {sub.status === 'trialing' && sub.trialEndAt && (
-                            <p className="text-xs text-muted-foreground">{daysLeft(sub.trialEndAt)} days left</p>
+                            <p className="text-xs text-muted-foreground">
+                              {daysLeft(sub.trialEndAt)} days left
+                            </p>
                           )}
                         </div>
                       ) : (
                         <span className="text-muted-foreground">-</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{formatDateTime(r.createdAt)}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {formatDateTime(r.createdAt)}
+                    </td>
                   </tr>
                 );
               })}
@@ -182,12 +227,18 @@ export default async function SchoolsPage({ searchParams }: Props) {
           </span>
           <div className="flex gap-2">
             {query.page > 1 && (
-              <Link href={href(query, { page: query.page - 1 })} className="rounded-md border px-3 py-1.5 hover:bg-accent">
+              <Link
+                href={href(query, { page: query.page - 1 })}
+                className="rounded-md border px-3 py-1.5 hover:bg-accent"
+              >
                 Previous
               </Link>
             )}
             {query.page < pages && (
-              <Link href={href(query, { page: query.page + 1 })} className="rounded-md border px-3 py-1.5 hover:bg-accent">
+              <Link
+                href={href(query, { page: query.page + 1 })}
+                className="rounded-md border px-3 py-1.5 hover:bg-accent"
+              >
                 Next
               </Link>
             )}

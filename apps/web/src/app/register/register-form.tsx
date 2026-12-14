@@ -14,7 +14,14 @@ import { Check, Loader2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Script from 'next/script';
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type ReactNode,
+} from 'react';
 import { submitRegistration } from './actions';
 
 type Option = { code: string; name: string };
@@ -85,7 +92,13 @@ declare global {
   }
 }
 
-export function RegisterForm({ countries, currencies, timeZones, languages, captchaSiteKey }: Props) {
+export function RegisterForm({
+  countries,
+  currencies,
+  timeZones,
+  languages,
+  captchaSiteKey,
+}: Props) {
   const router = useRouter();
   const [values, setValues] = useState<Values>(initial);
   const [errors, setErrors] = useState<Errors>({});
@@ -113,7 +126,8 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
   const set = (key: keyof RegistrationInput, value: string | boolean) => {
     const next = { ...values, [key]: value };
     if (key === 'displayName' && !slugEdited) next.slug = slugify(String(value));
-    if (next.slug !== values.slug) scheduleSlugCheck(String(next.slug), String(next.displayName), String(next.city));
+    if (next.slug !== values.slug)
+      scheduleSlugCheck(String(next.slug), String(next.displayName), String(next.city));
     setValues(next);
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
@@ -130,7 +144,11 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
         if (fields.includes(key) && !found[key]) found[key] = issue.message;
       }
     }
-    if (STEPS[index]!.key === 'admin' && values.password !== values.confirmPassword && !found.confirmPassword) {
+    if (
+      STEPS[index]!.key === 'admin' &&
+      values.password !== values.confirmPassword &&
+      !found.confirmPassword
+    ) {
       found.confirmPassword = 'The passwords do not match';
     }
     if (STEPS[index]!.key === 'workspace' && slugState.state === 'taken' && !found.slug) {
@@ -179,7 +197,9 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
       if (result.fieldErrors) {
         setErrors(result.fieldErrors);
         const first = STEPS.findIndex(({ key }) =>
-          (REGISTRATION_STEPS[key] as readonly string[]).some((f) => result.fieldErrors?.[f as keyof Errors]),
+          (REGISTRATION_STEPS[key] as readonly string[]).some(
+            (f) => result.fieldErrors?.[f as keyof Errors],
+          ),
         );
         if (first >= 0) goTo(first);
       }
@@ -234,9 +254,17 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
         {current === 'school' && (
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Registered name of the institute" error={errors.schoolName} wide>
-              <Input {...field('schoolName')} autoComplete="organization" placeholder="Green Valley Public School" />
+              <Input
+                {...field('schoolName')}
+                autoComplete="organization"
+                placeholder="Green Valley Public School"
+              />
             </Field>
-            <Field label="Name shown in your workspace" error={errors.displayName} hint="Usually shorter, like Green Valley">
+            <Field
+              label="Name shown in your workspace"
+              error={errors.displayName}
+              hint="Usually shorter, like Green Valley"
+            >
               <Input {...field('displayName')} placeholder="Green Valley" />
             </Field>
             <Field label="Type of institute" error={errors.type}>
@@ -248,7 +276,11 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
                 ))}
               </Select>
             </Field>
-            <Field label="Registration or license number" error={errors.registrationNumber} hint="Optional">
+            <Field
+              label="Registration or license number"
+              error={errors.registrationNumber}
+              hint="Optional"
+            >
               <Input {...field('registrationNumber')} />
             </Field>
             <Field label="Country" error={errors.country}>
@@ -288,12 +320,17 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
         {current === 'admin' && (
           <div className="grid gap-5 sm:grid-cols-2">
             <p className="text-sm text-muted-foreground sm:col-span-2">
-              This person becomes the workspace owner and signs in first. We send the verification link to this email.
+              This person becomes the workspace owner and signs in first. We send the verification
+              link to this email.
             </p>
             <Field label="Full name" error={errors.adminName}>
               <Input {...field('adminName')} autoComplete="name" />
             </Field>
-            <Field label="Designation" error={errors.designation} hint="For example Principal or Director">
+            <Field
+              label="Designation"
+              error={errors.designation}
+              hint="For example Principal or Director"
+            >
               <Input {...field('designation')} autoComplete="organization-title" />
             </Field>
             <Field label="Email" error={errors.adminEmail}>
@@ -302,7 +339,11 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
             <Field label="Mobile number" error={errors.adminMobile}>
               <Input {...field('adminMobile')} type="tel" autoComplete="tel" />
             </Field>
-            <Field label="Password" error={errors.password} hint="At least 10 characters, with letters and a digit">
+            <Field
+              label="Password"
+              error={errors.password}
+              hint="At least 10 characters, with letters and a digit"
+            >
               <Input {...field('password')} type="password" autoComplete="new-password" />
             </Field>
             <Field label="Confirm password" error={errors.confirmPassword}>
@@ -315,7 +356,9 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Your workspace address" error={errors.slug} wide>
               <div className="flex items-stretch overflow-hidden rounded-md border border-input focus-within:ring-2 focus-within:ring-ring">
-                <span className="flex items-center bg-muted px-3 text-sm text-muted-foreground">{host || 'trafiloop'}/</span>
+                <span className="flex items-center bg-muted px-3 text-sm text-muted-foreground">
+                  {host || 'trafiloop'}/
+                </span>
                 <input
                   className="h-10 min-w-0 flex-1 bg-background px-3 text-sm outline-none"
                   value={slug}
@@ -337,7 +380,11 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
                 }}
               />
             </Field>
-            <Field label="Number of students" error={errors.studentCount} hint="An estimate is fine">
+            <Field
+              label="Number of students"
+              error={errors.studentCount}
+              hint="An estimate is fine"
+            >
               <Input {...field('studentCount')} type="number" min={1} inputMode="numeric" />
             </Field>
             <Field label="Number of campuses or branches" error={errors.campusCount}>
@@ -376,8 +423,14 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
         {current === 'confirm' && (
           <div className="space-y-6">
             <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-              <Summary label="Institute" value={`${values.schoolName} (${TYPE_LABELS[values.type as keyof typeof TYPE_LABELS]})`} />
-              <Summary label="City" value={`${values.city}, ${countries.find((c) => c.code === values.country)?.name ?? ''}`} />
+              <Summary
+                label="Institute"
+                value={`${values.schoolName} (${TYPE_LABELS[values.type as keyof typeof TYPE_LABELS]})`}
+              />
+              <Summary
+                label="City"
+                value={`${values.city}, ${countries.find((c) => c.code === values.country)?.name ?? ''}`}
+              />
               <Summary label="Administrator" value={`${values.adminName}, ${values.designation}`} />
               <Summary label="Administrator email" value={String(values.adminEmail)} />
               <Summary label="Workspace address" value={`${host}/${slug}`} />
@@ -390,7 +443,11 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
                 error={errors.acceptTerms}
               >
                 I accept the{' '}
-                <Link href="/terms" target="_blank" className="text-primary underline-offset-4 hover:underline">
+                <Link
+                  href="/terms"
+                  target="_blank"
+                  className="text-primary underline-offset-4 hover:underline"
+                >
                   terms and conditions
                 </Link>
               </Checkbox>
@@ -400,7 +457,11 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
                 error={errors.acceptPrivacy}
               >
                 I accept the{' '}
-                <Link href="/privacy" target="_blank" className="text-primary underline-offset-4 hover:underline">
+                <Link
+                  href="/privacy"
+                  target="_blank"
+                  className="text-primary underline-offset-4 hover:underline"
+                >
                   privacy policy
                 </Link>
               </Checkbox>
@@ -408,12 +469,16 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
             {captchaSiteKey && (
               <>
                 <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
-                <div className="cf-turnstile" data-sitekey={captchaSiteKey} data-callback="onTurnstileToken" />
+                <div
+                  className="cf-turnstile"
+                  data-sitekey={captchaSiteKey}
+                  data-callback="onTurnstileToken"
+                />
               </>
             )}
             <p className="text-sm text-muted-foreground">
-              Next, we email a verification link to the administrator. After you confirm it, our team reviews the
-              application, usually within one working day.
+              Next, we email a verification link to the administrator. After you confirm it, our
+              team reviews the application, usually within one working day.
             </p>
           </div>
         )}
@@ -422,7 +487,12 @@ export function RegisterForm({ countries, currencies, timeZones, languages, capt
 
         <div className="flex items-center justify-between gap-3 border-t pt-6">
           {step > 0 ? (
-            <Button type="button" variant="outline" onClick={() => goTo(step - 1)} disabled={pending}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => goTo(step - 1)}
+              disabled={pending}
+            >
               Back
             </Button>
           ) : (
@@ -456,7 +526,9 @@ function useSlugCheck(): [SlugState, (slug: string, name: string, city: string) 
     checkTimer.current = setTimeout(async () => {
       try {
         const params = new URLSearchParams({ slug, name, city });
-        const response = await fetch(`/api/slugs/availability?${params}`, { signal: controller.signal });
+        const response = await fetch(`/api/slugs/availability?${params}`, {
+          signal: controller.signal,
+        });
         const body = (await response.json()) as {
           available?: boolean;
           slug?: string;
@@ -544,7 +616,9 @@ function SlugStatus({ state, onPick }: { state: SlugState; onPick: (slug: string
         </div>
       )}
       {state.state === 'idle' && (
-        <p className="text-muted-foreground">Lowercase letters, numbers and dashes. You can change it before you submit.</p>
+        <p className="text-muted-foreground">
+          Lowercase letters, numbers and dashes. You can change it before you submit.
+        </p>
       )}
     </div>
   );

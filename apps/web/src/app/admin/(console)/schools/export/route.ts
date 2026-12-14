@@ -19,7 +19,23 @@ export async function GET(request: Request): Promise<Response> {
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const query = parseSchoolListQuery(params);
   const rows = await exportSchools(db(), query);
-  const header = ['Institute', 'Address', 'Type', 'Administrator', 'Email', 'Phone', 'City', 'Country', 'Students', 'Application status', 'Workspace status', 'Subscription', 'Trial ends', 'Registered', 'Reviewed'];
+  const header = [
+    'Institute',
+    'Address',
+    'Type',
+    'Administrator',
+    'Email',
+    'Phone',
+    'City',
+    'Country',
+    'Students',
+    'Application status',
+    'Workspace status',
+    'Subscription',
+    'Trial ends',
+    'Registered',
+    'Reviewed',
+  ];
   const lines = rows.map((r) => {
     const sub = r.tenant.subscriptions[0];
     return [

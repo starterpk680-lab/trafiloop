@@ -1,7 +1,14 @@
 import type { Prisma, PrismaClient } from '@trafiloop/db';
 import { DAY_MS } from '../format';
 
-export const SCHOOL_VIEWS = ['pending', 'info_requested', 'approved', 'rejected', 'unverified', 'all'] as const;
+export const SCHOOL_VIEWS = [
+  'pending',
+  'info_requested',
+  'approved',
+  'rejected',
+  'unverified',
+  'all',
+] as const;
 export type SchoolView = (typeof SCHOOL_VIEWS)[number];
 export const SCHOOL_SORTS = ['newest', 'oldest', 'name', 'students'] as const;
 export type SchoolSort = (typeof SCHOOL_SORTS)[number];
@@ -18,11 +25,17 @@ export interface SchoolListQuery {
   pageSize: number;
 }
 
-const pick = <T extends readonly string[]>(list: T, value: string | undefined, fallback: T[number]): T[number] =>
+const pick = <T extends readonly string[]>(
+  list: T,
+  value: string | undefined,
+  fallback: T[number],
+): T[number] =>
   (list as readonly string[]).includes(value ?? '') ? (value as T[number]) : fallback;
 
 /** Reads list filters from a URL's query string, ignoring anything unexpected. */
-export function parseSchoolListQuery(params: Record<string, string | string[] | undefined>): SchoolListQuery {
+export function parseSchoolListQuery(
+  params: Record<string, string | string[] | undefined>,
+): SchoolListQuery {
   const one = (key: string) => {
     const v = params[key];
     return (Array.isArray(v) ? v[0] : v)?.slice(0, 200);
@@ -40,7 +53,9 @@ export function parseSchoolListQuery(params: Record<string, string | string[] | 
     view: pick(SCHOOL_VIEWS, one('view'), 'pending'),
     q: one('q')?.trim() || undefined,
     country: /^[A-Z]{2}$/.test(one('country') ?? '') ? one('country') : undefined,
-    type: ['school', 'academy', 'center', 'coaching'].includes(one('type') ?? '') ? one('type') : undefined,
+    type: ['school', 'academy', 'center', 'coaching'].includes(one('type') ?? '')
+      ? one('type')
+      : undefined,
     from: date('from'),
     to: date('to', true),
     sort: pick(SCHOOL_SORTS, one('sort'), 'newest'),
@@ -103,7 +118,12 @@ const listSelect = {
       status: true,
       slug: true,
       subscriptions: {
-        select: { status: true, trialEndAt: true, currentPeriodEnd: true, plan: { select: { name: true } } },
+        select: {
+          status: true,
+          trialEndAt: true,
+          currentPeriodEnd: true,
+          plan: { select: { name: true } },
+        },
         orderBy: { createdAt: 'desc' as const },
         take: 1,
       },
@@ -128,22 +148,29 @@ export async function listSchools(db: PrismaClient, query: SchoolListQuery) {
 
 /** Every matching row, for CSV export, capped to keep the request short. */
 export async function exportSchools(db: PrismaClient, query: SchoolListQuery, cap = 5000) {
-  return db.schoolRegistration.findMany({ where: where(query), orderBy: orderBy[query.sort], take: cap, select: listSelect });
+  return db.schoolRegistration.findMany({
+    where: where(query),
+    orderBy: orderBy[query.sort],
+    take: cap,
+    select: listSelect,
+  });
 }
 
 export async function dashboardStats(db: PrismaClient, now = new Date()) {
   const soon = new Date(now.getTime() + 3 * DAY_MS);
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
-  const [byStatus, trialing, expiringSoon, expired, paying, newThisWeek, unverified] = await Promise.all([
-    db.schoolRegistration.groupBy({ by: ['approvalStatus'], _count: { _all: true } }),
-    db.subscription.count({ where: { status: 'trialing' } }),
-    db.subscription.count({ where: { status: 'trialing', trialEndAt: { gt: now, lte: soon } } }),
-    db.subscription.count({ where: { status: { in: ['expired', 'grace'] } } }),
-    db.subscription.count({ where: { status: 'active' } }),
-    db.schoolRegistration.count({ where: { createdAt: { gte: weekAgo } } }),
-    db.schoolRegistration.count({ where: { approvalStatus: 'pending_verification' } }),
-  ]);
-  const count = (status: string) => byStatus.find((r) => r.approvalStatus === status)?._count._all ?? 0;
+  const [byStatus, trialing, expiringSoon, expired, paying, newThisWeek, unverified] =
+    await Promise.all([
+      db.schoolRegistration.groupBy({ by: ['approvalStatus'], _count: { _all: true } }),
+      db.subscription.count({ where: { status: 'trialing' } }),
+      db.subscription.count({ where: { status: 'trialing', trialEndAt: { gt: now, lte: soon } } }),
+      db.subscription.count({ where: { status: { in: ['expired', 'grace'] } } }),
+      db.subscription.count({ where: { status: 'active' } }),
+      db.schoolRegistration.count({ where: { createdAt: { gte: weekAgo } } }),
+      db.schoolRegistration.count({ where: { approvalStatus: 'pending_verification' } }),
+    ]);
+  const count = (status: string) =>
+    byStatus.find((r) => r.approvalStatus === status)?._count._all ?? 0;
   return {
     pending: count('pending'),
     infoRequested: count('info_requested'),
@@ -164,7 +191,16 @@ export async function schoolDetail(db: PrismaClient, registrationId: string) {
     include: {
       reviewedBy: { select: { name: true, email: true } },
       notes: { include: { author: { select: { name: true } } }, orderBy: { createdAt: 'desc' } },
-      adminUser: { select: { id: true, name: true, email: true, mobile: true, emailVerifiedAt: true, lastLoginAt: true } },
+      adminUser: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          mobile: true,
+          emailVerifiedAt: true,
+          lastLoginAt: true,
+        },
+      },
       tenant: {
         include: {
           profile: true,
@@ -182,13 +218,24 @@ export async function schoolDetail(db: PrismaClient, registrationId: string) {
 
 export async function auditTrail(
   db: PrismaClient,
-  filter: { entityId?: string; tenantId?: string; action?: string; page?: number; pageSize?: number },
+  filter: {
+    entityId?: string;
+    tenantId?: string;
+    action?: string;
+    page?: number;
+    pageSize?: number;
+  },
 ) {
   const pageSize = filter.pageSize ?? 50;
   const page = Math.max(1, filter.page ?? 1);
   const whereClause: Prisma.AuditLogWhereInput = {
     ...(filter.entityId || filter.tenantId
-      ? { OR: [filter.entityId ? { entityId: filter.entityId } : {}, filter.tenantId ? { tenantId: filter.tenantId } : {}].filter((x) => Object.keys(x).length) }
+      ? {
+          OR: [
+            filter.entityId ? { entityId: filter.entityId } : {},
+            filter.tenantId ? { tenantId: filter.tenantId } : {},
+          ].filter((x) => Object.keys(x).length),
+        }
       : {}),
     ...(filter.action ? { action: { startsWith: filter.action } } : {}),
   };
@@ -198,14 +245,20 @@ export async function auditTrail(
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * pageSize,
       take: pageSize,
-      include: { actor: { select: { name: true, email: true } }, tenant: { select: { displayName: true, slug: true } } },
+      include: {
+        actor: { select: { name: true, email: true } },
+        tenant: { select: { displayName: true, slug: true } },
+      },
     }),
     db.auditLog.count({ where: whereClause }),
   ]);
   return { rows, total, pages: Math.max(1, Math.ceil(total / pageSize)) };
 }
 
-export async function trialMonitor(db: PrismaClient, status: 'trialing' | 'grace' | 'expired' | 'active' | 'all') {
+export async function trialMonitor(
+  db: PrismaClient,
+  status: 'trialing' | 'grace' | 'expired' | 'active' | 'all',
+) {
   return db.subscription.findMany({
     where: status === 'all' ? { status: { not: 'pending_activation' } } : { status },
     orderBy: [{ trialEndAt: 'asc' }, { currentPeriodEnd: 'asc' }],
@@ -219,7 +272,11 @@ export async function trialMonitor(db: PrismaClient, status: 'trialing' | 'grace
           slug: true,
           country: true,
           timezone: true,
-          registrations: { select: { id: true, administratorEmail: true }, take: 1, orderBy: { createdAt: 'desc' } },
+          registrations: {
+            select: { id: true, administratorEmail: true },
+            take: 1,
+            orderBy: { createdAt: 'desc' },
+          },
         },
       },
     },

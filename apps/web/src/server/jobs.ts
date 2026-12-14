@@ -21,7 +21,11 @@ export interface JobReport {
  */
 export async function runJobs(
   db: PrismaClient,
-  { transport, now = new Date(), only }: { transport: MailTransport | null; now?: Date; only?: JobName[] },
+  {
+    transport,
+    now = new Date(),
+    only,
+  }: { transport: MailTransport | null; now?: Date; only?: JobName[] },
 ): Promise<JobReport[]> {
   const jobs: [JobName, () => Promise<unknown>][] = [
     ['unverified_cleanup', () => removeUnverifiedApplications(db, now)],
@@ -36,7 +40,12 @@ export async function runJobs(
       reports.push({ name, ok: true, result: await run(), ms: Date.now() - started });
     } catch (error) {
       console.error(`job ${name} failed`, error);
-      reports.push({ name, ok: false, error: error instanceof Error ? error.message : String(error), ms: Date.now() - started });
+      reports.push({
+        name,
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+        ms: Date.now() - started,
+      });
     }
   }
   return reports;

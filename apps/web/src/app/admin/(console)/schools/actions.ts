@@ -48,7 +48,9 @@ export async function approveAction(_: ActionState, form: FormData): Promise<Act
   const opts = await options();
   return attempt(id(form), async () => {
     const r = await approveRegistration(db(), id(form), version(form), opts);
-    return r.alreadyApproved ? 'This school was already approved.' : 'Approved. The trial has started and the school has been emailed.';
+    return r.alreadyApproved
+      ? 'This school was already approved.'
+      : 'Approved. The trial has started and the school has been emailed.';
   });
 }
 
@@ -92,7 +94,8 @@ export async function suspendAction(_: ActionState, form: FormData): Promise<Act
   const opts = await options();
   const suspend = form.get('suspend') === 'true';
   const reason = String(form.get('reason') ?? '');
-  if (suspend && reason.trim().length < 5) return { error: 'Write why the school is being suspended.' };
+  if (suspend && reason.trim().length < 5)
+    return { error: 'Write why the school is being suspended.' };
   return attempt(id(form), async () => {
     await setSchoolSuspended(db(), String(form.get('tenantId') ?? ''), suspend, reason, opts);
     return suspend ? 'School suspended. Its users have been signed out.' : 'School reactivated.';
@@ -101,6 +104,9 @@ export async function suspendAction(_: ActionState, form: FormData): Promise<Act
 
 export async function markNotificationsRead(): Promise<void> {
   const session = await requireAdmin();
-  await db().notification.updateMany({ where: { userId: session.userId, readAt: null }, data: { readAt: new Date() } });
+  await db().notification.updateMany({
+    where: { userId: session.userId, readAt: null },
+    data: { readAt: new Date() },
+  });
   revalidatePath('/admin');
 }

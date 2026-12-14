@@ -13,7 +13,12 @@ export const SCHOOL_COOKIE = 'tl_school';
  * admin console's cookie is sent only to /admin, and a school's only to
  * /<slug>. A browser therefore never sends one school's session to another.
  */
-export async function setSessionCookie(name: string, path: string, token: string, maxAgeSeconds: number) {
+export async function setSessionCookie(
+  name: string,
+  path: string,
+  token: string,
+  maxAgeSeconds: number,
+) {
   (await cookies()).set(name, token, {
     httpOnly: true,
     secure: secure(),
@@ -28,7 +33,13 @@ export async function readCookie(name: string): Promise<string | undefined> {
 }
 
 export async function clearSessionCookie(name: string, path: string) {
-  (await cookies()).set(name, '', { httpOnly: true, secure: secure(), sameSite: 'lax', path, maxAge: 0 });
+  (await cookies()).set(name, '', {
+    httpOnly: true,
+    secure: secure(),
+    sameSite: 'lax',
+    path,
+    maxAge: 0,
+  });
 }
 
 /** The visitor's address, browser and host, for audit records and sign-in history. */

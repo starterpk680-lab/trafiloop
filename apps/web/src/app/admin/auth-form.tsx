@@ -6,7 +6,14 @@ import { Input, Label } from '@trafiloop/ui/components/input';
 import { useActionState, type ReactNode } from 'react';
 import type { FormState } from './auth-actions';
 
-type Field = { name: string; label: string; type?: string; autoComplete?: string; inputMode?: 'numeric'; hint?: string };
+type Field = {
+  name: string;
+  label: string;
+  type?: string;
+  autoComplete?: string;
+  inputMode?: 'numeric';
+  hint?: string;
+};
 
 /** A small form posting to a server action, showing its error. */
 export function AuthForm({

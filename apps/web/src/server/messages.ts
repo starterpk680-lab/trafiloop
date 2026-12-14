@@ -19,7 +19,8 @@ export async function notify(
     await db.notification.create({ data: { ...input, tenantId: input.tenantId ?? null } });
     return true;
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return false;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+      return false;
     throw error;
   }
 }
@@ -44,7 +45,11 @@ export async function audit(
   context: RequestContext = {},
 ): Promise<void> {
   const json = (v: unknown) =>
-    v === undefined ? undefined : (JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x))) as Prisma.InputJsonValue);
+    v === undefined
+      ? undefined
+      : (JSON.parse(
+          JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x)),
+        ) as Prisma.InputJsonValue);
   await db.auditLog.create({
     data: {
       actorUserId: entry.actorUserId ?? null,

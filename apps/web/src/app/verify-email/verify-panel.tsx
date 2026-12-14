@@ -19,8 +19,8 @@ export function VerifyPanel({ token }: { token: string }) {
         <CheckCircle2 className="size-10 text-emerald-600" aria-hidden />
         <h1 className="mt-4 text-3xl font-semibold tracking-tight">Registration received</h1>
         <p className="mt-3 text-muted-foreground">
-          Your registration has been received successfully. Your trial will begin after your school is approved by
-          our Super Admin team.
+          Your registration has been received successfully. Your trial will begin after your school
+          is approved by our Super Admin team.
         </p>
         <p className="mt-3 text-muted-foreground">
           We will email you when {result.schoolName} is approved, with the link to your workspace.

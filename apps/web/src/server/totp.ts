@@ -62,6 +62,12 @@ export function verifyTotp(secret: string, code: string, time = Date.now()): boo
 
 export function otpauthUrl(secret: string, account: string, issuer = 'Trafiloop'): string {
   const label = encodeURIComponent(`${issuer}:${account}`);
-  const params = new URLSearchParams({ secret, issuer, algorithm: 'SHA1', digits: '6', period: '30' });
+  const params = new URLSearchParams({
+    secret,
+    issuer,
+    algorithm: 'SHA1',
+    digits: '6',
+    period: '30',
+  });
   return `otpauth://totp/${label}?${params}`;
 }

@@ -9,7 +9,8 @@ export const PRIVACY_VERSION = '2026-12-14';
 
 export const PASSWORD_MIN_LENGTH = 10;
 
-const text = (max: number) => z.string().trim().min(1, 'Required').max(max, `At most ${max} characters`);
+const text = (max: number) =>
+  z.string().trim().min(1, 'Required').max(max, `At most ${max} characters`);
 const optionalText = (max: number) =>
   z
     .string()
@@ -17,11 +18,7 @@ const optionalText = (max: number) =>
     .max(max, `At most ${max} characters`)
     .transform((v) => (v === '' ? undefined : v))
     .optional();
-const email = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .pipe(z.email('Enter a valid email address').max(254));
+const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address').max(254));
 const phone = z
   .string()
   .trim()

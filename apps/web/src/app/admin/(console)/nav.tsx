@@ -25,7 +25,9 @@ export function AdminNav() {
             href={href}
             aria-current={active ? 'page' : undefined}
             className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-2 ${
-              active ? 'bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              active
+                ? 'bg-primary/10 font-medium text-primary'
+                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
             }`}
           >
             <Icon className="size-4" aria-hidden />
@@ -40,14 +42,16 @@ export function AdminNav() {
 /** Polls for unread notifications once a minute and shows the count. */
 export function NotificationBell({ initial }: { initial: number }) {
   return (
-    <Link href="/admin#notifications" className="relative inline-flex items-center text-muted-foreground hover:text-foreground">
+    <Link
+      href="/admin#notifications"
+      className="relative inline-flex items-center text-muted-foreground hover:text-foreground"
+    >
       <Bell className="size-5" aria-hidden />
       <span className="sr-only">Notifications</span>
       <UnreadCount initial={initial} />
     </Link>
   );
 }
-
 
 function UnreadCount({ initial }: { initial: number }) {
   const [count, setCount] = useState(initial);

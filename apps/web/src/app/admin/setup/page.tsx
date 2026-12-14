@@ -31,7 +31,12 @@ export default async function AdminSetupPage() {
         action={adminSetup}
         submit="Create Super Admin"
         fields={[
-          { name: 'token', label: 'Setup token', type: 'password', hint: 'The value of ADMIN_SETUP_TOKEN' },
+          {
+            name: 'token',
+            label: 'Setup token',
+            type: 'password',
+            hint: 'The value of ADMIN_SETUP_TOKEN',
+          },
           { name: 'name', label: 'Your name', autoComplete: 'name' },
           { name: 'email', label: 'Email', type: 'email', autoComplete: 'username' },
           {

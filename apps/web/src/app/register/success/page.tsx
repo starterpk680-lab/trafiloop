@@ -14,8 +14,9 @@ export default async function RegisterSuccessPage({ searchParams }: Props) {
       <MailCheck className="size-10 text-primary" aria-hidden />
       <h1 className="mt-4 text-3xl font-semibold tracking-tight">Check your email</h1>
       <p className="mt-3 text-muted-foreground">
-        We sent a verification link to {email ? <strong className="text-foreground">{email}</strong> : 'your email'}.
-        Open it to confirm the address. Your application goes to our review team as soon as you do.
+        We sent a verification link to{' '}
+        {email ? <strong className="text-foreground">{email}</strong> : 'your email'}. Open it to
+        confirm the address. Your application goes to our review team as soon as you do.
       </p>
       <ol className="mt-8 space-y-4 text-sm">
         <li className="flex gap-3">
@@ -25,8 +26,8 @@ export default async function RegisterSuccessPage({ searchParams }: Props) {
           <StepNumber n={2} /> Our team reviews your institute&apos;s details.
         </li>
         <li className="flex gap-3">
-          <StepNumber n={3} /> Once approved, you get an email with your workspace address, and your 7-day free trial
-          starts.
+          <StepNumber n={3} /> Once approved, you get an email with your workspace address, and your
+          7-day free trial starts.
         </li>
       </ol>
       <div className="mt-10 rounded-xl border bg-card p-6">

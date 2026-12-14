@@ -21,5 +21,7 @@ export function Label({
   as: Component = 'label',
   ...props
 }: React.ComponentProps<'label'> & { as?: 'label' | 'span' }) {
-  return <Component className={cn('block text-sm font-medium leading-none', className)} {...props} />;
+  return (
+    <Component className={cn('block text-sm font-medium leading-none', className)} {...props} />
+  );
 }

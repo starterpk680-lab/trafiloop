@@ -22,18 +22,21 @@ export function Alert({
   return <div role="status" className={cn(alertVariants({ tone }), className)} {...props} />;
 }
 
-const badgeVariants = cva('inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium', {
-  variants: {
-    tone: {
-      neutral: 'bg-muted text-muted-foreground',
-      info: 'bg-primary/10 text-primary',
-      success: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-      warning: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
-      danger: 'bg-destructive/15 text-destructive',
+const badgeVariants = cva(
+  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+  {
+    variants: {
+      tone: {
+        neutral: 'bg-muted text-muted-foreground',
+        info: 'bg-primary/10 text-primary',
+        success: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+        warning: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+        danger: 'bg-destructive/15 text-destructive',
+      },
     },
+    defaultVariants: { tone: 'neutral' },
   },
-  defaultVariants: { tone: 'neutral' },
-});
+);
 
 export function Badge({
   className,

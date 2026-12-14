@@ -51,26 +51,44 @@ describe.skipIf(!testDbUrl)('school registration', async () => {
     expect(tenant.profile?.estimatedStudents).toBe(450);
     expect(tenant.settings?.timezone).toBe('Asia/Karachi');
     expect(tenant.reservations).toMatchObject([{ slug: result.slug, reservationStatus: 'held' }]);
-    expect(tenant.roles.map((r) => r.key).sort()).toEqual(['accountant', 'admin', 'school_owner', 'teacher']);
+    expect(tenant.roles.map((r) => r.key).sort()).toEqual([
+      'accountant',
+      'admin',
+      'school_owner',
+      'teacher',
+    ]);
     expect(tenant.memberships).toMatchObject([{ status: 'invited' }]);
-    expect(tenant.registrations).toMatchObject([{ approvalStatus: 'pending_verification', emailVerified: false }]);
+    expect(tenant.registrations).toMatchObject([
+      { approvalStatus: 'pending_verification', emailVerified: false },
+    ]);
     expect(tenant.subscriptions).toMatchObject([
-      { status: 'pending_activation', trialStatus: 'pending_activation', trialStartAt: null, trialEndAt: null },
+      {
+        status: 'pending_activation',
+        trialStatus: 'pending_activation',
+        trialStartAt: null,
+        trialEndAt: null,
+      },
     ]);
     const user = await db.user.findUniqueOrThrow({ where: { email: result.email } });
     expect(user.passwordHash.startsWith('scrypt$')).toBe(true);
     expect(user.emailVerifiedAt).toBeNull();
-    expect(await db.emailOutbox.count({ where: { toEmail: result.email, template: 'verify_email' } })).toBe(1);
+    expect(
+      await db.emailOutbox.count({ where: { toEmail: result.email, template: 'verify_email' } }),
+    ).toBe(1);
   });
 
   it('refuses an email that already has an account', async () => {
     const first = await register();
-    await expect(register({ adminEmail: first.email })).rejects.toMatchObject({ problem: 'email_taken' });
+    await expect(register({ adminEmail: first.email })).rejects.toMatchObject({
+      problem: 'email_taken',
+    });
   });
 
   it('refuses an address another school holds (Test 8)', async () => {
     const first = await register();
-    await expect(register({ slug: first.slug.toUpperCase() })).rejects.toBeInstanceOf(RegistrationError);
+    await expect(register({ slug: first.slug.toUpperCase() })).rejects.toBeInstanceOf(
+      RegistrationError,
+    );
     await expect(register({ slug: first.slug })).rejects.toMatchObject({ problem: 'slug_taken' });
   });
 
@@ -88,18 +106,34 @@ describe.skipIf(!testDbUrl)('school registration', async () => {
       const token = await latestVerifyToken(db, result.email);
       await verifyEmail(db, token, { appUrl: APP_URL });
 
-      const registration = await db.schoolRegistration.findUniqueOrThrow({ where: { id: result.registrationId } });
+      const registration = await db.schoolRegistration.findUniqueOrThrow({
+        where: { id: result.registrationId },
+      });
       expect(registration).toMatchObject({ approvalStatus: 'pending', emailVerified: true });
       const tenant = await db.tenant.findUniqueOrThrow({ where: { id: result.tenantId } });
       expect(tenant.status).toBe('pending_approval');
-      const subscription = await db.subscription.findFirstOrThrow({ where: { tenantId: tenant.id } });
+      const subscription = await db.subscription.findFirstOrThrow({
+        where: { tenantId: tenant.id },
+      });
       expect(subscription.trialStartAt).toBeNull();
 
-      expect(await db.emailOutbox.count({ where: { template: 'registration_received', toEmail: result.email } })).toBe(1);
-      expect(await db.emailOutbox.count({ where: { template: 'admin_new_application', toEmail: admin.email } })).toBe(1);
-      expect(await db.notification.count({ where: { userId: admin.id, type: 'application.new' } })).toBe(1);
+      expect(
+        await db.emailOutbox.count({
+          where: { template: 'registration_received', toEmail: result.email },
+        }),
+      ).toBe(1);
+      expect(
+        await db.emailOutbox.count({
+          where: { template: 'admin_new_application', toEmail: admin.email },
+        }),
+      ).toBe(1);
+      expect(
+        await db.notification.count({ where: { userId: admin.id, type: 'application.new' } }),
+      ).toBe(1);
 
-      await expect(verifyEmail(db, token, { appUrl: APP_URL })).rejects.toMatchObject({ problem: 'used' });
+      await expect(verifyEmail(db, token, { appUrl: APP_URL })).rejects.toMatchObject({
+        problem: 'used',
+      });
     } finally {
       await db.emailOutbox.deleteMany({ where: { toEmail: admin.email } });
       await db.user.delete({ where: { id: admin.id } });
@@ -117,7 +151,9 @@ describe.skipIf(!testDbUrl)('school registration', async () => {
     await resendVerification(db, result.email, { appUrl: APP_URL });
     const fresh = await latestVerifyToken(db, result.email);
     expect(fresh).not.toBe(token);
-    await expect(verifyEmail(db, fresh, { appUrl: APP_URL })).resolves.toMatchObject({ slug: result.slug });
+    await expect(verifyEmail(db, fresh, { appUrl: APP_URL })).resolves.toMatchObject({
+      slug: result.slug,
+    });
   });
 
   it('removes unverified applications after the deadline and frees the address', async () => {

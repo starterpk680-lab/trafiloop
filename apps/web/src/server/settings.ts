@@ -8,7 +8,13 @@ type SettingValue<K extends PlatformSettingKey> = (typeof PLATFORM_SETTING_DEFAU
 export async function getSetting<K extends PlatformSettingKey>(
   db: Db,
   key: K,
-): Promise<SettingValue<K> extends boolean ? boolean : SettingValue<K> extends number ? number : SettingValue<K>> {
+): Promise<
+  SettingValue<K> extends boolean
+    ? boolean
+    : SettingValue<K> extends number
+      ? number
+      : SettingValue<K>
+> {
   const row = await db.platformSetting.findUnique({ where: { key } });
   const fallback = PLATFORM_SETTING_DEFAULTS[key].value;
   const value = row?.value ?? fallback;

@@ -1,9 +1,4 @@
-import {
-  Prisma,
-  reserveSlug,
-  SlugUnavailableError,
-  type PrismaClient,
-} from '@trafiloop/db';
+import { Prisma, reserveSlug, SlugUnavailableError, type PrismaClient } from '@trafiloop/db';
 import {
   DEFAULT_ROLE_TEMPLATES,
   OWNER_ROLE_KEY,
@@ -94,7 +89,11 @@ export async function registerSchool(
             },
           },
           settings: {
-            create: { language: input.language, currency: input.currency, timezone: input.timezone },
+            create: {
+              language: input.language,
+              currency: input.currency,
+              timezone: input.timezone,
+            },
           },
         },
       });
@@ -410,7 +409,9 @@ export async function removeUnverifiedApplications(
       // Memberships point at roles, which refuse deletion while in use, so clear them first.
       await tx.schoolMembership.deleteMany({ where: { tenantId: registration.tenantId } });
       await tx.tenant.delete({ where: { id: registration.tenantId } });
-      const others = await tx.schoolMembership.count({ where: { userId: registration.adminUserId } });
+      const others = await tx.schoolMembership.count({
+        where: { userId: registration.adminUserId },
+      });
       const user = await tx.user.findUnique({ where: { id: registration.adminUserId } });
       if (user && others === 0 && !user.isPlatformAdmin && !user.emailVerifiedAt) {
         await tx.user.delete({ where: { id: user.id } });

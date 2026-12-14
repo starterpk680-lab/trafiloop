@@ -25,7 +25,10 @@ async function handle(request: Request): Promise<Response> {
   running = true;
   try {
     const jobs = await runJobs(db(), { transport: mailTransport() });
-    return Response.json({ ok: jobs.every((j) => j.ok), jobs }, { headers: { 'cache-control': 'no-store' } });
+    return Response.json(
+      { ok: jobs.every((j) => j.ok), jobs },
+      { headers: { 'cache-control': 'no-store' } },
+    );
   } finally {
     running = false;
   }

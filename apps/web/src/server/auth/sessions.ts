@@ -51,11 +51,15 @@ export async function findSession(
   now = new Date(),
 ): Promise<ActiveSession | null> {
   if (!token || token.length > 100) return null;
-  const session = await db.session.findUnique({ where: { tokenHash: sha256(token) }, include: { user: true } });
+  const session = await db.session.findUnique({
+    where: { tokenHash: sha256(token) },
+    include: { user: true },
+  });
   if (!session || session.revokedAt || session.expiresAt <= now) return null;
   if (session.tenantId !== scope.tenantId) return null;
   if (session.user.accountStatus !== 'active') return null;
-  if (session.user.passwordChangedAt && session.user.passwordChangedAt > session.createdAt) return null;
+  if (session.user.passwordChangedAt && session.user.passwordChangedAt > session.createdAt)
+    return null;
   if (now.getTime() - session.lastSeenAt.getTime() > TOUCH_EVERY_MS) {
     await db.session.update({ where: { id: session.id }, data: { lastSeenAt: now } });
   }
@@ -64,15 +68,23 @@ export async function findSession(
 
 export async function revokeSession(db: PrismaClient, token: string | undefined): Promise<void> {
   if (!token) return;
-  await db.session.updateMany({ where: { tokenHash: sha256(token), revokedAt: null }, data: { revokedAt: new Date() } });
+  await db.session.updateMany({
+    where: { tokenHash: sha256(token), revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
 }
 
 export async function revokeAllSessions(db: PrismaClient, userId: string): Promise<void> {
-  await db.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+  await db.session.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
 }
 
 export async function removeExpiredSessions(db: PrismaClient, now = new Date()): Promise<number> {
   const old = new Date(now.getTime() - 30 * 86_400_000);
-  const result = await db.session.deleteMany({ where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: old } }] } });
+  const result = await db.session.deleteMany({
+    where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: old } }] },
+  });
   return result.count;
 }

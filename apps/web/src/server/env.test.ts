@@ -22,8 +22,8 @@ describe('parseEnv', () => {
 
   it('requires the cron secret in production', () => {
     expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/CRON_SECRET/);
-    expect(parseEnv({ ...valid, NODE_ENV: 'production', CRON_SECRET: 'c'.repeat(24) })).toMatchObject(
-      { CRON_SECRET: 'c'.repeat(24) },
-    );
+    expect(
+      parseEnv({ ...valid, NODE_ENV: 'production', CRON_SECRET: 'c'.repeat(24) }),
+    ).toMatchObject({ CRON_SECRET: 'c'.repeat(24) });
   });
 });

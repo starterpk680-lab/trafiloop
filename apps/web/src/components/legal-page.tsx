@@ -1,7 +1,15 @@
 import type { ReactNode } from 'react';
 import { PublicShell } from './site-chrome';
 
-export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
+export function LegalPage({
+  title,
+  updated,
+  children,
+}: {
+  title: string;
+  updated: string;
+  children: ReactNode;
+}) {
   return (
     <PublicShell wide>
       <article className="mx-auto max-w-3xl">

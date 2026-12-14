@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { decrypt, encrypt, hashPassword, needsRehash, randomToken, sha256, verifyPassword } from './crypto';
+import {
+  decrypt,
+  encrypt,
+  hashPassword,
+  needsRehash,
+  randomToken,
+  sha256,
+  verifyPassword,
+} from './crypto';
 import { base32Decode, base32Encode, totpCode, verifyTotp } from './totp';
 
 describe('passwords', () => {

@@ -17,7 +17,11 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['key'];
 
-export default async function TrialsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+export default async function TrialsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
   await requireAdmin();
   const requested = (await searchParams).status;
   const status: Tab = TABS.some((t) => t.key === requested) ? (requested as Tab) : 'trialing';
@@ -26,14 +30,19 @@ export default async function TrialsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageTitle title="Trials and subscriptions" description="Watch trials as they run out, and see who is in grace, expired or paying." />
+      <PageTitle
+        title="Trials and subscriptions"
+        description="Watch trials as they run out, and see who is in grace, expired or paying."
+      />
       <div className="mb-4 flex gap-1 overflow-x-auto border-b">
         {TABS.map((t) => (
           <Link
             key={t.key}
             href={`?status=${t.key}`}
             className={`shrink-0 border-b-2 px-3 py-2 text-sm ${
-              status === t.key ? 'border-primary font-medium' : 'border-transparent text-muted-foreground hover:text-foreground'
+              status === t.key
+                ? 'border-primary font-medium'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
             {t.label}
@@ -63,7 +72,10 @@ export default async function TrialsPage({ searchParams }: { searchParams: Promi
                   <tr key={s.id}>
                     <td className="px-4 py-3">
                       {reg ? (
-                        <Link href={`/admin/schools/${reg.id}`} className="font-medium hover:underline">
+                        <Link
+                          href={`/admin/schools/${reg.id}`}
+                          className="font-medium hover:underline"
+                        >
                           {s.tenant.displayName}
                         </Link>
                       ) : (
@@ -77,11 +89,17 @@ export default async function TrialsPage({ searchParams }: { searchParams: Promi
                     <td className="px-4 py-3">
                       <SubscriptionBadge status={s.status} />
                     </td>
-                    <td className="px-4 py-3">{s.trialEndAt ? formatDate(s.trialEndAt, s.tenant.timezone) : '-'}</td>
-                    <td className={`px-4 py-3 tabular-nums ${s.status === 'trialing' && left !== null && left <= 3 ? 'font-semibold text-amber-600' : ''}`}>
+                    <td className="px-4 py-3">
+                      {s.trialEndAt ? formatDate(s.trialEndAt, s.tenant.timezone) : '-'}
+                    </td>
+                    <td
+                      className={`px-4 py-3 tabular-nums ${s.status === 'trialing' && left !== null && left <= 3 ? 'font-semibold text-amber-600' : ''}`}
+                    >
                       {s.status === 'trialing' && left !== null ? left : '-'}
                     </td>
-                    <td className="px-4 py-3">{s.currentPeriodEnd ? formatDate(s.currentPeriodEnd, s.tenant.timezone) : '-'}</td>
+                    <td className="px-4 py-3">
+                      {s.currentPeriodEnd ? formatDate(s.currentPeriodEnd, s.tenant.timezone) : '-'}
+                    </td>
                   </tr>
                 );
               })}

@@ -1,6 +1,11 @@
 /** "21 December 2026", in the school's own time zone. */
 export function formatDate(date: Date, timeZone = 'UTC', locale = 'en-GB'): string {
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone }).format(date);
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone,
+  }).format(date);
 }
 
 /** "21 Dec 2026, 14:05", in the given time zone. */

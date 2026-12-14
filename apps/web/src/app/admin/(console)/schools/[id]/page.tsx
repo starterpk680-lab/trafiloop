@@ -13,7 +13,12 @@ import { DecisionPanel, NoteForm } from './decision-panel';
 
 export const metadata = { title: 'Application' };
 
-const typeLabel = { school: 'School', academy: 'Academy', center: 'Learning center', coaching: 'Coaching institute' } as const;
+const typeLabel = {
+  school: 'School',
+  academy: 'Academy',
+  center: 'Learning center',
+  coaching: 'Coaching institute',
+} as const;
 
 export default async function SchoolDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
@@ -35,7 +40,8 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ i
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{r.schoolName}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {typeLabel[tenant.type]} in {r.city}, {countryName(r.country)} · applied {formatDateTime(r.createdAt)}
+            {typeLabel[tenant.type]} in {r.city}, {countryName(r.country)} · applied{' '}
+            {formatDateTime(r.createdAt)}
           </p>
         </div>
         <div className="flex gap-2">
@@ -64,7 +70,18 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ i
                 ['Shown as', tenant.displayName],
                 ['Type', typeLabel[tenant.type]],
                 ['Registration number', tenant.profile?.registrationNumber ?? '-'],
-                ['Address', [tenant.profile?.addressLine, r.city, tenant.profile?.stateProvince, tenant.profile?.postalCode, countryName(r.country)].filter(Boolean).join(', ')],
+                [
+                  'Address',
+                  [
+                    tenant.profile?.addressLine,
+                    r.city,
+                    tenant.profile?.stateProvince,
+                    tenant.profile?.postalCode,
+                    countryName(r.country),
+                  ]
+                    .filter(Boolean)
+                    .join(', '),
+                ],
                 ['Phone', tenant.profile?.phone ?? '-'],
                 ['Email', tenant.profile?.email ?? '-'],
                 ['Website', tenant.profile?.website ?? '-'],
@@ -79,9 +96,15 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ i
               rows={[
                 ['Name', r.administratorName],
                 ['Designation', r.designation],
-                ['Email', `${r.administratorEmail}${r.adminUser.emailVerifiedAt ? ' (confirmed)' : ' (not confirmed)'}`],
+                [
+                  'Email',
+                  `${r.administratorEmail}${r.adminUser.emailVerifiedAt ? ' (confirmed)' : ' (not confirmed)'}`,
+                ],
                 ['Mobile', r.phone],
-                ['Last sign-in', r.adminUser.lastLoginAt ? formatDateTime(r.adminUser.lastLoginAt) : 'Never'],
+                [
+                  'Last sign-in',
+                  r.adminUser.lastLoginAt ? formatDateTime(r.adminUser.lastLoginAt) : 'Never',
+                ],
               ]}
             />
           </Panel>
@@ -91,7 +114,10 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ i
               rows={[
                 ['Address', workspace],
                 ['Workspace status', tenant.status.replace('_', ' ')],
-                ['Language', LANGUAGES[tenant.language as keyof typeof LANGUAGES] ?? tenant.language],
+                [
+                  'Language',
+                  LANGUAGES[tenant.language as keyof typeof LANGUAGES] ?? tenant.language,
+                ],
                 ['Currency', tenant.currency],
                 ['Time zone', tenant.timezone],
                 ['Terms accepted', `${r.termsVersion}, ${formatDateTime(r.termsAcceptedAt)}`],
@@ -106,15 +132,32 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ i
                 rows={[
                   ['Plan', sub.plan.name],
                   ['Status', sub.status],
-                  ['Trial', sub.trialStartAt ? `${formatDate(sub.trialStartAt, tenant.timezone)} to ${formatDate(sub.trialEndAt!, tenant.timezone)} (${sub.trialDays} days)` : '-'],
-                  ['Days left', sub.status === 'trialing' && sub.trialEndAt ? String(daysLeft(sub.trialEndAt)) : '-'],
-                  ['Grace ends', sub.graceEndAt ? formatDate(sub.graceEndAt, tenant.timezone) : '-'],
-                  ['Paid until', sub.currentPeriodEnd ? formatDate(sub.currentPeriodEnd, tenant.timezone) : '-'],
+                  [
+                    'Trial',
+                    sub.trialStartAt
+                      ? `${formatDate(sub.trialStartAt, tenant.timezone)} to ${formatDate(sub.trialEndAt!, tenant.timezone)} (${sub.trialDays} days)`
+                      : '-',
+                  ],
+                  [
+                    'Days left',
+                    sub.status === 'trialing' && sub.trialEndAt
+                      ? String(daysLeft(sub.trialEndAt))
+                      : '-',
+                  ],
+                  [
+                    'Grace ends',
+                    sub.graceEndAt ? formatDate(sub.graceEndAt, tenant.timezone) : '-',
+                  ],
+                  [
+                    'Paid until',
+                    sub.currentPeriodEnd ? formatDate(sub.currentPeriodEnd, tenant.timezone) : '-',
+                  ],
                 ]}
               />
               {tenant.invoices.length > 0 && (
                 <p className="mt-3 text-sm text-muted-foreground">
-                  {tenant.invoices.length} invoice{tenant.invoices.length === 1 ? '' : 's'}, latest {tenant.invoices[0]!.number} ({tenant.invoices[0]!.status}).
+                  {tenant.invoices.length} invoice{tenant.invoices.length === 1 ? '' : 's'}, latest{' '}
+                  {tenant.invoices[0]!.number} ({tenant.invoices[0]!.status}).
                 </p>
               )}
             </Panel>
@@ -130,7 +173,10 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ i
                       <span className="font-medium">{h.action.replace(/[._]/g, ' ')}</span>
                       {h.actor && <span className="text-muted-foreground"> by {h.actor.name}</span>}
                     </p>
-                    <p className="text-xs text-muted-foreground">{formatDateTime(h.createdAt)}{h.ipAddress ? ` · ${h.ipAddress}` : ''}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDateTime(h.createdAt)}
+                      {h.ipAddress ? ` · ${h.ipAddress}` : ''}
+                    </p>
                   </div>
                 </li>
               ))}
@@ -155,7 +201,9 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ i
               </p>
             )}
             {r.approvalStatus === 'pending_verification' && (
-              <p className="text-sm text-muted-foreground">The applicant has not confirmed their email yet, so there is nothing to decide.</p>
+              <p className="text-sm text-muted-foreground">
+                The applicant has not confirmed their email yet, so there is nothing to decide.
+              </p>
             )}
           </Panel>
           <Panel title="Internal notes">

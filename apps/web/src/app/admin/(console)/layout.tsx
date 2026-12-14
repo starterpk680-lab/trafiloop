@@ -6,7 +6,10 @@ import { db } from '@/server/db';
 import { adminLogout } from '../auth-actions';
 import { AdminNav, NotificationBell } from './nav';
 
-export const metadata: Metadata = { title: { default: 'Admin', template: '%s · Admin · Trafiloop' }, robots: { index: false } };
+export const metadata: Metadata = {
+  title: { default: 'Admin', template: '%s · Admin · Trafiloop' },
+  robots: { index: false },
+};
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
@@ -18,7 +21,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <Logo />
-            <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Super Admin</span>
+            <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+              Super Admin
+            </span>
           </div>
           <div className="flex items-center gap-5 text-sm">
             <NotificationBell initial={unread} />

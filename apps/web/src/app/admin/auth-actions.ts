@@ -3,7 +3,13 @@
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import { adminSessionAnyStage } from '@/server/auth/admin';
-import { ADMIN_COOKIE, clearSessionCookie, readCookie, requestContext, setSessionCookie } from '@/server/auth/cookies';
+import {
+  ADMIN_COOKIE,
+  clearSessionCookie,
+  readCookie,
+  requestContext,
+  setSessionCookie,
+} from '@/server/auth/cookies';
 import { checkPassword, LOGIN_MESSAGES } from '@/server/auth/login';
 import { ADMIN_SESSION_HOURS, createSession, revokeSession } from '@/server/auth/sessions';
 import { safeEqual } from '@/server/crypto';
@@ -17,17 +23,27 @@ export type FormState = { error?: string } | undefined;
 
 export async function adminLogin(_: FormState, form: FormData): Promise<FormState> {
   const context = await requestContext();
-  if (!loginLimiter.take(context.ip)) return { error: 'Too many attempts from your network. Wait 15 minutes.' };
+  if (!loginLimiter.take(context.ip))
+    return { error: 'Too many attempts from your network. Wait 15 minutes.' };
   const email = String(form.get('email') ?? '');
   const password = String(form.get('password') ?? '');
-  const result = await checkPassword(db(), { email, password, host: `${context.host}/admin` }, context);
+  const result = await checkPassword(
+    db(),
+    { email, password, host: `${context.host}/admin` },
+    context,
+  );
   // School owners use their school's own sign-in page, so a non-admin gets the same answer as a wrong password.
   if (!result.ok || !result.user.isPlatformAdmin) {
     return { error: result.ok ? LOGIN_MESSAGES.invalid : LOGIN_MESSAGES[result.problem] };
   }
   const { token } = await createSession(
     db(),
-    { userId: result.user.id, tenantId: null, host: context.host, lifetimeMs: ADMIN_SESSION_HOURS * 3_600_000 },
+    {
+      userId: result.user.id,
+      tenantId: null,
+      host: context.host,
+      lifetimeMs: ADMIN_SESSION_HOURS * 3_600_000,
+    },
     context,
   );
   await setSessionCookie(ADMIN_COOKIE, '/admin', token, ADMIN_SESSION_HOURS * 3600);
@@ -38,12 +54,20 @@ export async function adminMfa(_: FormState, form: FormData): Promise<FormState>
   const session = await adminSessionAnyStage();
   if (!session) redirect('/admin/login');
   const context = await requestContext();
-  const outcome = await completeMfa(db(), session.id, session.user, String(form.get('code') ?? ''), env().APP_SECRET, context);
+  const outcome = await completeMfa(
+    db(),
+    session.id,
+    session.user,
+    String(form.get('code') ?? ''),
+    env().APP_SECRET,
+    context,
+  );
   if (outcome === 'ended') {
     await clearSessionCookie(ADMIN_COOKIE, '/admin');
     return { error: 'Too many wrong codes. Sign in again.' };
   }
-  if (outcome === 'wrong') return { error: 'That code is not right. Check your authenticator app and try again.' };
+  if (outcome === 'wrong')
+    return { error: 'That code is not right. Check your authenticator app and try again.' };
   redirect('/admin');
 }
 
@@ -62,7 +86,8 @@ const setupSchema = z.object({
 
 export async function adminSetup(_: FormState, form: FormData): Promise<FormState> {
   const expected = env().ADMIN_SETUP_TOKEN;
-  if (!expected) return { error: 'Setup is switched off. Set ADMIN_SETUP_TOKEN on the server to use it.' };
+  if (!expected)
+    return { error: 'Setup is switched off. Set ADMIN_SETUP_TOKEN on the server to use it.' };
   const parsed = setupSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: 'Fill in every field with a valid name and email.' };
   if (!safeEqual(parsed.data.token, expected)) return { error: 'The setup token is not right.' };

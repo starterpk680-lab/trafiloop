@@ -24,7 +24,8 @@ export async function createFirstAdmin(
   if (!passwordSchema.safeParse(input.password).success) throw new SetupError('weak_password');
   const passwordHash = await hashPassword(input.password);
   return db.$transaction(async (tx) => {
-    if ((await tx.user.count({ where: { isPlatformAdmin: true } })) > 0) throw new SetupError('already_done');
+    if ((await tx.user.count({ where: { isPlatformAdmin: true } })) > 0)
+      throw new SetupError('already_done');
     const email = input.email.trim().toLowerCase();
     if (await tx.user.findUnique({ where: { email } })) throw new SetupError('email_taken');
     const user = await tx.user.create({
@@ -36,7 +37,16 @@ export async function createFirstAdmin(
         isPlatformAdmin: true,
       },
     });
-    await audit(tx, { actorUserId: user.id, action: 'admin.created_first', entityType: 'user', entityId: user.id }, context);
+    await audit(
+      tx,
+      {
+        actorUserId: user.id,
+        action: 'admin.created_first',
+        entityType: 'user',
+        entityId: user.id,
+      },
+      context,
+    );
     return user;
   });
 }
@@ -59,7 +69,10 @@ export async function startMfaEnrolment(
   }
   if (!secret) {
     secret = generateTotpSecret();
-    await db.user.update({ where: { id: user.id }, data: { mfaSecret: encrypt(secret, appSecret) } });
+    await db.user.update({
+      where: { id: user.id },
+      data: { mfaSecret: encrypt(secret, appSecret) },
+    });
   }
   return { secret, url: otpauthUrl(secret, user.email) };
 }
@@ -106,8 +119,16 @@ export async function completeMfa(
   await db.session.update({ where: { id: sessionId }, data: { mfaPassed: true } });
   if (!user.mfaEnabledAt) {
     await db.user.update({ where: { id: user.id }, data: { mfaEnabledAt: now } });
-    await audit(db, { actorUserId: user.id, action: 'admin.mfa_enabled', entityType: 'user', entityId: user.id }, context);
+    await audit(
+      db,
+      { actorUserId: user.id, action: 'admin.mfa_enabled', entityType: 'user', entityId: user.id },
+      context,
+    );
   }
-  await audit(db, { actorUserId: user.id, action: 'admin.signed_in', entityType: 'user', entityId: user.id }, context);
+  await audit(
+    db,
+    { actorUserId: user.id, action: 'admin.signed_in', entityType: 'user', entityId: user.id },
+    context,
+  );
   return 'ok';
 }

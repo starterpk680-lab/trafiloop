@@ -25,7 +25,15 @@ type Props = {
 };
 
 /** The decision buttons on an application, each confirming in a dialog first. */
-export function DecisionPanel({ registrationId, tenantId, version, status, tenantStatus, schoolName, trialDays }: Props) {
+export function DecisionPanel({
+  registrationId,
+  tenantId,
+  version,
+  status,
+  tenantStatus,
+  schoolName,
+  trialDays,
+}: Props) {
   const hidden = (
     <>
       <input type="hidden" name="registrationId" value={registrationId} />
@@ -46,42 +54,91 @@ export function DecisionPanel({ registrationId, tenantId, version, status, tenan
         >
           {hidden}
           <p className="text-sm text-muted-foreground">
-            The workspace becomes active right away, the {trialDays}-day free trial starts now, and the administrator gets an
-            email with the sign-in link.
+            The workspace becomes active right away, the {trialDays}-day free trial starts now, and
+            the administrator gets an email with the sign-in link.
           </p>
         </ConfirmDialog>
       )}
       {open && (
-        <ConfirmDialog trigger="Reject" variant="destructive" title={`Reject ${schoolName}?`} action={rejectAction} confirm="Reject application">
+        <ConfirmDialog
+          trigger="Reject"
+          variant="destructive"
+          title={`Reject ${schoolName}?`}
+          action={rejectAction}
+          confirm="Reject application"
+        >
           {hidden}
           <label className="block space-y-2 text-sm">
             <span className="font-medium">Reason, sent to the applicant</span>
-            <Textarea name="reason" required minLength={5} placeholder="For example: we could not confirm the registration number." />
+            <Textarea
+              name="reason"
+              required
+              minLength={5}
+              placeholder="For example: we could not confirm the registration number."
+            />
           </label>
         </ConfirmDialog>
       )}
       {status === 'pending' && (
-        <ConfirmDialog trigger="Ask for information" variant="outline" title="What do you need from the applicant?" action={requestInfoAction} confirm="Send request">
+        <ConfirmDialog
+          trigger="Ask for information"
+          variant="outline"
+          title="What do you need from the applicant?"
+          action={requestInfoAction}
+          confirm="Send request"
+        >
           {hidden}
-          <Textarea name="message" required minLength={5} placeholder="For example: please send a copy of your school registration certificate." />
+          <Textarea
+            name="message"
+            required
+            minLength={5}
+            placeholder="For example: please send a copy of your school registration certificate."
+          />
         </ConfirmDialog>
       )}
       {status === 'info_requested' && (
-        <ConfirmDialog trigger="Back to review queue" variant="outline" title="Put this application back in the queue?" action={reopenAction} confirm="Move to queue">
+        <ConfirmDialog
+          trigger="Back to review queue"
+          variant="outline"
+          title="Put this application back in the queue?"
+          action={reopenAction}
+          confirm="Move to queue"
+        >
           {hidden}
-          <p className="text-sm text-muted-foreground">Use this when the applicant has sent what you asked for.</p>
+          <p className="text-sm text-muted-foreground">
+            Use this when the applicant has sent what you asked for.
+          </p>
         </ConfirmDialog>
       )}
       {status === 'approved' && tenantStatus === 'active' && (
-        <ConfirmDialog trigger="Suspend school" variant="destructive" title={`Suspend ${schoolName}?`} action={suspendAction} confirm="Suspend">
+        <ConfirmDialog
+          trigger="Suspend school"
+          variant="destructive"
+          title={`Suspend ${schoolName}?`}
+          action={suspendAction}
+          confirm="Suspend"
+        >
           {hidden}
           <input type="hidden" name="suspend" value="true" />
-          <p className="text-sm text-muted-foreground">Everyone at the school is signed out and nobody can sign in until you reactivate it. Data is kept.</p>
-          <Textarea name="reason" required minLength={5} placeholder="Reason, kept in the audit history" />
+          <p className="text-sm text-muted-foreground">
+            Everyone at the school is signed out and nobody can sign in until you reactivate it.
+            Data is kept.
+          </p>
+          <Textarea
+            name="reason"
+            required
+            minLength={5}
+            placeholder="Reason, kept in the audit history"
+          />
         </ConfirmDialog>
       )}
       {tenantStatus === 'suspended' && (
-        <ConfirmDialog trigger="Reactivate school" title={`Reactivate ${schoolName}?`} action={suspendAction} confirm="Reactivate">
+        <ConfirmDialog
+          trigger="Reactivate school"
+          title={`Reactivate ${schoolName}?`}
+          action={suspendAction}
+          confirm="Reactivate"
+        >
           {hidden}
           <input type="hidden" name="suspend" value="false" />
           <p className="text-sm text-muted-foreground">Users at the school can sign in again.</p>
@@ -104,7 +161,11 @@ export function NoteForm({ registrationId }: { registrationId: string }) {
       className="space-y-2"
     >
       <input type="hidden" name="registrationId" value={registrationId} />
-      <Textarea name="body" required placeholder="Add an internal note. Only Super Admins see it." />
+      <Textarea
+        name="body"
+        required
+        placeholder="Add an internal note. Only Super Admins see it."
+      />
       {state?.error && <p className="text-xs text-destructive">{state.error}</p>}
       <Button type="submit" size="sm" variant="outline" disabled={pending}>
         Add note
@@ -135,7 +196,12 @@ function ConfirmDialog({
   }, [state]);
   return (
     <>
-      <Button type="button" variant={variant} className="w-full" onClick={() => dialog.current?.showModal()}>
+      <Button
+        type="button"
+        variant={variant}
+        className="w-full"
+        onClick={() => dialog.current?.showModal()}
+      >
         {trigger}
       </Button>
       {state?.done && <Alert tone="success">{state.done}</Alert>}
@@ -151,7 +217,11 @@ function ConfirmDialog({
             <Button type="button" variant="outline" onClick={() => dialog.current?.close()}>
               Cancel
             </Button>
-            <Button type="submit" variant={variant === 'outline' ? 'default' : variant} disabled={pending}>
+            <Button
+              type="submit"
+              variant={variant === 'outline' ? 'default' : variant}
+              disabled={pending}
+            >
               {confirm}
             </Button>
           </div>

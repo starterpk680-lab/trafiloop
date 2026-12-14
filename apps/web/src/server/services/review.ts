@@ -20,7 +20,12 @@ export const REVIEW_MESSAGES: Record<ReviewProblem, string> = {
   not_ready: 'The trial plan is missing. Run the database seed first.',
 };
 
-type ReviewOptions = RequestContext & { adminId: string; appUrl: string; now?: Date; supportEmail?: string };
+type ReviewOptions = RequestContext & {
+  adminId: string;
+  appUrl: string;
+  now?: Date;
+  supportEmail?: string;
+};
 
 /** Statuses an application can be decided from. */
 const OPEN_FOR_DECISION = ['pending', 'info_requested'] as const;
@@ -50,13 +55,24 @@ export async function approveRegistration(
   const now = options.now ?? new Date();
   const current = await load(db, registrationId);
   if (current.approvalStatus === 'approved') {
-    const sub = await db.subscription.findFirst({ where: { tenantId: current.tenantId }, orderBy: { createdAt: 'asc' } });
-    return { alreadyApproved: true, trialEndAt: sub?.trialEndAt ?? null, slug: current.tenant.slug };
+    const sub = await db.subscription.findFirst({
+      where: { tenantId: current.tenantId },
+      orderBy: { createdAt: 'asc' },
+    });
+    return {
+      alreadyApproved: true,
+      trialEndAt: sub?.trialEndAt ?? null,
+      slug: current.tenant.slug,
+    };
   }
 
   return db.$transaction(async (tx) => {
     const claimed = await tx.schoolRegistration.updateMany({
-      where: { id: registrationId, version: expectedVersion, approvalStatus: { in: [...OPEN_FOR_DECISION] } },
+      where: {
+        id: registrationId,
+        version: expectedVersion,
+        approvalStatus: { in: [...OPEN_FOR_DECISION] },
+      },
       data: {
         approvalStatus: 'approved',
         reviewedById: options.adminId,
@@ -69,8 +85,15 @@ export async function approveRegistration(
     if (claimed.count === 0) {
       const fresh = await tx.schoolRegistration.findUnique({ where: { id: registrationId } });
       if (fresh?.approvalStatus === 'approved') {
-        const sub = await tx.subscription.findFirst({ where: { tenantId: current.tenantId }, orderBy: { createdAt: 'asc' } });
-        return { alreadyApproved: true, trialEndAt: sub?.trialEndAt ?? null, slug: current.tenant.slug };
+        const sub = await tx.subscription.findFirst({
+          where: { tenantId: current.tenantId },
+          orderBy: { createdAt: 'asc' },
+        });
+        return {
+          alreadyApproved: true,
+          trialEndAt: sub?.trialEndAt ?? null,
+          slug: current.tenant.slug,
+        };
       }
       throw new ReviewError(fresh && fresh.version !== expectedVersion ? 'stale' : 'wrong_status');
     }
@@ -94,7 +117,8 @@ export async function approveRegistration(
       include: { plan: true },
     });
     if (!subscription) throw new ReviewError('not_ready');
-    const trialDays = subscription.plan.trialDurationDays ?? (await getSetting(tx, 'trial.duration_days'));
+    const trialDays =
+      subscription.plan.trialDurationDays ?? (await getSetting(tx, 'trial.duration_days'));
     const trialEndAt = new Date(now.getTime() + trialDays * DAY_MS);
     const started = await tx.subscription.updateMany({
       where: { id: subscription.id, status: 'pending_activation' },
@@ -113,7 +137,11 @@ export async function approveRegistration(
           tenantId: tenant.id,
           subscriptionId: subscription.id,
           eventType: 'trial.started',
-          eventData: { trialDays, trialStartAt: now.toISOString(), trialEndAt: trialEndAt.toISOString() },
+          eventData: {
+            trialDays,
+            trialStartAt: now.toISOString(),
+            trialEndAt: trialEndAt.toISOString(),
+          },
           idempotencyKey: `trial-started:${subscription.id}`,
         },
       });
@@ -175,7 +203,11 @@ export async function rejectRegistration(
 
   await db.$transaction(async (tx) => {
     const claimed = await tx.schoolRegistration.updateMany({
-      where: { id: registrationId, version: expectedVersion, approvalStatus: { in: [...OPEN_FOR_DECISION] } },
+      where: {
+        id: registrationId,
+        version: expectedVersion,
+        approvalStatus: { in: [...OPEN_FOR_DECISION] },
+      },
       data: {
         approvalStatus: 'rejected',
         rejectionReason: text.slice(0, 2000),
@@ -240,8 +272,16 @@ export async function requestMoreInformation(
   const current = await load(db, registrationId);
   await db.$transaction(async (tx) => {
     const claimed = await tx.schoolRegistration.updateMany({
-      where: { id: registrationId, version: expectedVersion, approvalStatus: { in: [...OPEN_FOR_DECISION] } },
-      data: { approvalStatus: 'info_requested', infoRequestMessage: text.slice(0, 2000), version: { increment: 1 } },
+      where: {
+        id: registrationId,
+        version: expectedVersion,
+        approvalStatus: { in: [...OPEN_FOR_DECISION] },
+      },
+      data: {
+        approvalStatus: 'info_requested',
+        infoRequestMessage: text.slice(0, 2000),
+        version: { increment: 1 },
+      },
     });
     if (claimed.count === 0) {
       const fresh = await tx.schoolRegistration.findUnique({ where: { id: registrationId } });
@@ -286,10 +326,17 @@ export async function reopenRegistration(
   await db.$transaction(async (tx) => {
     const claimed = await tx.schoolRegistration.updateMany({
       where: { id: registrationId, version: expectedVersion, approvalStatus: 'info_requested' },
-      data: { approvalStatus: 'pending', resubmissionCount: { increment: 1 }, version: { increment: 1 } },
+      data: {
+        approvalStatus: 'pending',
+        resubmissionCount: { increment: 1 },
+        version: { increment: 1 },
+      },
     });
     if (claimed.count === 0) throw new ReviewError('stale');
-    await tx.tenant.update({ where: { id: current.tenantId }, data: { status: 'pending_approval' } });
+    await tx.tenant.update({
+      where: { id: current.tenantId },
+      data: { status: 'pending_approval' },
+    });
     await audit(
       tx,
       {
@@ -344,10 +391,13 @@ export async function setSchoolSuspended(
   const from = suspended ? 'active' : 'suspended';
   const changed = await db.tenant.updateMany({
     where: { id: tenantId, status: from },
-    data: suspended ? { status: 'suspended', suspendedAt: now } : { status: 'active', suspendedAt: null },
+    data: suspended
+      ? { status: 'suspended', suspendedAt: now }
+      : { status: 'active', suspendedAt: null },
   });
   if (changed.count === 0) throw new ReviewError('wrong_status');
-  if (suspended) await db.session.updateMany({ where: { tenantId, revokedAt: null }, data: { revokedAt: now } });
+  if (suspended)
+    await db.session.updateMany({ where: { tenantId, revokedAt: null }, data: { revokedAt: now } });
   await audit(
     db,
     {

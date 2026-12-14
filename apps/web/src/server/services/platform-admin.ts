@@ -33,12 +33,24 @@ export async function updateSettings(
     if (beforeValue === parsed.data) continue;
     await db.platformSetting.upsert({
       where: { key },
-      create: { key, value: parsed.data, description: PLATFORM_SETTING_DEFAULTS[key].description, updatedById: options.adminId },
+      create: {
+        key,
+        value: parsed.data,
+        description: PLATFORM_SETTING_DEFAULTS[key].description,
+        updatedById: options.adminId,
+      },
       update: { value: parsed.data, updatedById: options.adminId },
     });
     await audit(
       db,
-      { actorUserId: options.adminId, action: 'setting.changed', entityType: 'platform_setting', entityId: key, before: beforeValue, after: parsed.data },
+      {
+        actorUserId: options.adminId,
+        action: 'setting.changed',
+        entityType: 'platform_setting',
+        entityId: key,
+        before: beforeValue,
+        after: parsed.data,
+      },
       options,
     );
     changed.push(key);
@@ -53,7 +65,11 @@ const limit = z
 export const planUpdateSchema = z.object({
   planId: z.string().length(36),
   name: z.string().trim().min(1).max(80),
-  description: z.string().trim().max(2000).transform((v) => v || null),
+  description: z
+    .string()
+    .trim()
+    .max(2000)
+    .transform((v) => v || null),
   trialDurationDays: limit,
   studentLimit: limit,
   staffLimit: limit,
@@ -63,18 +79,37 @@ export const planUpdateSchema = z.object({
 });
 
 /** Updates a plan's name, limits and trial length. Empty limits mean unlimited. */
-export async function updatePlan(db: PrismaClient, input: z.input<typeof planUpdateSchema>, options: Options) {
+export async function updatePlan(
+  db: PrismaClient,
+  input: z.input<typeof planUpdateSchema>,
+  options: Options,
+) {
   const data = planUpdateSchema.parse(input);
   const before = await db.subscriptionPlan.findUniqueOrThrow({ where: { id: data.planId } });
   const { planId, ...fields } = data;
   const after = await db.subscriptionPlan.update({ where: { id: planId }, data: fields });
-  await audit(db, { actorUserId: options.adminId, action: 'plan.updated', entityType: 'subscription_plan', entityId: planId, before, after }, options);
+  await audit(
+    db,
+    {
+      actorUserId: options.adminId,
+      action: 'plan.updated',
+      entityType: 'subscription_plan',
+      entityId: planId,
+      before,
+      after,
+    },
+    options,
+  );
   return after;
 }
 
 export const priceSchema = z.object({
   planId: z.string().length(36),
-  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Use a 3-letter currency code'),
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/, 'Use a 3-letter currency code'),
   interval: z.enum(['monthly', 'yearly']),
   amount: z.coerce.number().min(0).max(100_000_000),
 });
@@ -84,20 +119,45 @@ export const priceSchema = z.object({
  * typed in major units (rupees, dollars) and stored in minor units. A price
  * of 0 switches that price off.
  */
-export async function setPlanPrice(db: PrismaClient, input: z.input<typeof priceSchema>, options: Options) {
+export async function setPlanPrice(
+  db: PrismaClient,
+  input: z.input<typeof priceSchema>,
+  options: Options,
+) {
   const data = priceSchema.parse(input);
-  const digits = new Intl.NumberFormat('en', { style: 'currency', currency: data.currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  const digits =
+    new Intl.NumberFormat('en', { style: 'currency', currency: data.currency }).resolvedOptions()
+      .maximumFractionDigits ?? 2;
   const amountMinor = BigInt(Math.round(data.amount * 10 ** digits));
-  const key = { planId_currency_interval: { planId: data.planId, currency: data.currency, interval: data.interval } };
+  const key = {
+    planId_currency_interval: {
+      planId: data.planId,
+      currency: data.currency,
+      interval: data.interval,
+    },
+  };
   const before = await db.planPrice.findUnique({ where: key });
   const after = await db.planPrice.upsert({
     where: key,
-    create: { planId: data.planId, currency: data.currency, interval: data.interval, amountMinor, isActive: amountMinor > 0n },
+    create: {
+      planId: data.planId,
+      currency: data.currency,
+      interval: data.interval,
+      amountMinor,
+      isActive: amountMinor > 0n,
+    },
     update: { amountMinor, isActive: amountMinor > 0n },
   });
   await audit(
     db,
-    { actorUserId: options.adminId, action: 'plan.price_set', entityType: 'plan_price', entityId: after.id, before, after },
+    {
+      actorUserId: options.adminId,
+      action: 'plan.price_set',
+      entityType: 'plan_price',
+      entityId: after.id,
+      before,
+      after,
+    },
     options,
   );
   return after;

@@ -15,7 +15,8 @@ export type VerifyResult =
 export async function confirmEmail(token: string): Promise<VerifyResult> {
   const requestHeaders = await headers();
   const ip = clientAddress(requestHeaders);
-  if (!limiter.take(ip)) return { ok: false, message: 'Too many attempts. Please try again later.', canResend: false };
+  if (!limiter.take(ip))
+    return { ok: false, message: 'Too many attempts. Please try again later.', canResend: false };
   try {
     const result = await verifyEmail(db(), String(token).slice(0, 200), {
       appUrl: appUrl(),
@@ -33,6 +34,10 @@ export async function confirmEmail(token: string): Promise<VerifyResult> {
       return { ok: false, message: messages[error.problem], canResend: error.problem !== 'used' };
     }
     console.error('email verification failed', error);
-    return { ok: false, message: 'Something went wrong on our side. Please try again.', canResend: false };
+    return {
+      ok: false,
+      message: 'Something went wrong on our side. Please try again.',
+      canResend: false,
+    };
   }
 }

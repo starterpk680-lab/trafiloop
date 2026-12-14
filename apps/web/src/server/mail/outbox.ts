@@ -34,13 +34,19 @@ export async function queueEmail(db: Db, email: EmailToQueue): Promise<boolean> 
     });
     return true;
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return false;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+      return false;
     throw error;
   }
 }
 
 export interface MailTransport {
-  send(message: { to: string; subject: string; text: string; html: string }): Promise<string | undefined>;
+  send(message: {
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+  }): Promise<string | undefined>;
 }
 
 const MAX_ATTEMPTS = 6;
@@ -96,7 +102,12 @@ export async function processOutbox(
       const providerId = await transport.send({ to: row.toEmail, ...message });
       await db.emailOutbox.update({
         where: { id },
-        data: { status: 'sent', sentAt: new Date(), providerId: providerId ?? null, lastError: null },
+        data: {
+          status: 'sent',
+          sentAt: new Date(),
+          providerId: providerId ?? null,
+          lastError: null,
+        },
       });
       run.sent += 1;
     } catch (error) {

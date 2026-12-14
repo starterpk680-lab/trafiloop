@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 
 export function Logo({ className = '' }: { className?: string }) {
   return (
-    <Link href="/" className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}>
+    <Link
+      href="/"
+      className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}
+    >
       <span
         aria-hidden
         className="grid size-8 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground"
@@ -27,7 +30,10 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-6">
         <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+        <nav
+          aria-label="Main"
+          className="hidden items-center gap-6 text-sm text-muted-foreground md:flex"
+        >
           {nav.map((item) => (
             <Link key={item.href} href={item.href} className="hover:text-foreground">
               {item.label}
@@ -35,7 +41,10 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-3 text-sm">
-          <Link href="/login" className="hidden text-muted-foreground hover:text-foreground sm:inline">
+          <Link
+            href="/login"
+            className="hidden text-muted-foreground hover:text-foreground sm:inline"
+          >
             Sign in
           </Link>
           <Link
@@ -57,8 +66,8 @@ export function SiteFooter() {
         <div className="space-y-3">
           <Logo />
           <p className="text-sm text-muted-foreground">
-            School management for schools, academies, centers and coaching institutes, each in its own secure
-            workspace.
+            School management for schools, academies, centers and coaching institutes, each in its
+            own secure workspace.
           </p>
         </div>
         <FooterColumn title="Product">
@@ -99,7 +108,9 @@ export function PublicShell({ children, wide = false }: { children: ReactNode; w
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
-      <main className={`mx-auto w-full flex-1 px-6 py-12 ${wide ? 'max-w-4xl' : 'max-w-xl'}`}>{children}</main>
+      <main className={`mx-auto w-full flex-1 px-6 py-12 ${wide ? 'max-w-4xl' : 'max-w-xl'}`}>
+        {children}
+      </main>
       <SiteFooter />
     </div>
   );

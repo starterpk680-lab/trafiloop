@@ -8,7 +8,8 @@ export const LOCK_MINUTES = 15;
 
 export type LoginProblem = 'invalid' | 'locked' | 'disabled';
 
-export type LoginResult = { ok: true; user: User } | { ok: false; problem: LoginProblem; lockedUntil?: Date };
+export type LoginResult =
+  { ok: true; user: User } | { ok: false; problem: LoginProblem; lockedUntil?: Date };
 
 // Compared against when the email is unknown, so a wrong email takes as long as a wrong password.
 let dummyHash: Promise<string> | undefined;
@@ -55,13 +56,16 @@ export async function checkPassword(
 
   if (!(await verifyPassword(input.password, user.passwordHash))) {
     const failures = user.failedLoginCount + 1;
-    const lockedUntil = failures >= MAX_FAILED_LOGINS ? new Date(now.getTime() + LOCK_MINUTES * 60_000) : null;
+    const lockedUntil =
+      failures >= MAX_FAILED_LOGINS ? new Date(now.getTime() + LOCK_MINUTES * 60_000) : null;
     await db.user.update({
       where: { id: user.id },
       data: { failedLoginCount: lockedUntil ? 0 : failures, lockedUntil },
     });
     await record(false, lockedUntil ? 'wrong_password_locked' : 'wrong_password');
-    return lockedUntil ? { ok: false, problem: 'locked', lockedUntil } : { ok: false, problem: 'invalid' };
+    return lockedUntil
+      ? { ok: false, problem: 'locked', lockedUntil }
+      : { ok: false, problem: 'invalid' };
   }
 
   const updated = await db.user.update({
@@ -70,7 +74,9 @@ export async function checkPassword(
       failedLoginCount: 0,
       lockedUntil: null,
       lastLoginAt: now,
-      ...(needsRehash(user.passwordHash) ? { passwordHash: await hashPassword(input.password) } : {}),
+      ...(needsRehash(user.passwordHash)
+        ? { passwordHash: await hashPassword(input.password) }
+        : {}),
     },
   });
   await record(true);
