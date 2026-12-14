@@ -1,3 +1,4 @@
+export { seed } from './seed.js';
 export { createPrismaClient, parseDatabaseUrl, type CreatePrismaClientOptions } from './client.js';
 export {
   checkSlugAvailability,

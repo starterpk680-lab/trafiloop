@@ -20,6 +20,10 @@ const copy: Record<Exclude<SchoolAccess, 'not_found'>, { title: string; body: st
     title: 'Workspace unavailable',
     body: 'This workspace is not available right now. Please contact the institute.',
   },
+  rejected: {
+    title: 'Application not approved',
+    body: 'This application was not approved, so this workspace is not available. The administrator received an email with the reason. To ask about it, write to our support team.',
+  },
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

@@ -4,7 +4,7 @@ import { checkSlug } from '@trafiloop/shared';
 import { db } from './db';
 
 /** What a visitor to <domain>/<slug> gets, by the school's status. */
-export type SchoolAccess = 'open' | 'pending' | 'suspended' | 'not_found';
+export type SchoolAccess = 'open' | 'pending' | 'suspended' | 'rejected' | 'not_found';
 
 export function accessForStatus(status: TenantStatus): SchoolAccess {
   switch (status) {
@@ -17,8 +17,8 @@ export function accessForStatus(status: TenantStatus): SchoolAccess {
     case 'suspended':
       return 'suspended';
     case 'rejected':
-      // A rejected application is not a school on the platform.
-      return 'not_found';
+      // The address shows that the application was not approved, and nothing else.
+      return 'rejected';
   }
 }
 

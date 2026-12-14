@@ -31,6 +31,7 @@ jobs:
     env:
       DATABASE_URL: mysql://trafiloop:trafiloop@127.0.0.1:3306/trafiloop
       APP_BASE_DOMAIN: trafiloop.test
+      APP_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
       TURBO_TELEMETRY_DISABLED: 1
       NEXT_TELEMETRY_DISABLED: 1
     steps:

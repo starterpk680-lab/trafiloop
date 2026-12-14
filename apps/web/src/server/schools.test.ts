@@ -12,7 +12,7 @@ describe('accessForStatus', () => {
     expect(open).toEqual(['active']);
     expect(accessForStatus('pending_approval')).toBe('pending');
     expect(accessForStatus('suspended')).toBe('suspended');
-    expect(accessForStatus('rejected')).toBe('not_found');
+    expect(accessForStatus('rejected')).toBe('rejected');
   });
 });
 
@@ -64,7 +64,7 @@ describe.skipIf(!url)('openSchool', async () => {
     await expect(openSchool(pending.slug)).rejects.toMatchObject({ access: 'pending' });
     await expect(openSchool(suspended.slug)).rejects.toMatchObject({ access: 'suspended' });
     await expect(openSchool(rejected.slug)).rejects.toBeInstanceOf(SchoolNotOpenError);
-    expect(await findSchoolBySlug(rejected.slug)).toBeNull();
+    expect((await findSchoolBySlug(rejected.slug))?.access).toBe('rejected');
     expect(await findSchoolBySlug('no-such-school-here')).toBeNull();
     expect(await findSchoolBySlug('bad_slug')).toBeNull();
   });
