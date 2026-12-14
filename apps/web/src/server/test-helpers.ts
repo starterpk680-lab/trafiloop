@@ -91,3 +91,26 @@ export async function removeSchools(db: PrismaClient, tenantIds: string[]): Prom
   await db.tenant.deleteMany({ where: { id: { in: tenantIds } } });
   await db.user.deleteMany({ where: { id: { in: regs.map((r) => r.adminUserId) }, isPlatformAdmin: false } });
 }
+
+/** A Super Admin for tests. Remove with db.user.delete after the schools are gone. */
+export async function createTestAdmin(db: PrismaClient) {
+  const { hashPassword } = await import('./crypto');
+  return db.user.create({
+    data: {
+      name: 'Test Admin',
+      email: `admin-${uniqueSuffix()}@example.org`,
+      passwordHash: await hashPassword('admin password 123'),
+      emailVerifiedAt: new Date(),
+      isPlatformAdmin: true,
+    },
+  });
+}
+
+/** Registers a school and confirms its email, so it waits for a decision. */
+export async function verifiedSchool(db: PrismaClient, overrides: Partial<Record<string, unknown>> = {}, now?: Date) {
+  const { registerSchool, verifyEmail } = await import('./services/registration');
+  const result = await registerSchool(db, registrationInput(overrides), { appUrl: APP_URL, now });
+  await verifyEmail(db, await latestVerifyToken(db, result.email), { appUrl: APP_URL, now });
+  const registration = await db.schoolRegistration.findUniqueOrThrow({ where: { id: result.registrationId } });
+  return { ...result, version: registration.version };
+}

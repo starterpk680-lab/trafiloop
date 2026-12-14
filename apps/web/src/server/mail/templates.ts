@@ -53,7 +53,7 @@ export const TEMPLATES = {
   application_approved: (d: Data) =>
     compose(`${s(d, 'schoolName')} is approved and ready`, [
       `Hello ${s(d, 'name')},`,
-      `Good news: ${s(d, 'schoolName')} has been approved. Your workspace is active and your 7-day free trial has started. It ends on ${s(d, 'trialEndsAt')}.`,
+      `Good news: ${s(d, 'schoolName')} has been approved. Your workspace is active and your ${s(d, 'trialDays')}-day free trial has started. It ends on ${s(d, 'trialEndsAt')}.`,
       'Sign in to your workspace here:',
       s(d, 'loginUrl'),
       'Use the email address and password you chose when you registered.',

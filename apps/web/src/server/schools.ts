@@ -1,5 +1,5 @@
 import 'server-only';
-import { scopeToTenant, type TenantStatus } from '@trafiloop/db';
+import { scopeToTenant, type PrismaClient, type TenantStatus } from '@trafiloop/db';
 import { checkSlug } from '@trafiloop/shared';
 import { db } from './db';
 
@@ -30,10 +30,13 @@ export interface PublicSchool {
 }
 
 /** Looks a school up by the slug in its address. Unknown slugs give null. */
-export async function findSchoolBySlug(input: string): Promise<PublicSchool | null> {
+export async function findSchoolBySlug(
+  input: string,
+  client: PrismaClient = db(),
+): Promise<PublicSchool | null> {
   const check = checkSlug(input);
   if (!check.ok) return null;
-  const tenant = await db().tenant.findUnique({
+  const tenant = await client.tenant.findUnique({
     where: { slug: check.slug },
     select: { id: true, slug: true, displayName: true, status: true },
   });
