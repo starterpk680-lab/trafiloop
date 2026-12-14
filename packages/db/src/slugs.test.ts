@@ -91,7 +91,7 @@ describe.skipIf(!url)('school slugs', () => {
     expect(await db.slugReservation.count({ where: { slug } })).toBe(1);
   });
 
-  it('gives a slug to exactly one of many registrations racing for it', async () => {
+  it('gives a slug to exactly one of many registrations racing for it (Test 15)', async () => {
     const slug = freshSlug('race');
     const attempts = Array.from({ length: 10 }, () =>
       db.$transaction(async (tx) => {
