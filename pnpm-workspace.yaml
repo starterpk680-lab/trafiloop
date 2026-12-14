@@ -10,3 +10,11 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Hostinger's build servers have an older glibc than Next's native compiler
+# needs, so Next falls back to its WebAssembly compiler. Installing it as a
+# dependency of next means it is found locally instead of downloaded.
+packageExtensions:
+  next:
+    dependencies:
+      '@next/swc-wasm-nodejs': 16.5.1

@@ -4,6 +4,8 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+packageExtensionsChecksum: sha256-K2wS6ZBLxUl9Qlf2KJ8aAySllwgDRPodL7r+Eu8n5pU=
+
 importers:
 
   .:
@@ -625,6 +627,9 @@ packages:
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
+
+  '@next/swc-wasm-nodejs@16.5.1':
+    resolution: {integrity: sha512-wM9ymPosQmiB41NrCNODrRoCaEUcoNHr36vGnutpyI+oaEmJ/xNW7wBYHm/88kfS+20mSxG6Ykakp1a6Ijgb1g==}
 
   '@next/swc-win32-arm64-msvc@16.5.1':
     resolution: {integrity: sha512-e1WqZja1QchFf4U25ltA8gSWzhkd7TVRHfd3K4QMTo9iOG0zWKI5Pz/2dp+ENabh5JtE+uv7XQNfWu9AenDXTw==}
@@ -3435,6 +3440,8 @@ snapshots:
   '@next/swc-linux-x64-musl@16.5.1':
     optional: true
 
+  '@next/swc-wasm-nodejs@16.5.1': {}
+
   '@next/swc-win32-arm64-msvc@16.5.1':
     optional: true
 
@@ -5290,6 +5297,7 @@ snapshots:
     dependencies:
       '@next/env': 16.5.1
       '@next/safe-image-optimization': 0.0.5
+      '@next/swc-wasm-nodejs': 16.5.1
       '@swc/helpers': 0.5.24
       baseline-browser-mapping: 2.11.44
       caniuse-lite: 1.0.30001833

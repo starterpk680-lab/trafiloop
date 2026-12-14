@@ -6,5 +6,6 @@ export default [
   ...base,
   ...next,
   { languageOptions: { globals: { ...globals.browser } } },
-  { ignores: ['.next/**', 'next-env.d.ts'] },
+  // Plain JavaScript build helpers, outside the TypeScript project.
+  { ignores: ['.next/**', 'next-env.d.ts', 'next.config.mjs', 'scripts/**'] },
 ];

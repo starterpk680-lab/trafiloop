@@ -1,4 +1,6 @@
-import type { NextConfig } from 'next';
+// Plain JavaScript on purpose: Hostinger's build servers run an older glibc,
+// so Next falls back to its WebAssembly compiler, which cannot load a
+// TypeScript next.config. A .mjs config needs no compiling.
 
 /** Security headers sent with every response. */
 const securityHeaders = [
@@ -9,7 +11,8 @@ const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
 ];
 
-const nextConfig: NextConfig = {
+/** @type {import('next').NextConfig} */
+const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ['@trafiloop/ui'],
