@@ -1,9 +1,11 @@
 import 'server-only';
 import type { PrismaClient } from '@trafiloop/db';
 import { processOutbox, type MailTransport } from './mail/outbox';
+import { removeExpiredSessions } from './auth/sessions';
 import { removeUnverifiedApplications } from './services/registration';
+import { runSubscriptionJobs } from './services/subscription';
 
-export type JobName = 'outbox' | 'unverified_cleanup';
+export type JobName = 'outbox' | 'unverified_cleanup' | 'subscriptions' | 'session_cleanup';
 
 export interface JobReport {
   name: JobName;
@@ -23,12 +25,15 @@ export async function runJobs(
   db: PrismaClient,
   {
     transport,
+    appUrl,
     now = new Date(),
     only,
-  }: { transport: MailTransport | null; now?: Date; only?: JobName[] },
+  }: { transport: MailTransport | null; appUrl: string; now?: Date; only?: JobName[] },
 ): Promise<JobReport[]> {
   const jobs: [JobName, () => Promise<unknown>][] = [
     ['unverified_cleanup', () => removeUnverifiedApplications(db, now)],
+    ['subscriptions', () => runSubscriptionJobs(db, { appUrl, now })],
+    ['session_cleanup', () => removeExpiredSessions(db, now)],
     // Email goes last so messages queued by the jobs above leave in the same run.
     ['outbox', () => processOutbox(db, transport, { now })],
   ];

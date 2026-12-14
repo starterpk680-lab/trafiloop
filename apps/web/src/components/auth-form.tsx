@@ -4,7 +4,9 @@ import { Alert } from '@trafiloop/ui/components/alert';
 import { Button } from '@trafiloop/ui/components/button';
 import { Input, Label } from '@trafiloop/ui/components/input';
 import { useActionState, type ReactNode } from 'react';
-import type { FormState } from './auth-actions';
+
+/** What a form action returns: an error, or a message to show on success. */
+export type FormState = { error?: string; success?: string } | undefined;
 
 type Field = {
   name: string;
@@ -13,6 +15,8 @@ type Field = {
   autoComplete?: string;
   inputMode?: 'numeric';
   hint?: string;
+  defaultValue?: string;
+  required?: boolean;
 };
 
 /** A small form posting to a server action, showing its error. */
@@ -38,13 +42,15 @@ export function AuthForm({
             type={f.type ?? 'text'}
             autoComplete={f.autoComplete}
             inputMode={f.inputMode}
-            required
+            defaultValue={f.defaultValue}
+            required={f.required ?? true}
           />
           {f.hint && <span className="block text-xs text-muted-foreground">{f.hint}</span>}
         </label>
       ))}
       {children}
       {state?.error && <Alert tone="danger">{state.error}</Alert>}
+      {state?.success && <Alert tone="success">{state.success}</Alert>}
       <Button type="submit" className="w-full" disabled={pending}>
         {submit}
       </Button>

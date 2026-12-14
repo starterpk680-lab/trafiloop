@@ -14,6 +14,11 @@ export const PERMISSIONS = {
   'billing.view': 'See the subscription, invoices and payments',
   'billing.manage': 'Change the plan and pay invoices',
   'audit.view': 'See the school audit history',
+  'students.view': 'See students and the fees set for them',
+  'students.manage': 'Add, change and withdraw students',
+  'fees.manage': 'Set and change student fees',
+  'staff.view': 'See staff records and salaries',
+  'staff.manage': 'Add and change staff records and salaries',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -39,14 +44,26 @@ export const DEFAULT_ROLE_TEMPLATES: readonly RoleTemplate[] = [
       'members.manage',
       'billing.view',
       'audit.view',
+      'students.view',
+      'students.manage',
+      'fees.manage',
+      'staff.view',
     ],
   },
   {
     key: 'accountant',
     name: 'Accountant',
-    permissions: ['school.view', 'billing.view', 'billing.manage'],
+    permissions: [
+      'school.view',
+      'billing.view',
+      'billing.manage',
+      'students.view',
+      'fees.manage',
+      'staff.view',
+      'staff.manage',
+    ],
   },
-  { key: 'teacher', name: 'Teacher', permissions: ['school.view'] },
+  { key: 'teacher', name: 'Teacher', permissions: ['school.view', 'students.view'] },
 ];
 
 /** Role given to the administrator who registered the school. */

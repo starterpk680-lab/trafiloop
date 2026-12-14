@@ -46,4 +46,4 @@ jobs:
       # The same build Hostinger runs: build the site, apply migrations, seed.
       - run: pnpm build:hostinger
       - run: pnpm turbo run lint typecheck
-      - run: pnpm turbo run test
+      - run: pnpm test

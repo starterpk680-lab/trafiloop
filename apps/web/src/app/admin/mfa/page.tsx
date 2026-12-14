@@ -6,7 +6,7 @@ import { db } from '@/server/db';
 import { env } from '@/server/env';
 import { startMfaEnrolment } from '@/server/services/admin-auth';
 import { adminMfa } from '../auth-actions';
-import { AuthForm } from '../auth-form';
+import { AuthForm } from '@/components/auth-form';
 import { AdminAuthShell } from '../auth-shell';
 
 export const metadata: Metadata = { title: 'Authenticator code', robots: { index: false } };

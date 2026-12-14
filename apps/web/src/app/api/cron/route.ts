@@ -1,6 +1,6 @@
 import { safeEqual } from '@/server/crypto';
 import { db } from '@/server/db';
-import { env } from '@/server/env';
+import { appUrl, env } from '@/server/env';
 import { runJobs } from '@/server/jobs';
 import { mailTransport } from '@/server/mail/transport';
 
@@ -24,7 +24,7 @@ async function handle(request: Request): Promise<Response> {
   if (running) return Response.json({ skipped: 'A run is already in progress.' }, { status: 202 });
   running = true;
   try {
-    const jobs = await runJobs(db(), { transport: mailTransport() });
+    const jobs = await runJobs(db(), { transport: mailTransport(), appUrl: appUrl() });
     return Response.json(
       { ok: jobs.every((j) => j.ok), jobs },
       { headers: { 'cache-control': 'no-store' } },

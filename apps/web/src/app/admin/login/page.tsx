@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { currentAdmin } from '@/server/auth/admin';
 import { adminLogin } from '../auth-actions';
-import { AuthForm } from '../auth-form';
+import { AuthForm } from '@/components/auth-form';
 import { AdminAuthShell } from '../auth-shell';
 
 export const metadata: Metadata = { title: 'Admin sign in', robots: { index: false } };

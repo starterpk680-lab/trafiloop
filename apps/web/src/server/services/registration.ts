@@ -24,6 +24,7 @@ export class RegistrationError extends Error {
 export interface RegistrationResult {
   tenantId: string;
   registrationId: string;
+  adminUserId: string;
   slug: string;
   email: string;
 }
@@ -202,6 +203,7 @@ export async function registerSchool(
       return {
         tenantId: tenant.id,
         registrationId: registration.id,
+        adminUserId: user.id,
         slug: input.slug,
         email: user.email,
       };

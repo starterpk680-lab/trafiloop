@@ -31,6 +31,8 @@ export async function createSession(
       mfaPassed: input.mfaPassed ?? false,
       ipAddress: context.ip?.slice(0, 45) ?? null,
       userAgent: context.userAgent?.slice(0, 500) ?? null,
+      createdAt: now,
+      lastSeenAt: now,
       expiresAt: new Date(now.getTime() + input.lifetimeMs),
     },
   });

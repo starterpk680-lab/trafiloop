@@ -1,5 +1,6 @@
 import {
   DEFAULT_PLANS,
+  DEFAULT_ROLE_TEMPLATES,
   PERMISSIONS,
   PLATFORM_SETTING_DEFAULTS,
   RESERVED_SLUGS,
@@ -20,6 +21,27 @@ export async function seed(): Promise<void> {
         create: { key, description },
         update: { description },
       });
+    }
+
+    // Built-in roles always hold their default permissions, so schools made
+    // before a permission existed get it too. Extra permissions are kept.
+    const permissionIds = new Map(
+      (await prisma.permission.findMany()).map((p) => [p.key, p.id] as const),
+    );
+    for (const template of DEFAULT_ROLE_TEMPLATES) {
+      const roles = await prisma.role.findMany({
+        where: { key: template.key, isSystem: true },
+        select: { id: true },
+      });
+      const rows = roles.flatMap((role) =>
+        template.permissions.flatMap((key) => {
+          const permissionId = permissionIds.get(key);
+          return permissionId ? [{ roleId: role.id, permissionId }] : [];
+        }),
+      );
+      if (rows.length > 0) {
+        await prisma.rolePermission.createMany({ data: rows, skipDuplicates: true });
+      }
     }
 
     for (const name of RESERVED_SLUGS) {

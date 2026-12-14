@@ -1,17 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { schoolSession } from '@/server/auth/school';
 import { findSchoolBySlug, type SchoolAccess } from '@/server/schools';
 
 export const dynamic = 'force-dynamic';
 
 type Props = { params: Promise<{ slug: string }> };
 
-const copy: Record<Exclude<SchoolAccess, 'not_found'>, { title: string; body: string }> = {
-  open: {
-    title: 'Welcome',
-    body: 'Sign-in for this workspace opens soon.',
-  },
+const copy: Record<Exclude<SchoolAccess, 'not_found' | 'open'>, { title: string; body: string }> = {
   pending: {
     title: 'Awaiting approval',
     body: 'This workspace is being reviewed. It opens once the application is approved.',
@@ -34,7 +31,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SchoolPage({ params }: Props) {
   const school = await findSchoolBySlug((await params).slug);
   if (!school) notFound();
-  const { title, body } = copy[school.access as Exclude<SchoolAccess, 'not_found'>];
+  if (school.access === 'open') {
+    redirect(
+      (await schoolSession(school.slug)) ? `/${school.slug}/dashboard` : `/${school.slug}/login`,
+    );
+  }
+  const { title, body } = copy[school.access as Exclude<SchoolAccess, 'not_found' | 'open'>];
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-4 px-6">

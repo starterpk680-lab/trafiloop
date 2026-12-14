@@ -102,6 +102,19 @@ export const TEMPLATES = {
       `We have received ${s(d, 'amount')} for invoice ${s(d, 'invoiceNumber')}. Your subscription is active until ${s(d, 'periodEnd')}.`,
       s(d, 'billingUrl'),
     ]),
+  grace_started: (d: Data) =>
+    compose(`The ${s(d, 'what')} for ${s(d, 'schoolName')} has ended`, [
+      `Hello ${s(d, 'name')},`,
+      `The ${s(d, 'what')} for ${s(d, 'schoolName')} has ended. You keep full access during a grace period until ${s(d, 'graceEndsAt')}. Choose a plan before then so nothing changes for your staff.`,
+      s(d, 'billingUrl'),
+    ]),
+  workspace_links: (d: Data) =>
+    compose('Your Trafiloop workspaces', [
+      `Hello ${s(d, 'name')},`,
+      'You asked for the sign-in addresses of the workspaces this email can use:',
+      s(d, 'links'),
+      'If you did not ask for this, you can ignore this email.',
+    ]),
   password_reset: (d: Data) =>
     compose('Reset your Trafiloop password', [
       `Hello ${s(d, 'name')},`,

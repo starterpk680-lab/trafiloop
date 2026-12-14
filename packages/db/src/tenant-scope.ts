@@ -19,6 +19,11 @@ export const TENANT_OWNED_MODELS = [
   'EmailOutbox',
   'Notification',
   'AuditLog',
+  'ClassGroup',
+  'Student',
+  'StudentFee',
+  'StaffMember',
+  'StaffSalary',
 ] as const;
 
 const OWNED = new Set<string>(TENANT_OWNED_MODELS);

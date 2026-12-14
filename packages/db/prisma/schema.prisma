@@ -141,6 +141,31 @@ enum OutboxStatus {
 // Tenancy
 // ---------------------------------------------------------------------------
 
+enum StudentStatus {
+  active
+  withdrawn
+  graduated
+
+  @@map("student_status")
+}
+
+enum StaffStatus {
+  active
+  left
+
+  @@map("staff_status")
+}
+
+enum PayFrequency {
+  monthly
+  quarterly
+  half_yearly
+  yearly
+  one_time
+
+  @@map("pay_frequency")
+}
+
 model Tenant {
   id           String        @id @default(uuid(7)) @db.Char(36)
   name         String        @db.VarChar(200)
@@ -173,6 +198,11 @@ model Tenant {
   notifications      Notification[]
   sessions           Session[]
   auditLogs          AuditLog[]
+  classGroups        ClassGroup[]
+  students           Student[]
+  studentFees        StudentFee[]
+  staffMembers       StaffMember[]
+  staffSalaries      StaffSalary[]
 
   @@index([status])
   @@map("tenants")
@@ -692,4 +722,123 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
   @@index([actorUserId, createdAt])
   @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Students and their fees, staff and their salaries.
+//
+// Every student has their own fee, and every staff member their own salary.
+// A change never overwrites the old amount: it adds a row that applies from a
+// date, so the history of every fee and salary stays, and a raise can be
+// entered ahead of the date it starts. The amount in force on a day is the
+// row with the latest effective_from on or before that day.
+// ---------------------------------------------------------------------------
+
+/// A class, section, batch or course, as the institute names it.
+model ClassGroup {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  tenantId  String   @map("tenant_id") @db.Char(36)
+  name      String   @db.VarChar(120)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  students Student[]
+
+  @@unique([tenantId, name])
+  @@map("class_groups")
+}
+
+model Student {
+  id              String        @id @default(uuid(7)) @db.Char(36)
+  tenantId        String        @map("tenant_id") @db.Char(36)
+  admissionNumber String        @map("admission_number") @db.VarChar(40)
+  fullName        String        @map("full_name") @db.VarChar(160)
+  classGroupId    String?       @map("class_group_id") @db.Char(36)
+  guardianName    String?       @map("guardian_name") @db.VarChar(160)
+  guardianPhone   String?       @map("guardian_phone") @db.VarChar(32)
+  guardianEmail   String?       @map("guardian_email") @db.VarChar(254)
+  dateOfBirth     DateTime?     @map("date_of_birth") @db.Date
+  admittedOn      DateTime      @map("admitted_on") @db.Date
+  status          StudentStatus @default(active)
+  leftOn          DateTime?     @map("left_on") @db.Date
+  notes           String?       @db.Text
+  createdAt       DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  tenant     Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  classGroup ClassGroup?  @relation(fields: [classGroupId], references: [id], onDelete: SetNull)
+  fees       StudentFee[]
+
+  @@unique([tenantId, admissionNumber])
+  @@index([tenantId, status, fullName])
+  @@index([classGroupId])
+  @@map("students")
+}
+
+/// One fee amount for one student, in force from effective_from until the next row.
+model StudentFee {
+  id            String       @id @default(uuid(7)) @db.Char(36)
+  tenantId      String       @map("tenant_id") @db.Char(36)
+  studentId     String       @map("student_id") @db.Char(36)
+  amountMinor   BigInt       @map("amount_minor")
+  currency      String       @db.Char(3)
+  frequency     PayFrequency @default(monthly)
+  effectiveFrom DateTime     @map("effective_from") @db.Date
+  reason        String?      @db.VarChar(300)
+  createdById   String?      @map("created_by") @db.Char(36)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, effectiveFrom])
+  @@index([tenantId, effectiveFrom])
+  @@map("student_fees")
+}
+
+model StaffMember {
+  id             String      @id @default(uuid(7)) @db.Char(36)
+  tenantId       String      @map("tenant_id") @db.Char(36)
+  employeeNumber String      @map("employee_number") @db.VarChar(40)
+  fullName       String      @map("full_name") @db.VarChar(160)
+  designation    String      @db.VarChar(120)
+  department     String?     @db.VarChar(120)
+  email          String?     @db.VarChar(254)
+  phone          String?     @db.VarChar(32)
+  joinedOn       DateTime    @map("joined_on") @db.Date
+  status         StaffStatus @default(active)
+  leftOn         DateTime?   @map("left_on") @db.Date
+  notes          String?     @db.Text
+  createdAt      DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  salaries StaffSalary[]
+
+  @@unique([tenantId, employeeNumber])
+  @@index([tenantId, status, fullName])
+  @@map("staff_members")
+}
+
+/// One salary amount for one staff member, in force from effective_from until the next row.
+model StaffSalary {
+  id            String       @id @default(uuid(7)) @db.Char(36)
+  tenantId      String       @map("tenant_id") @db.Char(36)
+  staffMemberId String       @map("staff_member_id") @db.Char(36)
+  amountMinor   BigInt       @map("amount_minor")
+  currency      String       @db.Char(3)
+  frequency     PayFrequency @default(monthly)
+  effectiveFrom DateTime     @map("effective_from") @db.Date
+  reason        String?      @db.VarChar(300)
+  createdById   String?      @map("created_by") @db.Char(36)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staffMember StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Cascade)
+
+  @@unique([staffMemberId, effectiveFrom])
+  @@index([tenantId, effectiveFrom])
+  @@map("staff_salaries")
 }

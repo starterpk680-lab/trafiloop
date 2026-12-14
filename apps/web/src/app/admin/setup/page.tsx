@@ -4,7 +4,7 @@ import { db } from '@/server/db';
 import { env } from '@/server/env';
 import { platformAdminCount } from '@/server/services/admin-auth';
 import { adminSetup } from '../auth-actions';
-import { AuthForm } from '../auth-form';
+import { AuthForm } from '@/components/auth-form';
 import { AdminAuthShell } from '../auth-shell';
 
 export const metadata: Metadata = { title: 'First Super Admin', robots: { index: false } };

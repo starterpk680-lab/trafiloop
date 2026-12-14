@@ -18,6 +18,7 @@ export * from './generated/prisma/enums.js';
 export type * from './generated/prisma/models.js';
 export type {
   AuditLog,
+  ClassGroup,
   EmailOutbox,
   Invoice,
   Notification,
@@ -26,6 +27,10 @@ export type {
   SchoolMembership,
   SchoolRegistration,
   Session,
+  StaffMember,
+  StaffSalary,
+  Student,
+  StudentFee,
   Subscription,
   SubscriptionPlan,
   Tenant,
