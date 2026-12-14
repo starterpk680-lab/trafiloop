@@ -1,0 +1,8 @@
+{
+  "extends": "@trafiloop/config/tsconfig/nest.json",
+  "compilerOptions": {
+    "rootDir": "${configDir}",
+    "types": ["node"]
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": ["NODE_ENV"],
+  "tasks": {
+    "generate": {
+      "cache": false
+    },
+    "build": {
+      "dependsOn": ["^build", "^generate", "generate"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "dev": {
+      "dependsOn": ["^build", "^generate", "generate"],
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "dependsOn": ["^build", "^generate", "generate"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "^generate", "generate"]
+    },
+    "test": {
+      "dependsOn": ["^build", "^generate", "generate"],
+      "env": ["DATABASE_URL", "REDIS_URL"]
+    }
+  }
+}

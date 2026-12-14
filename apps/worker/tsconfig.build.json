@@ -1,0 +1,8 @@
+{
+  "extends": "@trafiloop/config/tsconfig/nest.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

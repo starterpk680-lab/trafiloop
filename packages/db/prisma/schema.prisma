@@ -1,0 +1,687 @@
+// Trafiloop platform schema: tenancy, registration, approval, trial and billing.
+// Every table holding one school's data carries tenant_id. Row-level security
+// policies on those tables are added with the tenancy core (stage 2).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums (mirrored in packages/shared/src/statuses.ts)
+// ---------------------------------------------------------------------------
+
+enum InstituteType {
+  school
+  academy
+  center
+  coaching
+
+  @@map("institute_type")
+}
+
+enum TenantStatus {
+  pending_verification
+  pending_approval
+  info_requested
+  active
+  rejected
+  suspended
+
+  @@map("tenant_status")
+}
+
+enum ApprovalStatus {
+  pending_verification
+  pending
+  info_requested
+  approved
+  rejected
+  expired
+
+  @@map("approval_status")
+}
+
+enum SubscriptionStatus {
+  pending_activation
+  trialing
+  active
+  past_due
+  grace
+  expired
+  cancelled
+
+  @@map("subscription_status")
+}
+
+enum TrialStatus {
+  pending_activation
+  active
+  expired
+  converted_to_paid
+  cancelled
+
+  @@map("trial_status")
+}
+
+enum ReservationStatus {
+  held
+  assigned
+  released
+
+  @@map("reservation_status")
+}
+
+enum MembershipStatus {
+  invited
+  active
+  disabled
+
+  @@map("membership_status")
+}
+
+enum AccountStatus {
+  active
+  locked
+  disabled
+
+  @@map("account_status")
+}
+
+enum BillingInterval {
+  monthly
+  yearly
+
+  @@map("billing_interval")
+}
+
+enum InvoiceStatus {
+  draft
+  open
+  paid
+  void
+  uncollectible
+
+  @@map("invoice_status")
+}
+
+enum PaymentStatus {
+  pending
+  succeeded
+  failed
+  refunded
+
+  @@map("payment_status")
+}
+
+enum TokenPurpose {
+  email_verification
+  password_reset
+
+  @@map("token_purpose")
+}
+
+enum OutboxStatus {
+  pending
+  sending
+  sent
+  failed
+
+  @@map("outbox_status")
+}
+
+// ---------------------------------------------------------------------------
+// Tenancy
+// ---------------------------------------------------------------------------
+
+model Tenant {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  name         String        @db.VarChar(200)
+  displayName  String        @map("display_name") @db.VarChar(120)
+  type         InstituteType
+  /// Normalized subdomain, also used as the slug. Unique across the platform.
+  subdomain    String        @unique @db.VarChar(30)
+  /// A school's own domain, for later. Unique when set.
+  customDomain String?       @unique @map("custom_domain") @db.VarChar(253)
+  country      String        @db.Char(2)
+  timezone     String        @db.VarChar(64)
+  currency     String        @db.Char(3)
+  language     String        @default("en") @db.VarChar(16)
+  status       TenantStatus  @default(pending_verification)
+  activatedAt  DateTime?     @map("activated_at") @db.Timestamptz(3)
+  suspendedAt  DateTime?     @map("suspended_at") @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  profile       TenantProfile?
+  settings      TenantSettings?
+  registrations SchoolRegistration[]
+  memberships   SchoolMembership[]
+  roles         Role[]
+  reservations  SubdomainReservation[]
+  subscriptions Subscription[]
+  subscriptionEvents SubscriptionEvent[]
+  invoices      Invoice[]
+  payments      Payment[]
+  notifications Notification[]
+  sessions      Session[]
+  auditLogs     AuditLog[]
+
+  @@index([status])
+  @@map("tenants")
+}
+
+model TenantProfile {
+  tenantId           String  @id @map("tenant_id") @db.Uuid
+  legalName          String  @map("legal_name") @db.VarChar(200)
+  registrationNumber String? @map("registration_number") @db.VarChar(100)
+  addressLine        String  @map("address_line") @db.VarChar(500)
+  city               String  @db.VarChar(120)
+  stateProvince      String  @map("state_province") @db.VarChar(120)
+  postalCode         String? @map("postal_code") @db.VarChar(20)
+  phone              String  @db.VarChar(32)
+  email              String  @db.VarChar(254)
+  website            String? @db.VarChar(500)
+  estimatedStudents  Int     @map("estimated_students")
+  campusCount        Int     @default(1) @map("campus_count")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_profiles")
+}
+
+model TenantSettings {
+  tenantId          String   @id @map("tenant_id") @db.Uuid
+  language          String   @default("en") @db.VarChar(16)
+  currency          String   @db.Char(3)
+  timezone          String   @db.VarChar(64)
+  dateFormat        String   @default("dd/MM/yyyy") @map("date_format") @db.VarChar(32)
+  /// Month (1-12) in which the academic year starts.
+  academicYearStart Int      @default(4) @map("academic_year_start") @db.SmallInt
+  logoKey           String?  @map("logo_key") @db.VarChar(500)
+  primaryColor      String?  @map("primary_color") @db.VarChar(9)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_settings")
+}
+
+model SubdomainReservation {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  /// Normalized (lowercase) name. A unique index stops two schools taking it.
+  subdomain         String            @unique @db.VarChar(30)
+  tenantId          String?           @map("tenant_id") @db.Uuid
+  reservationStatus ReservationStatus @default(held) @map("reservation_status")
+  reservedAt        DateTime          @default(now()) @map("reserved_at") @db.Timestamptz(3)
+  /// Held names are released after this time (unverified or rejected applications).
+  expiresAt         DateTime?         @map("expires_at") @db.Timestamptz(3)
+  releasedAt        DateTime?         @map("released_at") @db.Timestamptz(3)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@index([reservationStatus, expiresAt])
+  @@map("subdomain_reservations")
+}
+
+model SubdomainBlocklist {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique @db.VarChar(30)
+  /// platform: reserved for our own hosts; prohibited: offensive or misleading.
+  category  String   @default("platform") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("subdomain_blocklist")
+}
+
+// ---------------------------------------------------------------------------
+// Registration and approval
+// ---------------------------------------------------------------------------
+
+model SchoolRegistration {
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  tenantId           String         @map("tenant_id") @db.Uuid
+  adminUserId        String         @map("admin_user_id") @db.Uuid
+  schoolName         String         @map("school_name") @db.VarChar(200)
+  administratorName  String         @map("administrator_name") @db.VarChar(120)
+  administratorEmail String         @map("administrator_email") @db.VarChar(254)
+  designation        String         @db.VarChar(120)
+  phone              String         @db.VarChar(32)
+  country            String         @db.Char(2)
+  city               String         @db.VarChar(120)
+  requestedSubdomain String         @map("requested_subdomain") @db.VarChar(30)
+  studentCount       Int            @map("student_count")
+  emailVerified      Boolean        @default(false) @map("email_verified")
+  emailVerifiedAt    DateTime?      @map("email_verified_at") @db.Timestamptz(3)
+  approvalStatus     ApprovalStatus @default(pending_verification) @map("approval_status")
+  rejectionReason    String?        @map("rejection_reason")
+  infoRequestMessage String?        @map("info_request_message")
+  resubmissionCount  Int            @default(0) @map("resubmission_count")
+  termsVersion       String         @map("terms_version") @db.VarChar(32)
+  privacyVersion     String         @map("privacy_version") @db.VarChar(32)
+  termsAcceptedAt    DateTime       @map("terms_accepted_at") @db.Timestamptz(3)
+  submittedIp        String?        @map("submitted_ip") @db.VarChar(45)
+  submittedUserAgent String?        @map("submitted_user_agent") @db.VarChar(500)
+  reviewedById       String?        @map("reviewed_by") @db.Uuid
+  reviewedAt         DateTime?      @map("reviewed_at") @db.Timestamptz(3)
+  /// Optimistic lock: approve and reject must send the version they saw.
+  version            Int            @default(1)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  adminUser  User               @relation("RegistrationAdmin", fields: [adminUserId], references: [id])
+  reviewedBy User?              @relation("RegistrationReviewer", fields: [reviewedById], references: [id])
+  notes      RegistrationNote[]
+
+  @@index([approvalStatus, createdAt])
+  @@index([administratorEmail])
+  @@index([tenantId])
+  @@map("school_registrations")
+}
+
+model RegistrationNote {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  registrationId String   @map("registration_id") @db.Uuid
+  authorId       String   @map("author_id") @db.Uuid
+  body           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  registration SchoolRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  author       User               @relation(fields: [authorId], references: [id])
+
+  @@index([registrationId, createdAt])
+  @@map("registration_notes")
+}
+
+// ---------------------------------------------------------------------------
+// Identity and access
+// ---------------------------------------------------------------------------
+
+model User {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  name              String        @db.VarChar(120)
+  /// Stored lowercase; one account per email across the platform.
+  email             String        @unique @db.VarChar(254)
+  mobile            String?       @db.VarChar(32)
+  passwordHash      String        @map("password_hash")
+  emailVerifiedAt   DateTime?     @map("email_verified_at") @db.Timestamptz(3)
+  accountStatus     AccountStatus @default(active) @map("account_status")
+  isPlatformAdmin   Boolean       @default(false) @map("is_platform_admin")
+  /// TOTP secret, encrypted with the app key before storage.
+  mfaSecret         String?       @map("mfa_secret")
+  mfaEnabledAt      DateTime?     @map("mfa_enabled_at") @db.Timestamptz(3)
+  failedLoginCount  Int           @default(0) @map("failed_login_count")
+  lockedUntil       DateTime?     @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt       DateTime?     @map("last_login_at") @db.Timestamptz(3)
+  passwordChangedAt DateTime?     @map("password_changed_at") @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships           SchoolMembership[]
+  registrations         SchoolRegistration[] @relation("RegistrationAdmin")
+  reviewedRegistrations SchoolRegistration[] @relation("RegistrationReviewer")
+  registrationNotes     RegistrationNote[]
+  tokens                VerificationToken[]
+  sessions              Session[]
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+
+  @@map("users")
+}
+
+model SchoolMembership {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  roleId    String           @map("role_id") @db.Uuid
+  status    MembershipStatus @default(active)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+  @@map("school_memberships")
+}
+
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  /// Stable key such as school_owner; system roles cannot be deleted.
+  key         String   @db.VarChar(64)
+  name        String   @db.VarChar(120)
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+  memberships SchoolMembership[]
+
+  @@unique([tenantId, key])
+  @@map("roles")
+}
+
+model Permission {
+  id          String @id @default(uuid(7)) @db.Uuid
+  /// Dotted key such as settings.update or billing.view.
+  key         String @unique @db.VarChar(100)
+  description String @db.VarChar(300)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model VerificationToken {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  purpose   TokenPurpose
+  /// SHA-256 of the token; the token itself is only ever in the email.
+  tokenHash String       @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime     @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?    @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("verification_tokens")
+}
+
+model Session {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  /// SHA-256 of the cookie value.
+  tokenHash  String    @unique @map("token_hash") @db.Char(64)
+  userId     String    @map("user_id") @db.Uuid
+  /// The school this session is locked to; null for platform admin and applicant sessions.
+  tenantId   String?   @map("tenant_id") @db.Uuid
+  /// The exact host the cookie was issued for.
+  host       String    @db.VarChar(253)
+  mfaPassed  Boolean   @default(false) @map("mfa_passed")
+  ipAddress  String?   @map("ip_address") @db.VarChar(45)
+  userAgent  String?   @map("user_agent") @db.VarChar(500)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model LoginAttempt {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  email     String   @db.VarChar(254)
+  host      String   @db.VarChar(253)
+  ipAddress String?  @map("ip_address") @db.VarChar(45)
+  userAgent String?  @map("user_agent") @db.VarChar(500)
+  succeeded Boolean
+  reason    String?  @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([email, createdAt])
+  @@index([ipAddress, createdAt])
+  @@map("login_attempts")
+}
+
+// ---------------------------------------------------------------------------
+// Plans, subscriptions and billing
+// ---------------------------------------------------------------------------
+
+model SubscriptionPlan {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  /// starter, professional, enterprise, custom
+  code              String   @unique @db.VarChar(40)
+  name              String   @db.VarChar(80)
+  description       String?
+  trialDurationDays Int?     @map("trial_duration_days")
+  studentLimit      Int?     @map("student_limit")
+  staffLimit        Int?     @map("staff_limit")
+  campusLimit       Int?     @map("campus_limit")
+  storageLimitMb    Int?     @map("storage_limit_mb")
+  /// Enabled modules, advanced features and support level.
+  features          Json     @default("{}")
+  isActive          Boolean  @default(true) @map("is_active")
+  sortOrder         Int      @default(0) @map("sort_order")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  prices        PlanPrice[]
+  subscriptions Subscription[]
+
+  @@map("subscription_plans")
+}
+
+model PlanPrice {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  planId      String          @map("plan_id") @db.Uuid
+  currency    String          @db.Char(3)
+  interval    BillingInterval
+  /// Amount in minor units (paisa, cents).
+  amountMinor BigInt          @map("amount_minor")
+  isActive    Boolean         @default(true) @map("is_active")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  plan SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, currency, interval])
+  @@map("plan_prices")
+}
+
+model Subscription {
+  id                 String             @id @default(uuid(7)) @db.Uuid
+  tenantId           String             @map("tenant_id") @db.Uuid
+  planId             String             @map("plan_id") @db.Uuid
+  status             SubscriptionStatus @default(pending_activation)
+  trialStatus        TrialStatus        @default(pending_activation) @map("trial_status")
+  /// Trial length copied at approval, so later setting changes do not alter it.
+  trialDays          Int?               @map("trial_days")
+  trialStartAt       DateTime?          @map("trial_start_at") @db.Timestamptz(3)
+  trialEndAt         DateTime?          @map("trial_end_at") @db.Timestamptz(3)
+  graceEndAt         DateTime?          @map("grace_end_at") @db.Timestamptz(3)
+  billingInterval    BillingInterval?   @map("billing_interval")
+  currency           String?            @db.Char(3)
+  currentPeriodStart DateTime?          @map("current_period_start") @db.Timestamptz(3)
+  currentPeriodEnd   DateTime?          @map("current_period_end") @db.Timestamptz(3)
+  provider           String?            @db.VarChar(40)
+  providerReference  String?            @map("provider_reference") @db.VarChar(200)
+  cancelledAt        DateTime?          @map("cancelled_at") @db.Timestamptz(3)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan     SubscriptionPlan    @relation(fields: [planId], references: [id])
+  events   SubscriptionEvent[]
+  invoices Invoice[]
+
+  // A partial unique index in the migration allows only one open
+  // (not expired or cancelled) subscription per tenant.
+  @@index([tenantId])
+  @@index([status, trialEndAt])
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+model SubscriptionEvent {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  subscriptionId String   @map("subscription_id") @db.Uuid
+  eventType      String   @map("event_type") @db.VarChar(64)
+  eventData      Json     @default("{}") @map("event_data")
+  /// e.g. trial_started:<subscription id>. A retried job cannot record it twice.
+  idempotencyKey String   @unique @map("idempotency_key") @db.VarChar(200)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId, createdAt])
+  @@map("subscription_events")
+}
+
+model Invoice {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  tenantId       String        @map("tenant_id") @db.Uuid
+  subscriptionId String?       @map("subscription_id") @db.Uuid
+  number         String        @unique @db.VarChar(40)
+  status         InvoiceStatus @default(open)
+  currency       String        @db.Char(3)
+  amountMinor    BigInt        @map("amount_minor")
+  periodStart    DateTime?     @map("period_start") @db.Timestamptz(3)
+  periodEnd      DateTime?     @map("period_end") @db.Timestamptz(3)
+  dueAt          DateTime?     @map("due_at") @db.Timestamptz(3)
+  paidAt         DateTime?     @map("paid_at") @db.Timestamptz(3)
+  lineItems      Json          @default("[]") @map("line_items")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+  payments     Payment[]
+
+  @@index([tenantId, createdAt])
+  @@map("invoices")
+}
+
+model Payment {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  tenantId          String        @map("tenant_id") @db.Uuid
+  invoiceId         String        @map("invoice_id") @db.Uuid
+  provider          String        @db.VarChar(40)
+  providerPaymentId String        @map("provider_payment_id") @db.VarChar(200)
+  status            PaymentStatus @default(pending)
+  currency          String        @db.Char(3)
+  amountMinor       BigInt        @map("amount_minor")
+  failureReason     String?       @map("failure_reason")
+  confirmedAt       DateTime?     @map("confirmed_at") @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@unique([provider, providerPaymentId])
+  @@index([tenantId, createdAt])
+  @@map("payments")
+}
+
+model WebhookEvent {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  provider        String    @db.VarChar(40)
+  providerEventId String    @map("provider_event_id") @db.VarChar(200)
+  eventType       String    @map("event_type") @db.VarChar(100)
+  payload         Json
+  signatureValid  Boolean   @map("signature_valid")
+  receivedAt      DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt     DateTime? @map("processed_at") @db.Timestamptz(3)
+  error           String?
+
+  @@unique([provider, providerEventId])
+  @@map("webhook_events")
+}
+
+// ---------------------------------------------------------------------------
+// Messaging
+// ---------------------------------------------------------------------------
+
+model EmailOutbox {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  tenantId     String?      @map("tenant_id") @db.Uuid
+  /// e.g. trial-reminder-3d:<tenant id>. Unique, so a retry never sends twice.
+  dedupeKey    String       @unique @map("dedupe_key") @db.VarChar(200)
+  template     String       @db.VarChar(80)
+  toEmail      String       @map("to_email") @db.VarChar(254)
+  data         Json         @default("{}")
+  status       OutboxStatus @default(pending)
+  attempts     Int          @default(0)
+  lastError    String?      @map("last_error")
+  providerId   String?      @map("provider_id") @db.VarChar(200)
+  scheduledFor DateTime     @default(now()) @map("scheduled_for") @db.Timestamptz(3)
+  sentAt       DateTime?    @map("sent_at") @db.Timestamptz(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, scheduledFor])
+  @@map("email_outbox")
+}
+
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String?   @map("tenant_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  dedupeKey String    @unique @map("dedupe_key") @db.VarChar(200)
+  type      String    @db.VarChar(80)
+  title     String    @db.VarChar(200)
+  body      String?
+  link      String?   @db.VarChar(500)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+// ---------------------------------------------------------------------------
+// Platform settings and audit
+// ---------------------------------------------------------------------------
+
+model PlatformSetting {
+  key         String   @id @db.VarChar(100)
+  value       Json
+  description String?  @db.VarChar(300)
+  updatedById String?  @map("updated_by") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("platform_settings")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  tenantId    String?  @map("tenant_id") @db.Uuid
+  action      String   @db.VarChar(100)
+  entityType  String   @map("entity_type") @db.VarChar(64)
+  entityId    String?  @map("entity_id") @db.VarChar(64)
+  before      Json?
+  after       Json?
+  metadata    Json     @default("{}")
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  userAgent   String?  @map("user_agent") @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor  User?   @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
+}
