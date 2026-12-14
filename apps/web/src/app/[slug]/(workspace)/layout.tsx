@@ -30,6 +30,9 @@ export default async function WorkspaceLayout({
         ...(school.can('staff.view')
           ? [{ key: 'staff' as const, href: `${base}/staff`, label: 'Staff and salaries' }]
           : []),
+        ...(school.can('members.view')
+          ? [{ key: 'team' as const, href: `${base}/team`, label: 'Team and access' }]
+          : []),
         ...(school.can('settings.view')
           ? [{ key: 'settings' as const, href: `${base}/settings`, label: 'Settings' }]
           : []),

@@ -121,6 +121,19 @@ export const TEMPLATES = {
       'Someone asked to reset the password for this account. If it was you, open the link below within one hour. If not, ignore this email: your password stays the same.',
       s(d, 'link'),
     ]),
+  team_invitation: (d: Data) =>
+    compose(`You have been invited to ${s(d, 'schoolName')} on Trafiloop`, [
+      `Hello ${s(d, 'name')},`,
+      `${s(d, 'inviter')} has invited you to join ${s(d, 'schoolName')} on Trafiloop as ${s(d, 'role')}. Open the link below within three days to choose your password. After that, you sign in at ${s(d, 'loginUrl')}.`,
+      s(d, 'link'),
+      'If you were not expecting this, you can ignore this email.',
+    ]),
+  team_added: (d: Data) =>
+    compose(`You now have access to ${s(d, 'schoolName')} on Trafiloop`, [
+      `Hello ${s(d, 'name')},`,
+      `${s(d, 'inviter')} has given you access to ${s(d, 'schoolName')} as ${s(d, 'role')}. Sign in with your existing Trafiloop password at:`,
+      s(d, 'loginUrl'),
+    ]),
 } satisfies Record<string, (data: Data) => Rendered>;
 
 export type TemplateName = keyof typeof TEMPLATES;

@@ -151,6 +151,16 @@ export async function resetPassword(
       where: { id: row.userId },
       data: { passwordHash, passwordChangedAt: now, failedLoginCount: 0, lockedUntil: null },
     });
+    // Choosing a password from an invitation also proves the email address
+    // and accepts the invitations waiting for it.
+    await tx.user.updateMany({
+      where: { id: row.userId, emailVerifiedAt: null },
+      data: { emailVerifiedAt: now },
+    });
+    await tx.schoolMembership.updateMany({
+      where: { userId: row.userId, status: 'invited' },
+      data: { status: 'active' },
+    });
     await audit(
       tx,
       {

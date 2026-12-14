@@ -5,6 +5,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   Settings,
+  UserPlus,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ const ICONS: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
   students: GraduationCap,
   staff: Users,
+  team: UserPlus,
   settings: Settings,
   billing: CreditCard,
 };

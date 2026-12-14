@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { ActionState } from '@/components/action-form';
 import { BILLING_MESSAGES, BillingError } from '../services/billing';
 import { PEOPLE_MESSAGES, PeopleError } from '../services/people';
+import { TEAM_MESSAGES, TeamError } from '../services/team';
 import { requestContext } from './cookies';
 import { requireSchool } from './school';
 
@@ -53,6 +54,12 @@ export function failure(error: unknown): ActionState {
       : { error: message };
   }
   if (error instanceof BillingError) return { error: BILLING_MESSAGES[error.problem] };
+  if (error instanceof TeamError) {
+    const message = TEAM_MESSAGES[error.problem];
+    return error.field
+      ? { error: message, fieldErrors: { [error.field]: message } }
+      : { error: message };
+  }
   throw error;
 }
 
