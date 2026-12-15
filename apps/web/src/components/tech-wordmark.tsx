@@ -3,37 +3,196 @@
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { usePrefersReducedMotion } from '@/components/landing/motion';
 
+type Pt = { x: number; y: number };
+
+const W = 560; // word width in SVG units
+const BASE = 176; // word baseline
+const CYCLE = 12000; // ms for one full drawing loop
+
+// The arc over the word, as in a pen-tool icon: two end anchors and one top
+// anchor with a level handle on each side.
+const START: Pt = { x: 2, y: 128 };
+const END: Pt = { x: W - 2, y: 128 };
+const TOP: Pt = { x: W / 2, y: 26 };
+const HANDLE = 150;
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+
+function arcPath(top: Pt, h1: Pt, h2: Pt) {
+  return `M${START.x},${START.y} C${START.x},${START.y - 60} ${h1.x},${h1.y} ${top.x},${top.y} C${h2.x},${h2.y} ${END.x},${END.y - 60} ${END.x},${END.y}`;
+}
+
 /**
- * The company name drawn like a pen tool. On its own the outline is traced
- * around every letter, the word fills in, holds, and the pen traces it
- * again, without end. When the pointer comes over it, the word stays filled,
- * a light inside the letters follows the pointer, and the outline turns into
- * a moving selection line, as in a design app.
+ * The company name drawn the way a designer draws with a pen tool. A pen
+ * nib travels along a curve over the word, laying down the path; square
+ * anchor points appear as it passes them, the top anchor shows its two
+ * handles, and the word inks in under the pen. It holds, the curve breathes
+ * a little, then fades and draws again, without end.
+ *
+ * With the pointer over it, the pen follows the pointer, the top anchor is
+ * pulled toward it with its handles turning to match, the nearest anchor is
+ * selected, and a light follows the pointer inside the letters.
  */
 export function TechWordmark({ word = 'Trafiloop' }: { word?: string }) {
   const reduce = usePrefersReducedMotion();
-  const [hover, setHover] = useState(false);
-  const box = useRef<SVGSVGElement>(null);
   const id = useId().replace(/:/g, '');
+  const svg = useRef<SVGSVGElement>(null);
+  const [hover, setHover] = useState(false);
+  const hoverRef = useRef(false);
+  const pointer = useRef<Pt>({ x: TOP.x, y: TOP.y });
+
+  useEffect(() => {
+    const root = svg.current;
+    if (!root) return;
+    const q = <T extends Element>(name: string) => root.querySelector<T>(`[data-pen="${name}"]`)!;
+    const path = q<SVGPathElement>('path');
+    const guide = q<SVGPathElement>('guide');
+    const reveal = q<SVGRectElement>('reveal');
+    const nib = q<SVGGElement>('nib');
+    const fill = q<SVGTextElement>('fill');
+    const light = q<SVGTextElement>('light');
+    const lightGrad = root.querySelector<SVGRadialGradientElement>(`#${id}-light`)!;
+    const anchors = ['a0', 'a1', 'a2'].map((n) => q<SVGRectElement>(n));
+    const handles = ['h1', 'h2'].map((n) => q<SVGRectElement>(n));
+    const handleLines = ['l1', 'l2'].map((n) => q<SVGLineElement>(n));
+
+    // Smoothed values, so every change glides.
+    const cur = { top: { ...TOP }, nib: { ...START }, hover: 0, reveal: 0, show: 0 };
+    let frame = 0;
+    let start = performance.now();
+
+    const place = (el: SVGRectElement, p: Pt, size: number) => {
+      el.setAttribute('x', (p.x - size / 2).toFixed(1));
+      el.setAttribute('y', (p.y - size / 2).toFixed(1));
+      el.setAttribute('width', size.toFixed(1));
+      el.setAttribute('height', size.toFixed(1));
+    };
+
+    const render = (now: number) => {
+      const hov = hoverRef.current && !reduce;
+      cur.hover += ((hov ? 1 : 0) - cur.hover) * 0.06;
+      const k = cur.hover;
+      const t = reduce ? 0.6 : ((now - start) % CYCLE) / CYCLE;
+
+      // Drawing phase 0 to 0.45, hold to 0.8, fade to 1.
+      const draw = reduce ? 1 : ease(clamp01(t / 0.45));
+      const fade = reduce ? 1 : t < 0.8 ? 1 : 1 - ease(clamp01((t - 0.8) / 0.2));
+      const breathe = Math.sin(now / 1400) * 10 * (1 - k);
+
+      // The top anchor: still, breathing, or pulled toward the pointer.
+      const p = pointer.current;
+      const targetTop = {
+        x: lerp(TOP.x, lerp(TOP.x, p.x, 0.45), k),
+        y: lerp(TOP.y + breathe * 0.4, Math.min(lerp(TOP.y, p.y, 0.45), 120), k),
+      };
+      cur.top.x += (targetTop.x - cur.top.x) * 0.08;
+      cur.top.y += (targetTop.y - cur.top.y) * 0.08;
+      const tilt = k * Math.atan2(p.y - cur.top.y, p.x - cur.top.x) * 0.25;
+      const len = HANDLE + breathe + k * 30;
+      const h1 = { x: cur.top.x - Math.cos(tilt) * len, y: cur.top.y - Math.sin(tilt) * len };
+      const h2 = { x: cur.top.x + Math.cos(tilt) * len, y: cur.top.y + Math.sin(tilt) * len };
+      const d = arcPath(cur.top, h1, h2);
+      path.setAttribute('d', d);
+      guide.setAttribute('d', d);
+
+      const total = path.getTotalLength();
+      const drawn = lerp(draw, 1, k);
+      path.style.strokeDasharray = `${total}`;
+      path.style.strokeDashoffset = `${total * (1 - drawn)}`;
+      const show = lerp(fade, 1, k);
+      cur.show += (show - cur.show) * 0.12;
+      path.style.opacity = `${cur.show}`;
+
+      // The pen: on the path while drawing, resting at the end, or at the pointer.
+      const onPath = path.getPointAtLength(total * drawn);
+      const restBob = t > 0.45 && t < 0.8 ? Math.sin(now / 500) * 2 : 0;
+      const target = {
+        x: lerp(onPath.x, p.x, k),
+        y: lerp(onPath.y + restBob, p.y, k),
+      };
+      cur.nib.x += (target.x - cur.nib.x) * (k > 0.05 ? 0.14 : 0.35);
+      cur.nib.y += (target.y - cur.nib.y) * (k > 0.05 ? 0.14 : 0.35);
+      nib.setAttribute('transform', `translate(${cur.nib.x.toFixed(1)} ${cur.nib.y.toFixed(1)})`);
+      nib.style.opacity = `${Math.min(cur.show * 1.4, 1)}`;
+
+      // The word inks in under the pen.
+      const revealTo = lerp(onPath.x + 12, W + 20, k);
+      cur.reveal += (revealTo - cur.reveal) * 0.2;
+      reveal.setAttribute(
+        'width',
+        `${Math.max(0, cur.reveal * (fade < 1 ? fade : 1) + 10).toFixed(1)}`,
+      );
+      fill.style.opacity = `${0.12 + 0.88 * cur.show}`;
+      light.style.opacity = `${k * 0.95}`;
+      lightGrad.setAttribute('cx', `${((p.x / W) * 100).toFixed(1)}%`);
+      lightGrad.setAttribute('cy', `${(((p.y - 60) / 130) * 100).toFixed(1)}%`);
+
+      // Anchors appear as the pen reaches them; the nearest is selected on hover.
+      const points = [START, cur.top, END];
+      const at = [0, 0.5, 1];
+      let nearest = -1;
+      if (k > 0.3) {
+        let best = Infinity;
+        points.forEach((pt, i) => {
+          const dd = Math.hypot(pt.x - p.x, pt.y - p.y);
+          if (dd < best) {
+            best = dd;
+            nearest = i;
+          }
+        });
+      }
+      anchors.forEach((el, i) => {
+        const on = clamp01((drawn - at[i]!) * 12 + 1) * cur.show;
+        const selected = i === nearest;
+        place(el, points[i]!, selected ? 15 : 11);
+        el.style.opacity = `${on}`;
+        el.setAttribute('data-selected', selected ? 'true' : 'false');
+      });
+      const handlesOn = clamp01((drawn - 0.5) * 6) * cur.show;
+      [h1, h2].forEach((h, i) => {
+        place(handles[i]!, h, 9);
+        handles[i]!.style.opacity = `${handlesOn}`;
+        const line = handleLines[i]!;
+        line.setAttribute('x1', cur.top.x.toFixed(1));
+        line.setAttribute('y1', cur.top.y.toFixed(1));
+        line.setAttribute('x2', h.x.toFixed(1));
+        line.setAttribute('y2', h.y.toFixed(1));
+        line.style.opacity = `${handlesOn}`;
+      });
+    };
+
+    const loop = (now: number) => {
+      render(now);
+      frame = requestAnimationFrame(loop);
+    };
+    if (reduce) render(performance.now());
+    else frame = requestAnimationFrame(loop);
+    const restart = () => {
+      start = performance.now();
+    };
+    root.addEventListener('pen-restart', restart);
+    return () => {
+      cancelAnimationFrame(frame);
+      root.removeEventListener('pen-restart', restart);
+    };
+  }, [reduce, id]);
 
   const onMove = (event: PointerEvent<SVGSVGElement>) => {
-    const el = box.current;
+    const el = svg.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * 100;
-    const y = ((event.clientY - rect.top) / rect.height) * 100;
-    el.style.setProperty('--lx', `${x.toFixed(1)}%`);
-    el.style.setProperty('--ly', `${y.toFixed(1)}%`);
-    const light = el.querySelector<SVGRadialGradientElement>(`#${id}-light`);
-    light?.setAttribute('cx', `${x.toFixed(1)}%`);
-    light?.setAttribute('cy', `${y.toFixed(1)}%`);
+    const m = el.getScreenCTM();
+    if (!m) return;
+    const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(m.inverse());
+    pointer.current = { x: pt.x, y: pt.y };
   };
 
   const text = (props: Record<string, string | number | undefined>) => (
     <text
       x="0"
-      y="96"
-      textLength="560"
+      y={BASE}
+      textLength={W}
       lengthAdjust="spacingAndGlyphs"
       fontSize="122"
       fontWeight="800"
@@ -46,16 +205,24 @@ export function TechWordmark({ word = 'Trafiloop' }: { word?: string }) {
 
   return (
     <svg
-      ref={box}
+      ref={svg}
       role="img"
       aria-label={word}
-      viewBox="-6 -6 572 126"
-      onPointerEnter={() => setHover(true)}
-      onPointerLeave={() => setHover(false)}
+      viewBox="-14 -6 588 210"
+      onPointerEnter={(event) => {
+        onMove(event);
+        hoverRef.current = true;
+        setHover(true);
+      }}
       onPointerMove={onMove}
+      onPointerLeave={() => {
+        hoverRef.current = false;
+        setHover(false);
+        svg.current?.dispatchEvent(new Event('pen-restart'));
+      }}
       data-hover={hover ? '' : undefined}
-      data-still={reduce ? '' : undefined}
-      className="pen-word -mx-1 block w-full overflow-visible select-none"
+      className="pen-word -mx-3 block w-full overflow-visible select-none"
+      style={{ cursor: hover ? 'none' : undefined }}
     >
       <defs>
         <linearGradient id={`${id}-fill`} x1="0" x2="1" y1="0" y2="0">
@@ -68,32 +235,80 @@ export function TechWordmark({ word = 'Trafiloop' }: { word?: string }) {
           <stop offset="0.5" stopColor="#a78bfa" />
           <stop offset="1" stopColor="#22d3ee" />
         </linearGradient>
+        <linearGradient id={`${id}-nib`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0.5" stopColor="#22d3ee" />
+          <stop offset="0.5" stopColor="#7c3aed" />
+        </linearGradient>
         <radialGradient id={`${id}-light`} cx="50%" cy="50%" r="38%">
           <stop offset="0" stopColor="#ffffff" />
           <stop offset="0.35" stopColor="#67e8f9" />
-          <stop offset="1" stopColor="#6d28d9" />
+          <stop offset="1" stopColor="#a5b4fc" />
         </radialGradient>
+        <clipPath id={`${id}-reveal`}>
+          <rect data-pen="reveal" x="-20" y="-10" width="0" height="230" />
+        </clipPath>
       </defs>
-      {/* A faint guide outline that is always there. */}
+
+      {/* The word: a faint outline always, ink under the pen, light on hover. */}
       {text({
         className: 'pen-guide',
         fill: 'none',
-        stroke: 'rgb(148 163 184 / 0.28)',
+        stroke: 'rgb(148 163 184 / 0.3)',
         strokeWidth: 1,
       })}
-      {/* The fill that comes and goes with the pen. */}
-      {text({ className: 'pen-fill', fill: `url(#${id}-fill)` })}
-      {/* The light that follows the pointer on hover. */}
-      {text({ className: 'pen-light', fill: `url(#${id}-light)` })}
-      {/* The pen line itself. */}
-      {text({
-        className: 'pen-ink',
-        fill: 'none',
-        stroke: `url(#${id}-ink)`,
-        strokeWidth: 2.2,
-        strokeLinejoin: 'round',
-        strokeLinecap: 'round',
-      })}
+      <g clipPath={`url(#${id}-reveal)`}>
+        {text({ 'data-pen': 'fill', fill: `url(#${id}-fill)` })}
+      </g>
+      {text({ 'data-pen': 'light', fill: `url(#${id}-light)`, opacity: 0 })}
+
+      {/* The vector path, its handles and anchors. */}
+      <path
+        data-pen="guide"
+        fill="none"
+        stroke="rgb(148 163 184 / 0.14)"
+        strokeWidth="1"
+        strokeDasharray="3 5"
+      />
+      <path
+        data-pen="path"
+        className="pen-path"
+        fill="none"
+        stroke={`url(#${id}-ink)`}
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      {['l1', 'l2'].map((n) => (
+        <line key={n} data-pen={n} stroke="rgb(226 232 240 / 0.85)" strokeWidth="1.5" />
+      ))}
+      {['h1', 'h2'].map((n) => (
+        <rect key={n} data-pen={n} className="pen-handle" />
+      ))}
+      {['a0', 'a1', 'a2'].map((n) => (
+        <rect key={n} data-pen={n} className="pen-anchor" />
+      ))}
+
+      {/* The pen nib, tip at 0,0, two-tone like a pen-tool icon. */}
+      <g data-pen="nib" className="pen-nib">
+        <path
+          d="M0 0 L-11 -19 L-8.5 -36 L8.5 -36 L11 -19 Z"
+          fill={`url(#${id}-nib)`}
+          stroke="#0f172a"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path d="M0 -1 L0 -17" stroke="#0f172a" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="0" cy="-19" r="3" fill="#0f172a" />
+        <rect
+          x="-10"
+          y="-47"
+          width="20"
+          height="10"
+          rx="2"
+          fill="#1e293b"
+          stroke="#64748b"
+          strokeWidth="1"
+        />
+      </g>
     </svg>
   );
 }

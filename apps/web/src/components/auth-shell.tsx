@@ -56,7 +56,7 @@ export function AuthShell({
   return (
     <div className="grid min-h-dvh bg-slate-soft text-navy lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <RevealObserver />
-      <aside className="relative hidden overflow-hidden bg-navy text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+      <aside className="relative hidden overflow-hidden bg-navy text-white lg:flex lg:flex-col lg:justify-between lg:gap-6 lg:p-12 xl:p-16">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <div className="grid-fade-dark absolute inset-0" />
           <div className="blob absolute -top-32 -left-24 size-[28rem] rounded-full bg-brand-blue/30 blur-3xl" />
@@ -79,7 +79,7 @@ export function AuthShell({
         <div className="relative">
           <TechWordmark />
           <div className="max-w-lg">
-            <h2 className="reveal mt-6 text-2xl leading-snug font-semibold tracking-tight text-balance xl:text-3xl">
+            <h2 className="reveal mt-3 text-2xl leading-snug font-semibold tracking-tight text-balance xl:text-3xl">
               {aside.heading}
             </h2>
             <p
@@ -88,7 +88,7 @@ export function AuthShell({
             >
               {aside.text}
             </p>
-            <ul className="mt-8 space-y-3">
+            <ul className="mt-6 space-y-3 xl:mt-8">
               {aside.points.map((point, index) => {
                 const Icon = ICONS[index % ICONS.length] ?? Check;
                 return (
