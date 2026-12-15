@@ -1,6 +1,7 @@
 import { probeDatabase } from '@trafiloop/db';
 import { db } from '@/server/db';
 import { env, envProblems } from '@/server/env';
+import { checkMail } from '@/server/mail/transport';
 import { ensureSchema } from '@/server/schema';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,18 @@ const DB_REASONS: Record<string, string> = {
   ER_CONNECTION_TIMEOUT: 'the database did not answer in time',
   ER_GET_CONNECTION_TIMEOUT: 'the database did not answer in time',
   BAD_URL: 'DATABASE_URL is not a valid mysql:// address',
+};
+
+/** Short, safe reasons for an email failure. */
+const MAIL_REASONS: Record<string, string> = {
+  NOT_SET_UP:
+    'not set up: add SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASSWORD, so emails wait unsent',
+  EAUTH:
+    'the mail server refused the sign-in: SMTP_USER must be the full mailbox address and SMTP_PASSWORD its password',
+  ECONNECTION: 'cannot reach SMTP_HOST on SMTP_PORT: for Hostinger use smtp.hostinger.com and 465',
+  ETIMEDOUT: 'the mail server did not answer: for Hostinger use smtp.hostinger.com and 465',
+  ESOCKET: 'the secure connection to the mail server failed: for Hostinger use port 465',
+  EDNS: 'the host in SMTP_HOST was not found: for Hostinger use smtp.hostinger.com',
 };
 
 /**
@@ -62,7 +75,22 @@ export async function GET(): Promise<Response> {
             : 'the database answers now; the failure was brief';
     }
   }
-  const ok = database === 'up' && missing.length === 0;
+  let mail: Record<string, unknown> = { status: 'not checked until the settings are fixed' };
+  if (missing.length === 0) {
+    const code = await checkMail();
+    mail = code
+      ? { status: 'down', reason: MAIL_REASONS[code] ?? `the mail server refused (${code})` }
+      : { status: 'up' };
+    if (database === 'up') {
+      // How many emails wait, and how many gave up after every retry.
+      const [waiting, failed] = await Promise.all([
+        db().emailOutbox.count({ where: { status: { in: ['pending', 'sending'] } } }),
+        db().emailOutbox.count({ where: { status: 'failed' } }),
+      ]).catch(() => [undefined, undefined]);
+      if (waiting !== undefined) mail = { ...mail, waiting, failed };
+    }
+  }
+  const ok = database === 'up' && missing.length === 0 && mail.status === 'up';
   return Response.json(
     {
       status: ok ? 'ok' : 'degraded',
@@ -70,6 +98,7 @@ export async function GET(): Promise<Response> {
         settings: missing.length === 0 ? 'ok' : { missingOrInvalid: missing },
         database,
         ...(reason ? { reason } : {}),
+        mail,
       },
     },
     { status: ok ? 200 : 503, headers: { 'cache-control': 'no-store' } },

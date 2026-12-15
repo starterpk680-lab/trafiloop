@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from '@trafiloop/db';
+import { after } from 'next/server';
 import { render, type TemplateName } from './templates';
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -32,11 +33,33 @@ export async function queueEmail(db: Db, email: EmailToQueue): Promise<boolean> 
         scheduledFor: email.scheduledFor ?? new Date(),
       },
     });
+    if (!email.scheduledFor || email.scheduledFor <= new Date()) sendSoon();
     return true;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
       return false;
     throw error;
+  }
+}
+
+/**
+ * Sends due emails right after the current request finishes, so a
+ * verification link arrives at once instead of waiting for the cron job.
+ * Outside a request (the cron job itself, tests) there is nothing to do:
+ * the cron job sends whatever is left.
+ */
+function sendSoon(): void {
+  try {
+    after(async () => {
+      const [{ db }, { mailTransport }] = await Promise.all([
+        import('../db'),
+        import('./transport'),
+      ]);
+      const transport = mailTransport();
+      if (transport) await processOutbox(db(), transport, { limit: 10 });
+    });
+  } catch {
+    // Not inside a request.
   }
 }
 

@@ -106,6 +106,7 @@ Open `https://trafiloop.org/api/health`. It names any setting that is missing or
 | access denied                   | The user or password in `DATABASE_URL` is wrong. Copy them again from hPanel > Databases, and encode special characters in the password.                                                   |
 | the database ... does not exist | The database name in `DATABASE_URL` is wrong.                                                                                                                                              |
 | nothing answers at the host     | Use `127.0.0.1` (or the host hPanel shows) and port `3306`.                                                                                                                                |
+| mail is down                    | `/api/health` names the cause. For Hostinger email use `SMTP_HOST=smtp.hostinger.com`, `SMTP_PORT=465`, the full mailbox address as `SMTP_USER` and its password as `SMTP_PASSWORD`.       |
 | tables are missing              | Open `/api/health` once more: it tries to create them and then names the reason, such as a database user without permission to create tables (give it all privileges under **Databases**). |
 
 The site reads its settings from the web app's Environment Variables, and also from a `.env` file at the repository root on the server, which is where Hostinger writes them.
@@ -123,7 +124,7 @@ Hostinger web hosting has no background workers, so scheduled work runs from a c
 
 3. Set it to run every 5 minutes (`*/5 * * * *`).
 
-Each run sends queued emails, sends trial reminders (3 days and 1 day before the end, and on the day), ends trials and paid periods, applies the grace period, sends renewal reminders and removes unverified registrations after their deadline. Every step is safe to repeat, so an overlapping or retried run never sends anything twice.
+Emails such as the verification link go out right after the page that asks for them, without waiting for this job. Each run sends any email still waiting (for example after a mail server outage), sends trial reminders (3 days and 1 day before the end, and on the day), ends trials and paid periods, applies the grace period, sends renewal reminders and removes unverified registrations after their deadline. Every step is safe to repeat, so an overlapping or retried run never sends anything twice.
 
 ## 7. Create the first Super Admin
 
