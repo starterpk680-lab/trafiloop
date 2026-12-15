@@ -80,6 +80,17 @@ export async function probeDatabase(databaseUrl: string): Promise<string | null>
     return null;
   } catch (error) {
     const code = (error as { code?: unknown }).code;
+    if (code === 'ER_NO_SUCH_TABLE' && connection) {
+      // Migrations refuse to run on a database that already holds another
+      // app's tables. Say so, rather than only "tables are missing".
+      const rows: unknown = await connection
+        .query(
+          'SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE()',
+        )
+        .catch(() => null);
+      const n = Array.isArray(rows) ? Number((rows[0] as { n?: unknown } | undefined)?.n ?? 0) : 0;
+      if (n > 0) return 'OTHER_TABLES';
+    }
     return typeof code === 'string' ? code : 'UNKNOWN';
   } finally {
     await connection?.end().catch(() => undefined);

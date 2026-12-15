@@ -11,6 +11,8 @@ const DB_REASONS: Record<string, string> = {
   ER_BAD_DB_ERROR: 'the database named in DATABASE_URL does not exist',
   ER_NO_SUCH_TABLE:
     'tables are missing: the database migrations have not run yet. Redeploy; the build log shows [db-deploy] lines',
+  OTHER_TABLES:
+    'the database still holds tables from another app, so the migrations cannot run: export and delete those tables in phpMyAdmin, then redeploy',
   ECONNREFUSED: 'nothing answers at the host and port in DATABASE_URL',
   ENOTFOUND: 'the host in DATABASE_URL was not found',
   ETIMEDOUT: 'the database did not answer in time',
