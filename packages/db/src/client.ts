@@ -50,3 +50,37 @@ export function createPrismaClient(options: CreatePrismaClientOptions = {}): Pri
   const adapter = new PrismaMariaDb(parseDatabaseUrl(databaseUrl));
   return new PrismaClient({ adapter, log: options.log ?? ['warn', 'error'] });
 }
+
+/**
+ * Opens one plain connection to find out why the database cannot be used.
+ * The pool hides the real cause, so the health check asks this instead.
+ * Returns the driver's error code (such as ER_ACCESS_DENIED_ERROR), or null
+ * when the connection works and the tables exist.
+ */
+export async function probeDatabase(databaseUrl: string): Promise<string | null> {
+  let config: PoolConfig;
+  try {
+    config = parseDatabaseUrl(databaseUrl);
+  } catch {
+    return 'BAD_URL';
+  }
+  const { createConnection } = await import('mariadb');
+  let connection: Awaited<ReturnType<typeof createConnection>> | undefined;
+  try {
+    connection = await createConnection({
+      host: config.host,
+      port: config.port,
+      user: config.user,
+      password: config.password,
+      database: config.database,
+      connectTimeout: 5_000,
+    });
+    await connection.query('SELECT 1 FROM tenants LIMIT 1');
+    return null;
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    return typeof code === 'string' ? code : 'UNKNOWN';
+  } finally {
+    await connection?.end().catch(() => undefined);
+  }
+}

@@ -1,7 +1,13 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'prisma/config';
 
-// DATABASE_URL comes from the environment. Locally, copy .env.example to .env
-// at the repo root; `node --env-file` style loading is done by the scripts.
+// DATABASE_URL comes from the environment, or from the .env file at the
+// repository root (where Hostinger writes the web app's variables, and where a
+// local copy of .env.example goes). Variables already set in the process win.
+const rootEnv = fileURLToPath(new URL('../../.env', import.meta.url));
+if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {

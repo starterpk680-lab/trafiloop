@@ -94,6 +94,20 @@ If neither Stripe nor bank transfer is set, schools can choose a plan but have n
 
 If the build fails, the log names the step. A failure in `prisma migrate deploy` usually means `DATABASE_URL` is wrong or the database still has the old tables.
 
+### When pages show "This page could not open"
+
+Open `https://trafiloop.org/api/health`. It names any setting that is missing or wrong (never its value) and says why the database cannot be used:
+
+| What it says                    | What to do                                                                                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `missingOrInvalid: [...]`       | Add or correct those environment variables, then redeploy.                                                                               |
+| access denied                   | The user or password in `DATABASE_URL` is wrong. Copy them again from hPanel > Databases, and encode special characters in the password. |
+| the database ... does not exist | The database name in `DATABASE_URL` is wrong.                                                                                            |
+| nothing answers at the host     | Use `127.0.0.1` (or the host hPanel shows) and port `3306`.                                                                              |
+| tables are missing              | The build command is not `pnpm build:hostinger`, so the migrations never ran.                                                            |
+
+The site reads its settings from the web app's Environment Variables, and also from a `.env` file at the repository root on the server, which is where Hostinger writes them.
+
 ## 6. Cron job for reminders, trial expiry and email
 
 Hostinger web hosting has no background workers, so scheduled work runs from a cron job that calls the site.

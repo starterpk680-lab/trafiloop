@@ -16,6 +16,9 @@ describe.skipIf(!url)('GET /api/health', () => {
     const response = await GET();
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.json()).toEqual({ status: 'ok', checks: { database: 'up' } });
+    expect(await response.json()).toEqual({
+      status: 'ok',
+      checks: { settings: 'ok', database: 'up' },
+    });
   });
 });
