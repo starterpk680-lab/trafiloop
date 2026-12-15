@@ -1,7 +1,10 @@
 import { CalendarClock, Check, ShieldCheck, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { LogoMark } from '@/components/brand';
 import { RevealObserver } from '@/components/landing/motion';
 import { Logo } from '@/components/site-chrome';
+import { DotField, SpotlightCard, TechWordmark } from '@/components/tech-wordmark';
 
 export type AuthAside = {
   heading: ReactNode;
@@ -56,7 +59,7 @@ export function AuthShell({
       <aside className="relative hidden overflow-hidden bg-navy text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <div className="grid-fade-dark absolute inset-0" />
-          <div className="blob absolute -top-32 -left-24 size-[28rem] rounded-full bg-brand-blue/40 blur-3xl" />
+          <div className="blob absolute -top-32 -left-24 size-[28rem] rounded-full bg-brand-blue/30 blur-3xl" />
           <div
             className="blob absolute -right-32 bottom-0 size-[26rem] rounded-full bg-brand-purple/40 blur-3xl"
             style={{ animationDelay: '-8s' }}
@@ -66,33 +69,37 @@ export function AuthShell({
             style={{ animationDelay: '-14s' }}
           />
         </div>
-        <div className="relative">
-          <Logo light />
-        </div>
-        <div className="relative max-w-md">
-          <h2 className="reveal text-4xl leading-tight font-semibold tracking-tight text-balance">
+        <DotField />
+        <Link href="/" className="relative inline-flex items-center gap-3 self-start">
+          <LogoMark />
+          <span className="text-sm font-medium tracking-wide text-slate-300">
+            School management platform
+          </span>
+        </Link>
+        <div className="relative max-w-lg">
+          <TechWordmark />
+          <h2 className="reveal mt-6 text-2xl leading-snug font-semibold tracking-tight text-balance xl:text-3xl">
             {aside.heading}
           </h2>
-          <p className="reveal mt-4 text-lg text-slate-300" style={{ '--delay': '80ms' } as never}>
+          <p
+            className="reveal mt-3 text-base text-slate-300 xl:text-lg"
+            style={{ '--delay': '80ms' } as never}
+          >
             {aside.text}
           </p>
-          <ul className="mt-10 space-y-4">
+          <ul className="mt-8 space-y-3">
             {aside.points.map((point, index) => {
               const Icon = ICONS[index % ICONS.length] ?? Check;
               return (
-                <li
-                  key={point.title}
-                  className="reveal-left flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm transition-colors hover:bg-white/10"
-                  style={{ '--delay': `${160 + index * 90}ms` } as never}
-                >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-blue to-brand-purple shadow-lg shadow-brand-blue/30">
+                <SpotlightCard key={point.title}>
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-blue to-brand-purple shadow-lg shadow-brand-blue/30 transition-transform duration-300 group-hover/card:rotate-6 group-hover/card:scale-110">
                     <Icon className="size-5" aria-hidden />
                   </span>
                   <span>
                     <span className="block font-semibold">{point.title}</span>
                     <span className="mt-0.5 block text-sm text-slate-300">{point.text}</span>
                   </span>
-                </li>
+                </SpotlightCard>
               );
             })}
           </ul>

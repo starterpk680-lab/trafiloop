@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { AuthForm } from '@/components/auth-form';
 import { AuthShell } from '@/components/auth-shell';
 import { appUrl } from '@/server/env';
-import { emailWorkspaceLinks, findWorkspace } from './actions';
+import { findWorkspace } from './actions';
 
 export const metadata: Metadata = { title: 'Sign in' };
 export const dynamic = 'force-dynamic';
@@ -52,17 +52,16 @@ export default async function FindWorkspacePage({
             hint: 'The part after the slash, or the whole address.',
           },
         ]}
-      />
-      <div className="my-6 border-t" />
-      <h2 className="text-sm font-semibold">Forgot your address?</h2>
-      <p className="mb-4 mt-1 text-sm text-muted-foreground">
-        We will email you the sign-in links of every workspace you belong to.
-      </p>
-      <AuthForm
-        action={emailWorkspaceLinks}
-        submit="Email me my links"
-        fields={[{ name: 'email', label: 'Email', type: 'email', autoComplete: 'email' }]}
-      />
+      >
+        <p className="-mt-2 text-right text-sm">
+          <Link
+            href="/login/forgot"
+            className="font-medium text-brand-blue underline-offset-4 hover:underline"
+          >
+            Forgot your address?
+          </Link>
+        </p>
+      </AuthForm>
     </AuthShell>
   );
 }
