@@ -67,6 +67,19 @@
   filter: blur(6px);
 }
 
+/* For gradient words on navy panels. */
+.text-gradient-light {
+  background-image: linear-gradient(100deg, #93c5fd, #c4b5fd 50%, #67e8f9 95%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+/* Page content entering after navigation inside the app. */
+.page-enter {
+  animation: slide-in-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .text-gradient {
   background-image: linear-gradient(
     100deg,
@@ -293,5 +306,85 @@ html {
   }
   .chart-area {
     opacity: 1;
+  }
+}
+
+/* ---------- App surfaces, shared by the school and admin areas ---------- */
+
+@utility surface {
+  border-radius: var(--radius-2xl, 1rem);
+  border: 1px solid color-mix(in oklab, var(--color-slate-200, #e2e8f0) 80%, transparent);
+  background-color: #fff;
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 12px 32px -18px rgb(15 23 42 / 0.18);
+  transition:
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+@utility surface-hover {
+  &:hover {
+    border-color: color-mix(in oklab, var(--color-brand-blue) 30%, transparent);
+    box-shadow:
+      0 1px 2px rgb(15 23 42 / 0.04),
+      0 18px 40px -18px rgb(37 99 235 / 0.3);
+  }
+}
+
+@utility btn-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  background-image: linear-gradient(90deg, var(--color-brand-blue), var(--color-brand-purple));
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 10px 24px -10px rgb(37 99 235 / 0.55);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 30px -10px rgb(37 99 235 / 0.6);
+  }
+  &:active {
+    transform: none;
+  }
+}
+
+/* Tables inside a surface: a calm header and a gentle row highlight. */
+.surface table thead {
+  background-color: color-mix(in oklab, var(--color-slate-soft) 85%, var(--color-brand-blue) 3%);
+}
+.surface table tbody tr {
+  transition: background-color 0.15s ease;
+}
+.surface table tbody tr:hover {
+  background-color: color-mix(in oklab, var(--color-brand-blue) 4%, transparent);
+}
+
+@utility btn-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-slate-200, #e2e8f0);
+  background-color: #fff;
+  color: var(--color-navy);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+  &:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in oklab, var(--color-brand-blue) 40%, transparent);
+    color: var(--color-brand-blue);
+    box-shadow: 0 10px 20px -12px rgb(37 99 235 / 0.4);
   }
 }

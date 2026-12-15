@@ -30,7 +30,7 @@ export default async function RaiseFeesPage({ params }: { params: Promise<{ slug
           </>
         }
       />
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Section
           title="New fees from a date"
           description="Saving the same raise twice for the same date does not raise twice: it is worked out from the fee in force the day before."

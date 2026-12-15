@@ -127,12 +127,12 @@ export function Pager({
       </span>
       <span className="flex gap-2">
         {page > 1 && (
-          <Link href={href(page - 1)} className="rounded-md border px-3 py-1.5 hover:bg-accent">
+          <Link href={href(page - 1)} className="btn-soft px-3 py-1.5">
             Previous
           </Link>
         )}
         {page < pages && (
-          <Link href={href(page + 1)} className="rounded-md border px-3 py-1.5 hover:bg-accent">
+          <Link href={href(page + 1)} className="btn-soft px-3 py-1.5">
             Next
           </Link>
         )}
@@ -151,7 +151,7 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border bg-card p-5">
+    <section className="surface p-5">
       <h2 className="font-semibold">{title}</h2>
       {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       <div className="mt-4">{children}</div>

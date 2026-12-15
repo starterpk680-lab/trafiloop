@@ -22,9 +22,14 @@ export default function RegisterPage() {
   return (
     <PublicShell wide>
       <div className="mx-auto max-w-2xl">
-        <p className="text-sm font-medium text-primary">Register your institute</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Apply for your own workspace</h1>
-        <p className="mt-3 text-muted-foreground">
+        <p className="reveal inline-flex items-center gap-2 rounded-full border border-brand-blue/20 bg-brand-blue/5 px-3 py-1 text-[11px] font-semibold tracking-widest text-brand-blue uppercase">
+          <span className="pulse-dot size-1.5 rounded-full bg-brand-blue" aria-hidden />
+          Register your institute
+        </p>
+        <h1 className="reveal mt-4 text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+          Apply for your <span className="text-gradient">own workspace</span>
+        </h1>
+        <p className="reveal mt-4 text-lg leading-relaxed text-slate-600">
           Tell us about your institute and its administrator. We check every application by hand.
           Your 7-day free trial starts on the day we approve it, so you never lose trial days while
           you wait.

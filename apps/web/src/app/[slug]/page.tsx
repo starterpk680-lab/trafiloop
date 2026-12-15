@@ -1,6 +1,8 @@
+import { Hourglass, ShieldAlert } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { secondaryLinkClass, StatusPage } from '@/components/status-page';
 import { schoolSession } from '@/server/auth/school';
 import { findSchoolBySlug, type SchoolAccess } from '@/server/schools';
 
@@ -39,13 +41,31 @@ export default async function SchoolPage({ params }: Props) {
   const { title, body } = copy[school.access as Exclude<SchoolAccess, 'not_found' | 'open'>];
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-4 px-6">
-      <p className="text-sm font-medium text-primary">{school.displayName}</p>
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      <p className="text-muted-foreground">{body}</p>
-      <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-        Trafiloop
-      </Link>
-    </main>
+    <StatusPage
+      code={
+        <span className="float-soft grid size-20 place-items-center rounded-3xl bg-gradient-to-br from-brand-blue to-brand-purple text-white shadow-xl shadow-brand-blue/30">
+          {school.access === 'pending' ? (
+            <Hourglass className="size-9" aria-hidden />
+          ) : (
+            <ShieldAlert className="size-9" aria-hidden />
+          )}
+        </span>
+      }
+      title={
+        <>
+          <span className="mb-3 block text-sm font-semibold tracking-widest text-brand-blue uppercase">
+            {school.displayName}
+          </span>
+          {title}
+        </>
+      }
+      actions={
+        <Link href="/" className={secondaryLinkClass}>
+          Go to Trafiloop
+        </Link>
+      }
+    >
+      {body}
+    </StatusPage>
   );
 }

@@ -54,16 +54,10 @@ export default async function StaffPage({
           <div className="flex flex-wrap gap-2">
             {school.can('staff.manage') && (
               <>
-                <Link
-                  href={`${base}/raise`}
-                  className="rounded-md border bg-background px-4 py-2 text-sm font-medium hover:bg-accent"
-                >
+                <Link href={`${base}/raise`} className="btn-soft px-4 py-2 text-sm">
                   Raise salaries
                 </Link>
-                <Link
-                  href={`${base}/new`}
-                  className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                >
+                <Link href={`${base}/new`} className="btn-brand px-4 py-2 text-sm">
                   Add staff member
                 </Link>
               </>
@@ -82,10 +76,7 @@ export default async function StaffPage({
         <Stat label="Departments" value={groups.length} />
       </div>
 
-      <form
-        method="get"
-        className="mt-6 flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4"
-      >
+      <form method="get" className="mt-6 flex flex-wrap items-end gap-3 surface p-4">
         <label className="min-w-56 flex-1 space-y-1 text-sm">
           <span className="text-muted-foreground">Search</span>
           <Input
@@ -113,15 +104,12 @@ export default async function StaffPage({
             <option value="all">All</option>
           </Select>
         </label>
-        <button
-          type="submit"
-          className="rounded-md bg-secondary px-4 py-2 text-sm font-medium hover:bg-secondary/80"
-        >
+        <button type="submit" className="btn-soft px-4 py-2 text-sm">
           Show
         </button>
       </form>
 
-      <div className="mt-4 rounded-xl border bg-card">
+      <div className="mt-4 surface">
         {list.rows.length === 0 ? (
           <div className="p-4">
             <EmptyState>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { Logo } from '@/components/site-chrome';
+import { AppShell, SignOutButton } from '@/components/app-shell';
 import { requireSchool } from '@/server/auth/school';
 import { schoolLogout } from '../actions';
 import { AccessBanner } from './access-banner';
@@ -42,40 +42,31 @@ export default async function WorkspaceLayout({
   }
 
   return (
-    <div className="min-h-dvh bg-muted/30">
-      <header className="sticky top-0 z-30 border-b bg-background">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <Logo className="shrink-0" />
-            <span className="truncate rounded bg-muted px-2 py-0.5 text-sm font-medium">
-              {school.tenant.displayName}
-            </span>
-          </div>
-          <div className="flex items-center gap-5 text-sm">
-            <span className="hidden text-muted-foreground sm:inline">
-              {school.session.user.name} · {school.roleName}
-            </span>
-            <form action={schoolLogout}>
-              <input type="hidden" name="slug" value={school.tenant.slug} />
-              <button type="submit" className="text-muted-foreground hover:text-foreground">
-                Sign out
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
-      <AccessBanner
-        access={school.access}
-        slug={school.tenant.slug}
-        timeZone={school.tenant.timezone}
-        canPay={school.can('billing.manage')}
-      />
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[220px_1fr]">
-        <aside className="lg:sticky lg:top-20 lg:self-start">
-          <WorkspaceNav items={items} />
-        </aside>
-        <main className="min-w-0">{children}</main>
-      </div>
-    </div>
+    <AppShell
+      badge={
+        <span className="truncate rounded-full border border-brand-blue/15 bg-brand-blue/5 px-3 py-1 text-sm font-semibold text-brand-blue">
+          {school.tenant.displayName}
+        </span>
+      }
+      userName={school.session.user.name}
+      userRole={school.roleName}
+      signOut={
+        <form action={schoolLogout}>
+          <input type="hidden" name="slug" value={school.tenant.slug} />
+          <SignOutButton />
+        </form>
+      }
+      banner={
+        <AccessBanner
+          access={school.access}
+          slug={school.tenant.slug}
+          timeZone={school.tenant.timezone}
+          canPay={school.can('billing.manage')}
+        />
+      }
+      nav={<WorkspaceNav items={items} />}
+    >
+      {children}
+    </AppShell>
   );
 }

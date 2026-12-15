@@ -16,7 +16,12 @@ export function VerifyPanel({ token }: { token: string }) {
   if (result?.ok) {
     return (
       <div>
-        <CheckCircle2 className="size-10 text-emerald-600" aria-hidden />
+        <span
+          aria-hidden
+          className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-brand-cyan text-white shadow-lg shadow-emerald-500/30"
+        >
+          <CheckCircle2 className="size-7" />
+        </span>
         <h1 className="mt-4 text-3xl font-semibold tracking-tight">Registration received</h1>
         <p className="mt-3 text-muted-foreground">
           Your registration has been received successfully. Your trial will begin after your school
@@ -31,7 +36,12 @@ export function VerifyPanel({ token }: { token: string }) {
 
   return (
     <div>
-      <MailQuestion className="size-10 text-primary" aria-hidden />
+      <span
+        aria-hidden
+        className="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-brand-blue to-brand-purple text-white shadow-lg shadow-brand-blue/30"
+      >
+        <MailQuestion className="size-7" />
+      </span>
       <h1 className="mt-4 text-3xl font-semibold tracking-tight">Confirm your email</h1>
       <p className="mt-3 text-muted-foreground">
         Press the button to confirm your email address and send your application for review.
@@ -53,7 +63,7 @@ export function VerifyPanel({ token }: { token: string }) {
         </Button>
       )}
       {result && !result.ok && result.canResend && (
-        <div className="mt-8 rounded-xl border bg-card p-6">
+        <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-soft/70 p-6">
           <h2 className="font-medium">Get a new link</h2>
           <ResendForm />
         </div>

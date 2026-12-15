@@ -29,7 +29,7 @@ export default async function NewStudentPage({ params }: { params: Promise<{ slu
           </>
         }
       />
-      <div className="max-w-3xl rounded-xl border bg-card p-6">
+      <div className="max-w-3xl surface p-6">
         <ActionForm action={addStudent} submit="Add student" hidden={{ slug: school.tenant.slug }}>
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField name="fullName" label="Full name" required autoComplete="off" />

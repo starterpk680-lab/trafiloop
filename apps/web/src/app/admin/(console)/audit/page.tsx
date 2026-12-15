@@ -34,17 +34,14 @@ export default async function AuditPage({
           placeholder="Filter by action, like registration or plan"
           aria-label="Action"
         />
-        <button
-          type="submit"
-          className="rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-        >
+        <button type="submit" className="btn-brand px-4 text-sm">
           Filter
         </button>
       </form>
       {rows.length === 0 ? (
         <EmptyState>No actions recorded yet.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <div className="overflow-x-auto surface">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="border-b bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -82,12 +79,12 @@ export default async function AuditPage({
           </span>
           <div className="flex gap-2">
             {page > 1 && (
-              <Link className="rounded-md border px-3 py-1.5" href={link(page - 1)}>
+              <Link className="btn-soft px-3 py-1.5" href={link(page - 1)}>
                 Previous
               </Link>
             )}
             {page < pages && (
-              <Link className="rounded-md border px-3 py-1.5" href={link(page + 1)}>
+              <Link className="btn-soft px-3 py-1.5" href={link(page + 1)}>
                 Next
               </Link>
             )}

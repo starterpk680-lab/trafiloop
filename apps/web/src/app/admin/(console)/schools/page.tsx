@@ -72,10 +72,7 @@ export default async function SchoolsPage({ searchParams }: Props) {
         title="Schools"
         description={`${total} ${total === 1 ? 'application' : 'applications'} match.`}
         actions={
-          <a
-            href={exportHref}
-            className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm hover:bg-accent"
-          >
+          <a href={exportHref} className="btn-soft px-3 py-2 text-sm">
             <Download className="size-4" aria-hidden /> Export CSV
           </a>
         }
@@ -97,10 +94,7 @@ export default async function SchoolsPage({ searchParams }: Props) {
         ))}
       </div>
 
-      <form
-        className="mb-4 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6"
-        method="get"
-      >
+      <form className="mb-4 grid gap-3 surface p-4 sm:grid-cols-2 lg:grid-cols-6" method="get">
         <input type="hidden" name="view" value={query.view} />
         <Input
           name="q"
@@ -140,16 +134,10 @@ export default async function SchoolsPage({ searchParams }: Props) {
           ))}
         </Select>
         <div className="flex gap-2 lg:col-span-2">
-          <button
-            type="submit"
-            className="rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-          >
+          <button type="submit" className="btn-brand px-4 text-sm">
             Apply filters
           </button>
-          <Link
-            href={`?view=${query.view}`}
-            className="grid place-items-center rounded-md border px-4 text-sm hover:bg-accent"
-          >
+          <Link href={`?view=${query.view}`} className="btn-soft px-4 text-sm">
             Clear
           </Link>
         </div>
@@ -158,7 +146,7 @@ export default async function SchoolsPage({ searchParams }: Props) {
       {rows.length === 0 ? (
         <EmptyState>No applications match these filters.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <div className="overflow-x-auto surface">
           <table className="w-full min-w-[900px] text-sm">
             <thead className="border-b bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
@@ -227,18 +215,12 @@ export default async function SchoolsPage({ searchParams }: Props) {
           </span>
           <div className="flex gap-2">
             {query.page > 1 && (
-              <Link
-                href={href(query, { page: query.page - 1 })}
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-              >
+              <Link href={href(query, { page: query.page - 1 })} className="btn-soft px-3 py-1.5">
                 Previous
               </Link>
             )}
             {query.page < pages && (
-              <Link
-                href={href(query, { page: query.page + 1 })}
-                className="rounded-md border px-3 py-1.5 hover:bg-accent"
-              >
+              <Link href={href(query, { page: query.page + 1 })} className="btn-soft px-3 py-1.5">
                 Next
               </Link>
             )}

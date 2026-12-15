@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
+import { navIconClass, navLinkClass } from '@/components/nav-styles';
 import { usePathname } from 'next/navigation';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -30,7 +31,10 @@ export interface NavItem {
 export function WorkspaceNav({ items }: { items: NavItem[] }) {
   const path = usePathname();
   return (
-    <nav aria-label="Workspace" className="flex gap-1 overflow-x-auto text-sm lg:flex-col">
+    <nav
+      aria-label="Workspace"
+      className="no-scrollbar flex gap-1 overflow-x-auto text-sm lg:flex-col"
+    >
       {items.map(({ key, href, label }) => {
         const Icon = ICONS[key] ?? LayoutDashboard;
         const active = path === href || path.startsWith(`${href}/`);
@@ -39,13 +43,9 @@ export function WorkspaceNav({ items }: { items: NavItem[] }) {
             key={href}
             href={href}
             aria-current={active ? 'page' : undefined}
-            className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-2 ${
-              active
-                ? 'bg-primary/10 font-medium text-primary'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-            }`}
+            className={navLinkClass(active)}
           >
-            <Icon className="size-4" aria-hidden />
+            <Icon className={navIconClass(active)} aria-hidden />
             {label}
           </Link>
         );

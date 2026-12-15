@@ -10,6 +10,7 @@ import {
   Settings,
 } from 'lucide-react';
 import Link from 'next/link';
+import { navIconClass, navLinkClass } from '@/components/nav-styles';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -25,7 +26,7 @@ const links = [
 export function AdminNav() {
   const path = usePathname();
   return (
-    <nav aria-label="Admin" className="flex gap-1 overflow-x-auto text-sm lg:flex-col">
+    <nav aria-label="Admin" className="no-scrollbar flex gap-1 overflow-x-auto text-sm lg:flex-col">
       {links.map(({ href, label, icon: Icon, exact }) => {
         const active = exact ? path === href : path.startsWith(href);
         return (
@@ -33,13 +34,9 @@ export function AdminNav() {
             key={href}
             href={href}
             aria-current={active ? 'page' : undefined}
-            className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-2 ${
-              active
-                ? 'bg-primary/10 font-medium text-primary'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-            }`}
+            className={navLinkClass(active)}
           >
-            <Icon className="size-4" aria-hidden />
+            <Icon className={navIconClass(active)} aria-hidden />
             {label}
           </Link>
         );
@@ -53,9 +50,9 @@ export function NotificationBell({ initial }: { initial: number }) {
   return (
     <Link
       href="/admin#notifications"
-      className="relative inline-flex items-center text-muted-foreground hover:text-foreground"
+      className="relative grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-xs transition-all hover:-translate-y-0.5 hover:border-brand-blue/40 hover:text-brand-blue"
     >
-      <Bell className="size-5" aria-hidden />
+      <Bell className="size-4" aria-hidden />
       <span className="sr-only">Notifications</span>
       <UnreadCount initial={initial} />
     </Link>
@@ -77,7 +74,7 @@ function UnreadCount({ initial }: { initial: number }) {
   }, []);
   if (count === 0) return null;
   return (
-    <span className="absolute -right-2 -top-2 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
+    <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-destructive ring-2 ring-white px-1 text-[10px] font-semibold text-destructive-foreground">
       {count > 99 ? '99+' : count}
     </span>
   );

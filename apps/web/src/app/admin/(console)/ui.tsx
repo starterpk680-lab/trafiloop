@@ -1,6 +1,8 @@
 export {
   ApprovalBadge,
   EmptyState,
+  HeroPanel,
+  heroLinkClass,
   PageTitle,
   Stat,
   SubscriptionBadge,

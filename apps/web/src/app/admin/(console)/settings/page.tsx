@@ -27,7 +27,7 @@ export default async function SettingsPage() {
         description="Trial rules, plan limits and prices. Every change is kept in the audit history."
       />
 
-      <section className="rounded-xl border bg-card p-5">
+      <section className="surface p-5">
         <h2 className="font-semibold">Trial and registration</h2>
         <ActionForm
           action={saveSettings}
@@ -88,9 +88,9 @@ export default async function SettingsPage() {
         </ActionForm>
       </section>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
         {plans.map((plan) => (
-          <section key={plan.id} className="rounded-xl border bg-card p-5">
+          <section key={plan.id} className="surface p-5">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">{plan.name}</h2>
               <span className="text-xs text-muted-foreground">

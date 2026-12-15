@@ -207,7 +207,7 @@ function ConfirmDialog({
       {state?.done && <Alert tone="success">{state.done}</Alert>}
       <dialog
         ref={dialog}
-        className="m-auto w-[min(92vw,30rem)] rounded-xl border bg-card p-0 text-card-foreground shadow-xl backdrop:bg-black/40"
+        className="m-auto w-[min(92vw,30rem)] surface p-0 text-card-foreground shadow-xl backdrop:bg-black/40"
       >
         <form action={run} className="space-y-4 p-6">
           <h2 className="text-lg font-semibold">{title}</h2>

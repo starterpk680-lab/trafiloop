@@ -50,7 +50,7 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ i
         </div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-6">
           {r.approvalStatus === 'rejected' && r.rejectionReason && (
             <Panel title="Rejection reason">
@@ -210,7 +210,7 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ i
             <NoteForm registrationId={r.id} />
             <ul className="mt-4 space-y-3">
               {r.notes.map((n) => (
-                <li key={n.id} className="rounded-md bg-muted/60 p-3 text-sm">
+                <li key={n.id} className="rounded-xl bg-slate-soft p-3 text-sm">
                   <p className="whitespace-pre-wrap">{n.body}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {n.author.name}, {formatDateTime(n.createdAt)}
@@ -227,7 +227,7 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ i
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border bg-card p-5">
+    <section className="surface p-5">
       <h2 className="mb-4 font-semibold">{title}</h2>
       {children}
     </section>

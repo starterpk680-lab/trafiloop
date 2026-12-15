@@ -221,7 +221,7 @@ export function RegisterForm({
         {STEPS.map(({ title }, index) => (
           <li key={title}>
             <div
-              className={`h-1.5 rounded-full ${index <= step ? 'bg-primary' : 'bg-muted'}`}
+              className={`h-1.5 rounded-full transition-all duration-500 ${index <= step ? 'bg-gradient-to-r from-brand-blue to-brand-purple' : 'bg-slate-200'}`}
               aria-hidden
             />
             <p
@@ -235,7 +235,7 @@ export function RegisterForm({
       </ol>
 
       <form
-        className="mt-8 space-y-6 rounded-xl border bg-card p-6 shadow-xs sm:p-8"
+        className="mt-8 space-y-6 rounded-3xl border border-white/70 bg-white/85 p-6 shadow-[0_24px_60px_-28px_rgb(15_23_42/0.35)] ring-1 ring-slate-900/5 backdrop-blur-xl sm:p-9"
         onSubmit={(e) => {
           e.preventDefault();
           if (step < STEPS.length - 1) next();
@@ -355,12 +355,12 @@ export function RegisterForm({
         {current === 'workspace' && (
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Your workspace address" error={errors.slug} wide>
-              <div className="flex items-stretch overflow-hidden rounded-md border border-input focus-within:ring-2 focus-within:ring-ring">
-                <span className="flex items-center bg-muted px-3 text-sm text-muted-foreground">
+              <div className="flex items-stretch overflow-hidden rounded-xl border border-input bg-card shadow-xs transition-all hover:border-primary/40 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/15">
+                <span className="flex items-center border-r border-input bg-slate-soft px-3 text-sm text-muted-foreground">
                   {host || 'trafiloop'}/
                 </span>
                 <input
-                  className="h-10 min-w-0 flex-1 bg-background px-3 text-sm outline-none"
+                  className="h-11 min-w-0 flex-1 bg-card px-3 text-sm outline-none"
                   value={slug}
                   onChange={(e) => {
                     setSlugEdited(true);

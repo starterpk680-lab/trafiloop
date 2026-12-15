@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import type * as React from 'react';
 import { cn } from '../lib/utils';
 
-const alertVariants = cva('rounded-lg border px-4 py-3 text-sm', {
+const alertVariants = cva('rounded-xl border px-4 py-3 text-sm', {
   variants: {
     tone: {
       info: 'border-primary/30 bg-primary/5 text-foreground',

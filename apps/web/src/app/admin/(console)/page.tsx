@@ -5,7 +5,7 @@ import { db } from '@/server/db';
 import { formatDateTime } from '@/server/format';
 import { dashboardStats, listSchools } from '@/server/services/admin-queries';
 import { markNotificationsRead } from './schools/actions';
-import { EmptyState, PageTitle, Stat } from './ui';
+import { EmptyState, HeroPanel, heroLinkClass, Stat } from './ui';
 
 export const metadata = { title: 'Overview' };
 
@@ -24,10 +24,19 @@ export default async function AdminHome() {
 
   return (
     <>
-      <PageTitle
-        title="Overview"
+      <HeroPanel
+        kicker="Super Admin"
+        title="Platform"
+        highlight="overview"
         description="Applications, trials and subscriptions across the platform."
-      />
+      >
+        <Link href="/admin/schools?view=pending&sort=oldest" className={heroLinkClass}>
+          Review applications
+        </Link>
+        <Link href="/admin/payments" className={heroLinkClass}>
+          Payments
+        </Link>
+      </HeroPanel>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Waiting for review"
@@ -52,8 +61,8 @@ export default async function AdminHome() {
         <Stat label="New applications this week" value={stats.newThisWeek} />
       </div>
 
-      <section className="mt-8 grid gap-6 xl:grid-cols-[1fr_380px]">
-        <div className="rounded-xl border bg-card">
+      <section className="mt-8 grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="surface">
           <div className="flex items-center justify-between border-b px-5 py-4">
             <h2 className="font-semibold">Oldest applications waiting</h2>
             <Link
@@ -94,7 +103,7 @@ export default async function AdminHome() {
           )}
         </div>
 
-        <div id="notifications" className="scroll-mt-20 rounded-xl border bg-card">
+        <div id="notifications" className="scroll-mt-20 surface">
           <div className="flex items-center justify-between border-b px-5 py-4">
             <h2 className="font-semibold">Notifications</h2>
             {unread > 0 && (

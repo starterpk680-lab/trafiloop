@@ -26,7 +26,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
   return (
     <>
       <PageTitle title="Settings" description="Your institute’s details and your own account." />
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Section title="Institute details">
           <dl className="mb-6 grid gap-3 rounded-lg bg-muted/50 p-4 text-sm sm:grid-cols-3">
             <div>

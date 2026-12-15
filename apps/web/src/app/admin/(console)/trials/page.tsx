@@ -52,7 +52,7 @@ export default async function TrialsPage({
       {rows.length === 0 ? (
         <EmptyState>Nothing here right now.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <div className="overflow-x-auto surface">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="border-b bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>

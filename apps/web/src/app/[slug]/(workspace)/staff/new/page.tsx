@@ -27,7 +27,7 @@ export default async function NewStaffPage({ params }: { params: Promise<{ slug:
           </>
         }
       />
-      <div className="max-w-3xl rounded-xl border bg-card p-6">
+      <div className="max-w-3xl surface p-6">
         <ActionForm
           action={addStaff}
           submit="Add staff member"

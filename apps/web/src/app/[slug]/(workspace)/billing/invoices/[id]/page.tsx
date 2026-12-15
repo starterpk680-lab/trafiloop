@@ -134,7 +134,7 @@ export default async function InvoicePage({
             title="Pay by bank transfer"
             description={`Transfer exactly ${formatMoney(invoice.amountMinor, invoice.currency)} and put ${invoice.number} in the payment reference.`}
           >
-            <pre className="whitespace-pre-wrap rounded-md bg-muted/50 p-4 font-sans text-sm">
+            <pre className="whitespace-pre-wrap rounded-xl bg-slate-soft p-4 font-sans text-sm">
               {bank}
             </pre>
             {pendingTransfer ? (

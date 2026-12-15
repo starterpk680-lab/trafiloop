@@ -40,19 +40,19 @@ export function AccessBanner({
   }
 
   const styles = {
-    info: 'border-primary/20 bg-primary/5 text-foreground',
+    info: 'border-brand-blue/15 bg-gradient-to-r from-brand-blue/10 via-brand-purple/5 to-brand-cyan/10 text-navy',
     warning: 'border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200',
     danger: 'border-destructive/30 bg-destructive/10 text-destructive',
   }[tone];
 
   return (
-    <div className={`border-b ${styles}`} role="status">
+    <div className={`relative z-10 border-b ${styles}`} role="status">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-6">
         <p>{text}</p>
         {canPay && (
           <Link
             href={`/${slug}/billing`}
-            className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            className="rounded-lg bg-gradient-to-r from-brand-blue to-brand-purple px-3.5 py-1.5 text-xs font-semibold text-white shadow-md shadow-brand-blue/25 transition-transform hover:-translate-y-0.5"
           >
             {access.level === 'billing_only' ? 'Restore access' : 'Choose a plan'}
           </Link>

@@ -48,7 +48,7 @@ export default async function AdminMfaPage() {
       <img
         src={qr}
         alt="QR code for your authenticator app"
-        className="mx-auto size-[220px] rounded-md border bg-white"
+        className="mx-auto size-[220px] rounded-2xl border bg-white p-2 shadow-sm"
       />
       <p className="mt-4 text-center text-xs text-muted-foreground">
         Can&apos;t scan? Enter this key by hand:

@@ -137,7 +137,7 @@ export default async function BillingPage({ params }: { params: Promise<{ slug: 
                       return (
                         <div
                           key={interval}
-                          className="flex items-center justify-between gap-3 rounded-md bg-muted/50 px-3 py-2"
+                          className="flex items-center justify-between gap-3 rounded-xl bg-slate-soft px-3 py-2"
                         >
                           <span className="text-sm">
                             <span className="font-semibold">
