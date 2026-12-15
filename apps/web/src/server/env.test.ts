@@ -24,6 +24,19 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...valid, NODE_ENV: 'production' }).CRON_SECRET).toBeUndefined();
   });
 
+  it('accepts the MYSQL_* parts and NEXT_PUBLIC_SITE_URL that hosting panels use', () => {
+    const parsed = parseEnv({
+      MYSQL_HOST: 'localhost',
+      MYSQL_USER: 'u1_app',
+      MYSQL_PASSWORD: 'p@ss',
+      MYSQL_DATABASE: 'u1_db',
+      NEXT_PUBLIC_SITE_URL: 'https://trafiloop.org',
+      APP_SECRET: 'x'.repeat(32),
+    });
+    expect(parsed.DATABASE_URL).toBe('mysql://u1_app:p%40ss@localhost/u1_db');
+    expect(parsed.APP_BASE_DOMAIN).toBe('trafiloop.org');
+  });
+
   it('accepts a domain written with https:// or capitals', () => {
     expect(parseEnv({ ...valid, APP_BASE_DOMAIN: 'https://Trafiloop.org/' }).APP_BASE_DOMAIN).toBe(
       'trafiloop.org',

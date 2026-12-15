@@ -1,4 +1,5 @@
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
+import { databaseUrlFromEnv } from '@trafiloop/shared';
 import type { PoolConfig } from 'mariadb';
 import { PrismaClient } from './generated/prisma/client.js';
 
@@ -43,9 +44,9 @@ export function parseDatabaseUrl(databaseUrl: string): PoolConfig {
 
 /** Creates a Prisma client on the MariaDB driver adapter (works for MySQL too). */
 export function createPrismaClient(options: CreatePrismaClientOptions = {}): PrismaClient {
-  const databaseUrl = options.url ?? process.env['DATABASE_URL'];
+  const databaseUrl = options.url ?? databaseUrlFromEnv(process.env);
   if (!databaseUrl) {
-    throw new Error('DATABASE_URL is not set');
+    throw new Error('DATABASE_URL (or MYSQL_HOST, MYSQL_USER and MYSQL_DATABASE) is not set');
   }
   const adapter = new PrismaMariaDb(parseDatabaseUrl(databaseUrl));
   return new PrismaClient({ adapter, log: options.log ?? ['warn', 'error'] });

@@ -59,6 +59,8 @@ To make a random value, run this on any computer with Node.js, or use a password
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
+If your panel already has the database as `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD` and `MYSQL_DATABASE` (and optionally `MYSQL_PORT`), you can keep those instead of `DATABASE_URL`; the app builds the address from them. Likewise, `NEXT_PUBLIC_SITE_URL` (for example `https://trafiloop.org`) is read as `APP_BASE_DOMAIN` when that is not set. `APP_SECRET` is always needed.
+
 ### Email
 
 | Name            | Value                                        |

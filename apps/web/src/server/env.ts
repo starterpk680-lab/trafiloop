@@ -1,4 +1,5 @@
 import 'server-only';
+import { databaseUrlFromEnv, hostFromSiteUrl } from '@trafiloop/shared';
 import { z } from 'zod';
 
 /**
@@ -55,7 +56,15 @@ export const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>;
 
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = envSchema.safeParse(source);
+  // Accept the MYSQL_* parts and NEXT_PUBLIC_SITE_URL that hosting panels and
+  // older setups often use, so the same values need not be typed twice.
+  const result = envSchema.safeParse({
+    ...source,
+    DATABASE_URL: databaseUrlFromEnv(source),
+    APP_BASE_DOMAIN: source['APP_BASE_DOMAIN']?.trim()
+      ? source['APP_BASE_DOMAIN']
+      : hostFromSiteUrl(source['NEXT_PUBLIC_SITE_URL'] ?? source['APP_URL']),
+  });
   if (!result.success) {
     const problems = result.error.issues
       .map((issue) => `  ${issue.path.join('.')}: ${issue.message}`)
