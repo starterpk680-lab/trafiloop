@@ -1,6 +1,7 @@
 import { probeDatabase } from '@trafiloop/db';
 import { db } from '@/server/db';
 import { env, envProblems } from '@/server/env';
+import { ensureSchema } from '@/server/schema';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,8 +10,16 @@ const DB_REASONS: Record<string, string> = {
   ER_ACCESS_DENIED_ERROR: 'access denied: check the user and password in DATABASE_URL',
   ER_DBACCESS_DENIED_ERROR: 'this user may not open the database named in DATABASE_URL',
   ER_BAD_DB_ERROR: 'the database named in DATABASE_URL does not exist',
-  ER_NO_SUCH_TABLE:
-    'tables are missing: the database migrations have not run yet. Redeploy; the build log shows [db-deploy] lines',
+  ER_NO_SUCH_TABLE: 'tables are missing and could not be created',
+  ER_TABLEACCESS_DENIED_ERROR:
+    'the database user may not create tables: in hPanel, under Databases, give this user all privileges on the database',
+  ER_SPECIFIC_ACCESS_DENIED_ERROR:
+    'the database user may not create tables: in hPanel, under Databases, give this user all privileges on the database',
+  FAILED_MIGRATION:
+    'an earlier attempt to create the tables stopped halfway: the site cannot finish it by itself',
+  LOCKED:
+    'another copy of the site is creating the tables right now: open this page again in a minute',
+  SEED_FAILED: 'the tables exist, but the starting data could not be added',
   OTHER_TABLES:
     'the database still holds tables from another app, so the migrations cannot run: export and delete those tables in phpMyAdmin, then redeploy',
   ECONNREFUSED: 'nothing answers at the host and port in DATABASE_URL',
@@ -37,10 +46,20 @@ export async function GET(): Promise<Response> {
       database = 'up';
     } catch (error) {
       console.error('Health check: database failed', error);
-      const code = await probeDatabase(env().DATABASE_URL);
-      reason = code
-        ? (DB_REASONS[code] ?? `the database refused the connection (${code})`)
-        : 'the database answers now; the failure was brief';
+      let code = await probeDatabase(env().DATABASE_URL);
+      if (code === 'ER_NO_SUCH_TABLE' || code === 'OTHER_TABLES') {
+        // The tables are made when the site starts; try again here, so this
+        // page both fixes a missing setup and says why it could not.
+        const setup = await ensureSchema();
+        code = setup.ok ? await probeDatabase(env().DATABASE_URL) : setup.code;
+        if (!code) database = 'up';
+      }
+      reason =
+        database === 'up'
+          ? undefined
+          : code
+            ? (DB_REASONS[code] ?? `the database refused the connection (${code})`)
+            : 'the database answers now; the failure was brief';
     }
   }
   const ok = database === 'up' && missing.length === 0;

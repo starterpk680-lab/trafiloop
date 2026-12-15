@@ -12,8 +12,8 @@ import { createPrismaClient } from './client.js';
  * existing rows are left as they are, so Super Admin changes are kept.
  * It creates no schools and no users.
  */
-export async function seed(): Promise<void> {
-  const prisma = createPrismaClient();
+export async function seed(url?: string): Promise<void> {
+  const prisma = createPrismaClient(url ? { url } : {});
   try {
     for (const [key, description] of Object.entries(PERMISSIONS)) {
       await prisma.permission.upsert({

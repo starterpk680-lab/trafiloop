@@ -3,7 +3,9 @@
 //
 // It runs after every build and before the site starts, so a host whose
 // build command is plain `pnpm run build` (as Hostinger's default is) still
-// gets its tables. Both steps are safe to repeat.
+// gets its tables. Both steps are safe to repeat. If the build cannot reach
+// the database, the site applies the same migrations when it starts
+// (apps/web/src/instrumentation.ts).
 //
 //   node scripts/db-deploy.mjs          fail if the database can't be updated
 //   node scripts/db-deploy.mjs --soft   warn and carry on instead

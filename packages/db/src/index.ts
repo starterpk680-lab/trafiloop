@@ -1,4 +1,5 @@
 export { seed } from './seed.js';
+export { applyMigrations, type SchemaResult } from './migrate.js';
 export {
   createPrismaClient,
   parseDatabaseUrl,

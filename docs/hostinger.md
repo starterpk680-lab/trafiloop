@@ -4,9 +4,9 @@ Trafiloop runs as one Hostinger Node.js web app connected to this GitHub reposit
 
 Follow the steps in order the first time. Later deploys only need a push to `main`, or **Redeploy** in hPanel.
 
-## 1. Empty the database
+## 1. Check that the database is empty
 
-The database must start empty, because the first deploy creates every table.
+The site creates every table itself, but only in an empty database. Open the database in phpMyAdmin: if it says **No tables found in database**, skip to step 2. If it holds tables from another app, and only then:
 
 1. In hPanel, open **Databases > Management** and click **Enter phpMyAdmin** next to the database.
 2. Select the database on the left, then the **Structure** tab.
@@ -35,7 +35,7 @@ In hPanel, open **Websites > the Node.js web app > Settings and redeploy** (or t
 | Build command    | `pnpm build:hostinger` |
 | Output directory | `apps/web/.next`       |
 
-`pnpm build:hostinger` builds the site, applies new database migrations and runs the seed. The plain `pnpm run build` does the same database step too (it warns instead of failing if the database can't be reached), and the site runs it again each time it starts, so the tables get created even if the build command was left at Hostinger's default. The seed only adds missing reference data (permissions, plans, reserved school addresses, platform settings) and never changes what a Super Admin has edited, so it is safe on every deploy.
+`pnpm build:hostinger` builds the site, applies new database migrations and runs the seed. The plain `pnpm run build` does the same database step too (it warns instead of failing if the database can't be reached), and the site applies the same migrations itself each time it starts (and when `/api/health` finds tables missing), so the tables get created even where the build cannot reach the database. The seed only adds missing reference data (permissions, plans, reserved school addresses, platform settings) and never changes what a Super Admin has edited, so it is safe on every deploy.
 
 The site builds with webpack and Next.js's WebAssembly compiler, because Hostinger's build servers run an older system library (glibc 2.28) that the native compiler does not support. Nothing needs to be installed for this.
 
@@ -100,13 +100,13 @@ If the build fails, the log names the step. A failure in `prisma migrate deploy`
 
 Open `https://trafiloop.org/api/health`. It names any setting that is missing or wrong (never its value) and says why the database cannot be used:
 
-| What it says                    | What to do                                                                                                                                                                                                                      |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `missingOrInvalid: [...]`       | Add or correct those environment variables, then redeploy.                                                                                                                                                                      |
-| access denied                   | The user or password in `DATABASE_URL` is wrong. Copy them again from hPanel > Databases, and encode special characters in the password.                                                                                        |
-| the database ... does not exist | The database name in `DATABASE_URL` is wrong.                                                                                                                                                                                   |
-| nothing answers at the host     | Use `127.0.0.1` (or the host hPanel shows) and port `3306`.                                                                                                                                                                     |
-| tables are missing              | The migrations have not run. Redeploy and look for the `[db-deploy]` lines in the build log; they say why if the database refused. If they mention P3005, the database still holds old tables: delete them in phpMyAdmin first. |
+| What it says                    | What to do                                                                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `missingOrInvalid: [...]`       | Add or correct those environment variables, then redeploy.                                                                                                                                 |
+| access denied                   | The user or password in `DATABASE_URL` is wrong. Copy them again from hPanel > Databases, and encode special characters in the password.                                                   |
+| the database ... does not exist | The database name in `DATABASE_URL` is wrong.                                                                                                                                              |
+| nothing answers at the host     | Use `127.0.0.1` (or the host hPanel shows) and port `3306`.                                                                                                                                |
+| tables are missing              | Open `/api/health` once more: it tries to create them and then names the reason, such as a database user without permission to create tables (give it all privileges under **Databases**). |
 
 The site reads its settings from the web app's Environment Variables, and also from a `.env` file at the repository root on the server, which is where Hostinger writes them.
 
