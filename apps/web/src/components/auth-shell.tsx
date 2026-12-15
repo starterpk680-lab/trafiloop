@@ -76,33 +76,35 @@ export function AuthShell({
             School management platform
           </span>
         </Link>
-        <div className="relative max-w-lg">
+        <div className="relative">
           <TechWordmark />
-          <h2 className="reveal mt-6 text-2xl leading-snug font-semibold tracking-tight text-balance xl:text-3xl">
-            {aside.heading}
-          </h2>
-          <p
-            className="reveal mt-3 text-base text-slate-300 xl:text-lg"
-            style={{ '--delay': '80ms' } as never}
-          >
-            {aside.text}
-          </p>
-          <ul className="mt-8 space-y-3">
-            {aside.points.map((point, index) => {
-              const Icon = ICONS[index % ICONS.length] ?? Check;
-              return (
-                <SpotlightCard key={point.title}>
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-blue to-brand-purple shadow-lg shadow-brand-blue/30 transition-transform duration-300 group-hover/card:rotate-6 group-hover/card:scale-110">
-                    <Icon className="size-5" aria-hidden />
-                  </span>
-                  <span>
-                    <span className="block font-semibold">{point.title}</span>
-                    <span className="mt-0.5 block text-sm text-slate-300">{point.text}</span>
-                  </span>
-                </SpotlightCard>
-              );
-            })}
-          </ul>
+          <div className="max-w-lg">
+            <h2 className="reveal mt-6 text-2xl leading-snug font-semibold tracking-tight text-balance xl:text-3xl">
+              {aside.heading}
+            </h2>
+            <p
+              className="reveal mt-3 text-base text-slate-300 xl:text-lg"
+              style={{ '--delay': '80ms' } as never}
+            >
+              {aside.text}
+            </p>
+            <ul className="mt-8 space-y-3">
+              {aside.points.map((point, index) => {
+                const Icon = ICONS[index % ICONS.length] ?? Check;
+                return (
+                  <SpotlightCard key={point.title}>
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-blue to-brand-purple shadow-lg shadow-brand-blue/30 transition-transform duration-300 group-hover/card:rotate-6 group-hover/card:scale-110">
+                      <Icon className="size-5" aria-hidden />
+                    </span>
+                    <span>
+                      <span className="block font-semibold">{point.title}</span>
+                      <span className="mt-0.5 block text-sm text-slate-300">{point.text}</span>
+                    </span>
+                  </SpotlightCard>
+                );
+              })}
+            </ul>
+          </div>
         </div>
         <p className="relative text-xs text-slate-400">
           © {new Date().getFullYear()} Trafiloop · Schools · Academies · Coaching centers

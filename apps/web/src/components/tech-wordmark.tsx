@@ -1,147 +1,109 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { usePrefersReducedMotion } from '@/components/landing/motion';
 
-/** White fading to indigo and cyan along the word. */
-function letterColor(index: number, count: number): string {
-  const t = count > 1 ? index / (count - 1) : 0;
-  const stops = [
-    [255, 255, 255],
-    [199, 210, 254],
-    [103, 232, 249],
-  ] as const;
-  const [a, b, local] = t < 0.5 ? [stops[0], stops[1], t * 2] : [stops[1], stops[2], (t - 0.5) * 2];
-  const mix = a.map((v, k) => Math.round(v + (b[k]! - v) * local));
-  return `rgb(${mix.join(' ')})`;
-}
-
-const GLYPHS = '01<>/{}[]#$%&*+=?ABCDEFXYZ';
-/** How long one letter keeps changing before it settles, in ms. */
-const SCRAMBLE_MS = 760;
-/** How often a changing letter picks a new glyph, in ms. */
-const TICK_MS = 85;
-
-function randomGlyph() {
-  return GLYPHS[Math.floor(Math.random() * GLYPHS.length)] ?? '#';
-}
-
 /**
- * The company name as a large, interactive wordmark. Each letter decodes
- * through code characters when the pointer touches it, the word splits into
- * cyan and violet channels that follow the pointer, and a scan beam tracks it.
- *
- * What shows is always worked out from the real word plus a per-letter
- * "changing until" time, so every letter is certain to settle back.
+ * The company name drawn like a pen tool. On its own the outline is traced
+ * around every letter, the word fills in, holds, and the pen traces it
+ * again, without end. When the pointer comes over it, the word stays filled,
+ * a light inside the letters follows the pointer, and the outline turns into
+ * a moving selection line, as in a design app.
  */
 export function TechWordmark({ word = 'Trafiloop' }: { word?: string }) {
-  const letters = [...word];
   const reduce = usePrefersReducedMotion();
-  const [noise, setNoise] = useState<Record<number, string>>({});
-  const [hot, setHot] = useState<number | null>(null);
-  const until = useRef(new Map<number, number>());
-  const ticking = useRef<ReturnType<typeof setInterval> | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState(false);
+  const box = useRef<SVGSVGElement>(null);
+  const id = useId().replace(/:/g, '');
 
-  const tick = useCallback(() => {
-    const now = performance.now();
-    const next: Record<number, string> = {};
-    for (const [index, end] of until.current) {
-      if (now < end) next[index] = randomGlyph();
-      else until.current.delete(index);
-    }
-    setNoise(next);
-    if (until.current.size === 0 && ticking.current) {
-      clearInterval(ticking.current);
-      ticking.current = null;
-    }
-  }, []);
-
-  const scramble = useCallback(
-    (index: number, delay = 0) => {
-      if (reduce) return;
-      const end = performance.now() + delay + SCRAMBLE_MS;
-      until.current.set(index, Math.max(until.current.get(index) ?? 0, end));
-      if (!ticking.current) ticking.current = setInterval(tick, TICK_MS);
-    },
-    [reduce, tick],
-  );
-
-  // Decode the whole word once when the page opens.
-  useEffect(() => {
-    letters.forEach((_, i) => scramble(i, 150 + i * 110));
-    // letters is derived from word
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scramble, word]);
-
-  // Stop the ticker when the page closes, and never leave noise behind.
-  useEffect(
-    () => () => {
-      if (ticking.current) clearInterval(ticking.current);
-      ticking.current = null;
-      until.current.clear();
-    },
-    [],
-  );
-
-  const onMove = (event: PointerEvent<HTMLDivElement>) => {
+  const onMove = (event: PointerEvent<SVGSVGElement>) => {
     const el = box.current;
-    if (!el || reduce) return;
-    const rect = el.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width;
-    const y = (event.clientY - rect.top) / rect.height;
-    el.style.setProperty('--px', `${event.clientX - rect.left}px`);
-    el.style.setProperty('--split', `${((x - 0.5) * 8).toFixed(2)}px`);
-    el.style.setProperty('--tilt', `${((0.5 - y) * 5).toFixed(2)}deg`);
-  };
-
-  const onLeave = () => {
-    const el = box.current;
-    setHot(null);
     if (!el) return;
-    el.style.setProperty('--split', '0px');
-    el.style.setProperty('--tilt', '0deg');
+    const rect = el.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+    el.style.setProperty('--lx', `${x.toFixed(1)}%`);
+    el.style.setProperty('--ly', `${y.toFixed(1)}%`);
+    const light = el.querySelector<SVGRadialGradientElement>(`#${id}-light`);
+    light?.setAttribute('cx', `${x.toFixed(1)}%`);
+    light?.setAttribute('cy', `${y.toFixed(1)}%`);
   };
+
+  const text = (props: Record<string, string | number | undefined>) => (
+    <text
+      x="0"
+      y="96"
+      textLength="560"
+      lengthAdjust="spacingAndGlyphs"
+      fontSize="122"
+      fontWeight="800"
+      letterSpacing="-4"
+      {...props}
+    >
+      {word}
+    </text>
+  );
 
   return (
-    <div
+    <svg
       ref={box}
+      role="img"
+      aria-label={word}
+      viewBox="-6 -6 572 126"
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
       onPointerMove={onMove}
-      onPointerLeave={onLeave}
-      className="tech-wordmark group/word relative -mx-2 cursor-default px-2 py-2 select-none"
+      data-hover={hover ? '' : undefined}
+      data-still={reduce ? '' : undefined}
+      className="pen-word -mx-1 block w-full overflow-visible select-none"
     >
-      <span
-        aria-hidden
-        className="tech-beam pointer-events-none absolute inset-y-0 w-px opacity-0 transition-opacity duration-700 group-hover/word:opacity-100"
-      />
-      <p aria-label={word} className="tech-word relative leading-[0.95] font-bold tracking-tighter">
-        {letters.map((letter, i) => (
-          <span
-            key={i}
-            aria-hidden
-            onPointerEnter={() => {
-              setHot(i);
-              scramble(i);
-            }}
-            data-hot={hot === i ? '' : undefined}
-            data-near={hot !== null && Math.abs(hot - i) === 1 ? '' : undefined}
-            className="tech-letter inline-block"
-            style={{ color: letterColor(i, letters.length) }}
-          >
-            {noise[i] ?? letter}
-          </span>
-        ))}
-      </p>
-    </div>
+      <defs>
+        <linearGradient id={`${id}-fill`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.5" stopColor="#c7d2fe" />
+          <stop offset="1" stopColor="#67e8f9" />
+        </linearGradient>
+        <linearGradient id={`${id}-ink`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#67e8f9" />
+          <stop offset="0.5" stopColor="#a78bfa" />
+          <stop offset="1" stopColor="#22d3ee" />
+        </linearGradient>
+        <radialGradient id={`${id}-light`} cx="50%" cy="50%" r="38%">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.35" stopColor="#67e8f9" />
+          <stop offset="1" stopColor="#6d28d9" />
+        </radialGradient>
+      </defs>
+      {/* A faint guide outline that is always there. */}
+      {text({
+        className: 'pen-guide',
+        fill: 'none',
+        stroke: 'rgb(148 163 184 / 0.28)',
+        strokeWidth: 1,
+      })}
+      {/* The fill that comes and goes with the pen. */}
+      {text({ className: 'pen-fill', fill: `url(#${id}-fill)` })}
+      {/* The light that follows the pointer on hover. */}
+      {text({ className: 'pen-light', fill: `url(#${id}-light)` })}
+      {/* The pen line itself. */}
+      {text({
+        className: 'pen-ink',
+        fill: 'none',
+        stroke: `url(#${id}-ink)`,
+        strokeWidth: 2.2,
+        strokeLinejoin: 'round',
+        strokeLinecap: 'round',
+      })}
+    </svg>
   );
 }
 
 /**
- * The panel's background. A faint dot grid sits still. While the pointer is
- * over the panel, a slow star field fades in and keeps drifting toward you,
- * on its own, whether the pointer moves or not, and the dots near the pointer
- * light up softly. A click sends out a slow ring. When the pointer leaves, it
- * fades back out and stops drawing.
+ * The panel's background: a slow star field that keeps drifting toward you
+ * without end, whether the pointer is there or not. With the pointer over
+ * the panel the stars brighten and lean toward it, and the dots near it
+ * light up softly. A click sends out a slow ring. It only stops when the
+ * panel is off screen or the reader asked for reduced motion.
  */
 export function DotField() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -201,10 +163,11 @@ export function DotField() {
       // Stars: drift slowly toward the viewer from a point that leans
       // gently toward the pointer.
       const show = pointer.strength;
-      if (show > 0.01) {
+      const bright = 0.7 + 0.3 * show;
+      {
         const cx = width / 2 + (pointer.x > -999 ? (pointer.x - width / 2) * 0.15 : 0);
         const cy = height / 2 + (pointer.y > -999 ? (pointer.y - height / 2) * 0.15 : 0);
-        const speed = 0.045 * dt;
+        const speed = (0.03 + 0.025 * show) * dt;
         for (let i = 0; i < stars.length; i += 1) {
           const star = stars[i]!;
           star.z -= speed;
@@ -222,12 +185,12 @@ export function DotField() {
           const near = 1 - star.z / DEPTH;
           const twinkle = 0.75 + 0.25 * Math.sin(now / 900 + star.phase);
           const size = 0.4 + near * 1.8;
-          ctx.fillStyle = `hsla(${star.hue}, 90%, ${72 + near * 20}%, ${show * near * twinkle * 0.95})`;
+          ctx.fillStyle = `hsla(${star.hue}, 90%, ${72 + near * 20}%, ${bright * near * twinkle * 0.95})`;
           ctx.beginPath();
           ctx.arc(sx, sy, size, 0, Math.PI * 2);
           ctx.fill();
           if (near > 0.75) {
-            ctx.fillStyle = `hsla(${star.hue}, 95%, 75%, ${show * (near - 0.75) * 0.5})`;
+            ctx.fillStyle = `hsla(${star.hue}, 95%, 75%, ${bright * (near - 0.75) * 0.5})`;
             ctx.beginPath();
             ctx.arc(sx, sy, size * 3.2, 0, Math.PI * 2);
             ctx.fill();
@@ -283,23 +246,28 @@ export function DotField() {
       }
     };
 
+    let visible = true;
     const loop = (now: number) => {
       const dt = Math.min(now - (last || now), 50);
       last = now;
-      draw(now, dt);
-      if (pointer.target === 0 && pointer.strength < 0.01 && rings.length === 0) {
+      if (width > 0) draw(now, dt);
+      if (!visible) {
         running = false;
         last = 0;
-        draw(now, 0);
         return;
       }
       frame = requestAnimationFrame(loop);
     };
     const wake = () => {
-      if (reduce || running) return;
+      if (reduce || running || !visible) return;
       running = true;
       frame = requestAnimationFrame(loop);
     };
+    const seen = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      wake();
+    });
+    seen.observe(host);
 
     const local = (event: globalThis.PointerEvent) => {
       const rect = host.getBoundingClientRect();
@@ -332,9 +300,11 @@ export function DotField() {
     host.addEventListener('pointermove', onMove);
     host.addEventListener('pointerleave', onLeave);
     host.addEventListener('pointerdown', onDown);
+    wake();
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      seen.disconnect();
       host.removeEventListener('pointerenter', onMove);
       host.removeEventListener('pointermove', onMove);
       host.removeEventListener('pointerleave', onLeave);

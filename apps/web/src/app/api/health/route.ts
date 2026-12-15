@@ -10,7 +10,7 @@ const DB_REASONS: Record<string, string> = {
   ER_DBACCESS_DENIED_ERROR: 'this user may not open the database named in DATABASE_URL',
   ER_BAD_DB_ERROR: 'the database named in DATABASE_URL does not exist',
   ER_NO_SUCH_TABLE:
-    'tables are missing: the build did not run the migrations (pnpm build:hostinger)',
+    'tables are missing: the database migrations have not run yet. Redeploy; the build log shows [db-deploy] lines',
   ECONNREFUSED: 'nothing answers at the host and port in DATABASE_URL',
   ENOTFOUND: 'the host in DATABASE_URL was not found',
   ETIMEDOUT: 'the database did not answer in time',

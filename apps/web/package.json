@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/prepare-swc.mjs && next build --webpack",
     "dev": "next dev --port 3000",
-    "start": "next start",
+    "start": "node ../../scripts/db-deploy.mjs --soft && next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run"

@@ -6,8 +6,8 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "turbo run build",
-    "build:hostinger": "turbo run build --filter=@trafiloop/web && pnpm db:deploy && pnpm db:seed",
+    "build": "turbo run build && node scripts/db-deploy.mjs --soft",
+    "build:hostinger": "turbo run build --filter=@trafiloop/web && node scripts/db-deploy.mjs",
     "dev": "turbo run dev",
     "start": "pnpm --filter @trafiloop/web start",
     "lint": "turbo run lint",
