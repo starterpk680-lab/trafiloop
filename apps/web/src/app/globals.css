@@ -2,3 +2,296 @@
 @import '@trafiloop/ui/styles.css';
 
 @source '../../../../packages/ui/src';
+
+/* ---------- Landing page motion ----------
+ * Elements start hidden only when JavaScript has marked them with data-reveal,
+ * and appear when an observer sets data-inview. Without JavaScript, or for
+ * people who prefer reduced motion, everything shows at once.
+ */
+@theme {
+  --color-navy: #0f172a;
+  --color-brand-blue: #2563eb;
+  --color-brand-purple: #6d28d9;
+  --color-brand-cyan: #06b6d4;
+  --color-slate-soft: #f8fafc;
+}
+
+.reveal {
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--delay, 0ms);
+}
+.js .reveal:not([data-inview]) {
+  opacity: 0;
+  transform: translateY(18px);
+}
+.js .reveal-blur:not([data-inview]) {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(8px);
+}
+.js .reveal-left:not([data-inview]) {
+  opacity: 0;
+  transform: translateX(-24px);
+}
+.js .reveal-right:not([data-inview]) {
+  opacity: 0;
+  transform: translateX(24px);
+}
+.js .reveal-scale:not([data-inview]) {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+/* Word and character reveals: each piece rises out of a mask. */
+.split-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.split-piece {
+  display: inline-block;
+  transition:
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--delay, 0ms);
+}
+.js [data-split]:not([data-inview]) .split-piece {
+  transform: translateY(105%);
+  opacity: 0;
+  filter: blur(6px);
+}
+
+.text-gradient {
+  background-image: linear-gradient(
+    100deg,
+    var(--color-brand-blue),
+    var(--color-brand-purple) 45%,
+    var(--color-brand-cyan) 90%
+  );
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: gradient-pan 8s ease-in-out infinite alternate;
+}
+@keyframes gradient-pan {
+  to {
+    background-position: 100% center;
+  }
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.float-soft {
+  animation: float-soft 6s ease-in-out infinite;
+}
+.float-soft-slow {
+  animation: float-soft 8s ease-in-out infinite;
+  animation-delay: -3s;
+}
+
+@keyframes pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 2s infinite;
+}
+
+@keyframes blob-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(30px, -20px) scale(1.05);
+  }
+  66% {
+    transform: translate(-20px, 15px) scale(0.97);
+  }
+}
+.blob {
+  animation: blob-drift 18s ease-in-out infinite;
+}
+
+@keyframes slide-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.slide-in-up {
+  animation: slide-in-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+@keyframes fade-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fade-swap {
+  animation: fade-swap 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Charts draw their lines and grow their bars once in view. */
+.chart-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 1.6s cubic-bezier(0.65, 0, 0.35, 1);
+  transition-delay: var(--delay, 0ms);
+}
+[data-inview] .chart-line {
+  stroke-dashoffset: 0;
+}
+.chart-area {
+  opacity: 0;
+  transition: opacity 1s ease 0.6s;
+}
+[data-inview] .chart-area {
+  opacity: 1;
+}
+.chart-bar {
+  transform: scaleY(0);
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--delay, 0ms);
+}
+[data-inview] .chart-bar {
+  transform: scaleY(1);
+}
+.chart-arc {
+  transition: stroke-dasharray 1.4s cubic-bezier(0.65, 0, 0.35, 1);
+  transition-delay: var(--delay, 0ms);
+}
+
+/* Steps joined by a line that fills as the section comes into view. */
+.connector-fill {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1.6s cubic-bezier(0.65, 0, 0.35, 1) 0.2s;
+}
+[data-inview] .connector-fill {
+  transform: scaleX(1);
+}
+
+/* A border that lights up in brand colours on hover. */
+.glow-card {
+  position: relative;
+  isolation: isolate;
+}
+.glow-card::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    var(--color-brand-blue),
+    var(--color-brand-purple),
+    var(--color-brand-cyan)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.glow-card:hover::before,
+.glow-card:focus-within::before {
+  opacity: 1;
+}
+
+.grid-fade {
+  background-image:
+    linear-gradient(to right, rgb(15 23 42 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(15 23 42 / 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+.grid-fade-dark {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+  .js .reveal:not([data-inview]),
+  .js .reveal-blur:not([data-inview]),
+  .js .reveal-left:not([data-inview]),
+  .js .reveal-right:not([data-inview]),
+  .js .reveal-scale:not([data-inview]),
+  .js [data-split]:not([data-inview]) .split-piece {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  .chart-line {
+    stroke-dashoffset: 0;
+  }
+  .chart-bar,
+  .connector-fill {
+    transform: none;
+  }
+  .chart-area {
+    opacity: 1;
+  }
+}

@@ -20,7 +20,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Lets scroll reveals start hidden only when scripts run. If the page's
+            scripts have not started within 4 seconds, everything is shown. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "document.documentElement.classList.add('js');setTimeout(function(){if(!window.__revealReady)document.documentElement.classList.remove('js')},4000);",
+          }}
+        />
+      </head>
       <body className="min-h-dvh font-sans antialiased">{children}</body>
     </html>
   );
