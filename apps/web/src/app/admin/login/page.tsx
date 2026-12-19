@@ -23,7 +23,7 @@ export default async function AdminLoginPage({
     >
       {setup === 'done' && (
         <Alert tone="success" className="mb-5">
-          Your Super Admin account is ready. Sign in, then set up your authenticator app.
+          Your Super Admin account is ready. Sign in with the email and password you chose.
         </Alert>
       )}
       <AuthForm

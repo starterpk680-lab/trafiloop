@@ -2,7 +2,6 @@
 
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
-import { adminSessionAnyStage } from '@/server/auth/admin';
 import {
   ADMIN_COOKIE,
   clearSessionCookie,
@@ -16,7 +15,8 @@ import { safeEqual } from '@/server/crypto';
 import { db } from '@/server/db';
 import { env } from '@/server/env';
 import { RateLimiter } from '@/server/rate-limit';
-import { completeMfa, createFirstAdmin, SetupError } from '@/server/services/admin-auth';
+import { audit } from '@/server/messages';
+import { createFirstAdmin, SetupError } from '@/server/services/admin-auth';
 
 const loginLimiter = new RateLimiter(10, 15 * 60_000);
 export type FormState = { error?: string } | undefined;
@@ -43,31 +43,21 @@ export async function adminLogin(_: FormState, form: FormData): Promise<FormStat
       tenantId: null,
       host: context.host,
       lifetimeMs: ADMIN_SESSION_HOURS * 3_600_000,
+      mfaPassed: true,
+    },
+    context,
+  );
+  await audit(
+    db(),
+    {
+      actorUserId: result.user.id,
+      action: 'admin.signed_in',
+      entityType: 'user',
+      entityId: result.user.id,
     },
     context,
   );
   await setSessionCookie(ADMIN_COOKIE, '/admin', token, ADMIN_SESSION_HOURS * 3600);
-  redirect('/admin/mfa');
-}
-
-export async function adminMfa(_: FormState, form: FormData): Promise<FormState> {
-  const session = await adminSessionAnyStage();
-  if (!session) redirect('/admin/login');
-  const context = await requestContext();
-  const outcome = await completeMfa(
-    db(),
-    session.id,
-    session.user,
-    String(form.get('code') ?? ''),
-    env().APP_SECRET,
-    context,
-  );
-  if (outcome === 'ended') {
-    await clearSessionCookie(ADMIN_COOKIE, '/admin');
-    return { error: 'Too many wrong codes. Sign in again.' };
-  }
-  if (outcome === 'wrong')
-    return { error: 'That code is not right. Check your authenticator app and try again.' };
   redirect('/admin');
 }
 

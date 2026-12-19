@@ -18,8 +18,8 @@ const ADMIN_ASIDE: AuthAside = {
       text: 'Trials start on approval, and expiry follows the plan settings.',
     },
     {
-      title: 'Two-step sign-in',
-      text: 'Admin accounts need an authenticator code after the password.',
+      title: 'Every action recorded',
+      text: 'Sign-ins, approvals and changes are kept in the audit log.',
     },
   ],
 };

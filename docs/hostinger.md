@@ -130,7 +130,7 @@ Emails such as the verification link go out right after the page that asks for t
 
 1. Open `https://trafiloop.org/admin/setup`.
 2. Enter the `ADMIN_SETUP_TOKEN` value, your name, email and a strong password.
-3. You are sent to the sign-in page. Sign in, then scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or similar) and enter its code. From then on every admin sign-in asks for a code.
+3. You are sent to the sign-in page. Sign in with that email and password. This account can see every school's data, so use a long password that you use nowhere else.
 4. Remove `ADMIN_SETUP_TOKEN` from the environment variables and redeploy. The setup page also closes by itself once an admin exists.
 
 Sign in later at `https://trafiloop.org/admin/login`.
