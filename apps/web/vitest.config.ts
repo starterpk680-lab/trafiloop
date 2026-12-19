@@ -8,5 +8,7 @@ export default defineConfig({
       'server-only': path.join(import.meta.dirname, 'src/test/server-only.ts'),
     },
   },
-  test: { include: ['src/**/*.test.ts'], environment: 'node' },
+  // The test files share one database, and some notify every Super Admin while
+  // another file removes its test admins, so files run one at a time.
+  test: { include: ['src/**/*.test.ts'], environment: 'node', fileParallelism: false },
 });
